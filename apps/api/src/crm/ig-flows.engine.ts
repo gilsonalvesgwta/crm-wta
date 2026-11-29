@@ -6,6 +6,7 @@ import {
 } from '../domain/flows.js';
 import { readInstagramActivity, readInstagramWebhook } from '../domain/meta.js';
 import { phoneVariants } from '../domain/whatsapp.js';
+import { cleanName, nameProblem } from '../domain/names.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
 import { Meta, MetaError, type MetaHost } from '../infra/meta.js';
@@ -72,6 +73,7 @@ export class IgFlowEngine {
       const kind = ev.quickReply ? 'quick_reply' : ev.replyToStory ? 'story_reply' : ev.storyMention !== null && ev.storyMention !== undefined ? 'story_mention' : 'message';
       const summary = ev.text ?? (kind === 'story_mention' ? 'menção no story' : ev.kind);
       if (!(await this.logEvent(ctx, acc.id, `msg:${ev.id}`, kind, summary))) continue;
+      if (kind === 'message' || kind === 'quick_reply' || kind === 'story_reply') await this.firstReply(tenantId, acc.id, [ev.sender], ev.text ?? '[mídia]');
       try {
         let outcome: string;
         if (ev.quickReply && parsePayload(ev.quickReply)) outcome = await this.click(tenantId, acc, ev.sender, ev.quickReply);
@@ -133,6 +135,7 @@ export class IgFlowEngine {
     if (!(await this.logEvent(ctx, acc.id, key, ev.payload ? 'button' : 'message', ev.text ?? (ev.payload ? 'botão' : 'mensagem')))) return 'nenhum fluxo: aviso repetido';
     // A pessoa pode aparecer com ou sem o nono dígito.
     const ids = phoneVariants(`+${wa}`).map((v) => v.replace(/\D/g, ''));
+    await this.firstReply(tenantId, acc.id, ids, ev.text ?? (ev.payload ? 'botão' : '[mídia]'));
     try {
       let outcome: string;
       let qrOutcome: string | null = null;
@@ -207,6 +210,19 @@ export class IgFlowEngine {
    * esperando essa pessoa param, para não atropelar o atendimento. (O eco das
    * mensagens do próprio CRM não chega aqui: é reconhecido pelo identificador.)
    */
+  /**
+   * Variável nativa {{primeira_resposta}}: a primeira mensagem que a pessoa
+   * manda depois que o fluxo começou (mesmo durante um "Esperar"). Fica vazia
+   * enquanto ela não responde, para a condição "está vazia" seguir o lembrete.
+   */
+  private async firstReply(tenantId: string, accountId: string, ids: string[], text: string): Promise<void> {
+    await this.db.app({ tenantId, userId: null }, (q) => q.query(
+      `update ig_flow_runs set vars = vars || jsonb_build_object('primeira_resposta', $3::text)
+        where channel_account_id = $1 and ig_user_id = any($2::text[]) and status = 'waiting'
+          and coalesce(vars->>'primeira_resposta', '') = ''`,
+      [accountId, ids, (text || '[mídia]').slice(0, 500)])).catch((err) => this.log.warn(`primeira_resposta: ${String(err)}`));
+  }
+
   async humanReplied(tenantId: string, acc: IgAccount, e164: string): Promise<number> {
     const ids = phoneVariants(e164).map((v) => v.replace(/\D/g, ''));
     return this.db.app({ tenantId, userId: null }, async (q) => (await q.query(
@@ -477,7 +493,8 @@ export class IgFlowEngine {
       const vars = { ...run.vars };
       if (value !== null) {
         // A resposta sempre fica disponível como {{chave}} (ou {{email}}/{{telefone}}) nas mensagens seguintes.
-        vars[node.data.key || (node.data.saveTo === 'phone' ? 'telefone' : node.data.saveTo)] = value;
+        vars[node.data.key || (node.data.saveTo === 'phone' ? 'telefone' : node.data.saveTo === 'name' ? 'nome_informado' : node.data.saveTo)] =
+          node.data.saveTo === 'name' ? (cleanName(value) || value) : value;
         if (run.contact_id) await this.saveAnswer(q, run.contact_id, node.data.saveTo, node.data.key, value);
         await this.event(q, run.flow_id, run.id, node.id, 'answered', { value: value.slice(0, 200) });
       } else {
@@ -499,8 +516,10 @@ export class IgFlowEngine {
     return true;
   }
 
-  private async saveAnswer(q: Q, contactId: string, to: 'var' | 'field' | 'email' | 'phone', key: string, value: string) {
-    if (to === 'field' && /^[a-z0-9_]{1,40}$/.test(key)) {
+  private async saveAnswer(q: Q, contactId: string, to: 'var' | 'field' | 'name' | 'email' | 'phone', key: string, value: string) {
+    if (to === 'name') {
+      await this.setName(q, contactId, value);
+    } else if (to === 'field' && /^[a-z0-9_]{1,40}$/.test(key)) {
       await q.query(`update contacts set custom = custom || jsonb_build_object($2::text, $3::text) where id = $1`, [contactId, key, value]);
     } else if (to === 'email') {
       await q.query(
@@ -846,6 +865,8 @@ export class IgFlowEngine {
         ok = r.kind === 'follows' ? follows === true : follows === false;
       } else if (r.kind === 'var_set') {
         ok = !!(run.vars[r.key] ?? '').trim();
+      } else if (r.kind === 'var_empty') {
+        ok = !(run.vars[r.key] ?? '').trim();
       } else if (r.kind === 'var_equals') {
         ok = normalize(run.vars[r.key] ?? '') === normalize(r.value);
       }
@@ -878,6 +899,12 @@ export class IgFlowEngine {
           const value = await this.render(tenantId, run, op.value);
           await q.query(`update contacts set custom = custom || jsonb_build_object($2::text, $3::text) where id = $1`, [contactId, op.key, value]);
           return `campo ${op.key}`;
+        }
+        case 'set_name': {
+          const value = await this.render(tenantId, run, op.value);
+          const name = await this.setName(q, contactId, value);
+          if (!name) throw new StepError(`"${value.slice(0, 60)}" não parece um nome: o cadastro ficou como estava.`);
+          return `nome "${name}"`;
         }
         case 'create_lead': {
           const title = (await this.render(tenantId, run, op.title || `Lead do ${label} (${flow.name})`)).slice(0, 200) || `Lead do ${label}`;
@@ -950,6 +977,18 @@ export class IgFlowEngine {
         }
       }
     });
+  }
+
+  /** Troca o nome do contato pelo texto (nome e sobrenome); texto que não parece nome não troca. Devolve o nome gravado. */
+  private async setName(q: Q, contactId: string, raw: string): Promise<string | null> {
+    if (nameProblem(raw)) return null;
+    const full = cleanName(raw).slice(0, 200);
+    const [first, ...rest] = full.split(' ');
+    if (!first) return null;
+    await q.query('update contacts set first_name = $2, last_name = $3 where id = $1', [contactId, first.slice(0, 100), rest.join(' ').slice(0, 100) || null]);
+    await q.query(`insert into timeline_entries (tenant_id, kind, contact_id, data) values (app.tenant_id(), 'contact.updated', $1, $2)`,
+      [contactId, JSON.stringify({ fields: ['firstName', 'lastName'], via: 'fluxo' })]);
+    return full;
   }
 
   private async event(q: Q, flowId: string, runId: string | null, nodeId: string | null, kind: string, data: Record<string, unknown>) {

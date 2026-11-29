@@ -4,6 +4,7 @@ import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { Problem, type FieldError } from '../http/problem.js';
 import { Db, pgCode, type Q } from '../infra/db.js';
+import { validBirthday } from '../domain/contact-data.js';
 import { checkTags, customFor, memberJson } from './fields.js';
 import { PipelinesService, pipelineAccessSql } from './pipelines.service.js';
 import {
@@ -60,6 +61,9 @@ const CARD = `
      and greatest(d.stage_entered_at, coalesce(d.last_activity_at, d.stage_entered_at))
          < now() - make_interval(days => coalesce(s.rotting_days, (select pl.stale_days from pipelines pl where pl.id = d.pipeline_id)))) as rotting,
   floor(extract(epoch from now() - greatest(d.stage_entered_at, coalesce(d.last_activity_at, d.stage_entered_at))) / 86400)::int as "idleDays"`;
+
+type StageFields = { valueCents?: number; custom?: Record<string, unknown>; contactBirthday?: { day: number; month: number; year?: number | null } };
+type MoveInput = { stageId: string; pipelineId?: string; reasonId?: string | null; note?: string | null; closedAt?: string | null; fields?: StageFields };
 
 type DealRow = {
   id: string; pipeline_id: string; stage_id: string; status: string; title: string; value_cents: string; contact_id: string | null;
@@ -249,13 +253,14 @@ export class DealsService {
   // ---- Regras de etapa ---------------------------------------------------------------
 
   /** Campos exigidos pela etapa que o negócio ainda não tem. */
-  private async missingFor(q: Q, dealId: string, stageId: string): Promise<FieldError[]> {
+  private async missingFor(q: Q, dealId: string, stageId: string, moving?: { closedAt: string | null | undefined }): Promise<FieldError[]> {
     const s = await q.query<{ required_fields: string[] }>('select required_fields from pipeline_stages where id = $1', [stageId]);
     const required = s.rows[0]?.required_fields ?? [];
     if (!required.length) return [];
-    const d = await q.query<{ value_cents: string; expected_close_date: string | null; contact_id: string | null; organization_id: string | null; custom: Record<string, unknown>; items: number }>(
-      `select value_cents, expected_close_date, contact_id, organization_id, custom,
-              (select count(*)::int from deal_items i where i.deal_id = d.id) as items
+    const d = await q.query<{ value_cents: string; expected_close_date: string | null; contact_id: string | null; organization_id: string | null; custom: Record<string, unknown>; items: number; closed_at: Date | null; birth_day: number | null }>(
+      `select value_cents, expected_close_date, contact_id, organization_id, custom, closed_at,
+              (select count(*)::int from deal_items i where i.deal_id = d.id) as items,
+              (select c.birth_day from contacts c where c.id = d.contact_id) as birth_day
          from deals d where id = $1`, [dealId]);
     const deal = d.rows[0]!;
     const labels = await q.query<{ key: string; label: string }>("select key, label from custom_field_definitions where entity = 'deal'");
@@ -267,6 +272,10 @@ export class DealsService {
       else if (f === 'contact' && !deal.contact_id) out.push({ field: 'contactId', message: 'Vincule um contato.' });
       else if (f === 'organization' && !deal.organization_id) out.push({ field: 'organizationId', message: 'Vincule uma organização.' });
       else if (f === 'products' && deal.items === 0) out.push({ field: 'items', message: 'Inclua ao menos um produto.' });
+      else if (f === 'contact_birthday' && !deal.contact_id) out.push({ field: 'contactId', message: 'Vincule o contato para informar o aniversário.' });
+      else if (f === 'contact_birthday' && !deal.birth_day) out.push({ field: 'contactBirthday', message: 'Informe o aniversário do cliente.' });
+      // Mudando para a etapa: a data precisa vir junto; parado nela, basta já ter a data.
+      else if (f === 'closed_at' && (moving ? !moving.closedAt : !deal.closed_at)) out.push({ field: 'closedAt', message: 'Informe a data do fechamento.' });
       else if (f.startsWith('custom.')) {
         const k = f.slice(7);
         const v = deal.custom[k];
@@ -406,12 +415,12 @@ export class DealsService {
    * Move o negócio de etapa (ou de funil). Confere a regra de transição, os
    * campos exigidos pela etapa de destino e o motivo de ganho ou perda.
    */
-  async move(actor: Actor, id: string, input: { stageId: string; pipelineId?: string; reasonId?: string | null; note?: string | null; closedAt?: string | null }) {
+  async move(actor: Actor, id: string, input: MoveInput) {
     const r = reachOf(actor, 'deals:edit');
     return this.db.app(tenantCtx(actor), (q) => this.moveIn(q, actor, r, id, input));
   }
 
-  private async moveIn(q: Q, actor: Actor, r: Reach, id: string, input: { stageId: string; pipelineId?: string; reasonId?: string | null; note?: string | null; closedAt?: string | null }) {
+  private async moveIn(q: Q, actor: Actor, r: Reach, id: string, input: MoveInput, opts: { ignoreRequirements?: boolean } = {}) {
     {
       const cur = await this.visible(q, actor, r, id, true);
       const pipelineId = input.pipelineId ?? cur.pipeline_id;
@@ -451,7 +460,8 @@ export class DealsService {
         if (pgCode(err) === '23503') throw Problem.badRequest('Etapa inválida.', [{ field: 'stageId', message: 'Escolha uma etapa deste funil.' }]);
         throw err;
       }
-      const missing = await this.missingFor(q, id, to.id);
+      if (input.fields) await this.applyStageFields(q, actor, id, cur, input.fields);
+      const missing = opts.ignoreRequirements ? [] : await this.missingFor(q, id, to.id, { closedAt: input.closedAt });
       if (missing.length) {
         throw new Problem(422, `A etapa "${to.name}" exige campos que faltam.`, 'stage-requirements', undefined, missing);
       }
@@ -463,6 +473,22 @@ export class DealsService {
           ...(closedAt ? { closedAt: input.closedAt } : {}),
           ...(pipes.length ? { fromPipeline: pipes.find((x) => x.id === cur.pipeline_id)?.name, toPipeline: pipes.find((x) => x.id === pipelineId)?.name } : {}) });
       return this.detail(q, id);
+    }
+  }
+
+  /** Campos preenchidos na janela de ganho/perda: valor, campos do negócio e aniversário do cliente. */
+  private async applyStageFields(q: Q, actor: Actor, id: string, cur: { custom: Record<string, unknown>; contact_id: string | null }, f: StageFields) {
+    if (f.valueCents !== undefined) await q.query('update deals set value_cents = $2 where id = $1', [id, f.valueCents]);
+    if (f.custom && Object.keys(f.custom).length) {
+      const custom = await customFor(q, 'deal', f.custom, cur.custom, true);
+      await q.query('update deals set custom = $2 where id = $1', [id, JSON.stringify(custom)]);
+    }
+    if (f.contactBirthday) {
+      const b = f.contactBirthday;
+      if (!cur.contact_id) throw Problem.badRequest('Sem contato.', [{ field: 'contactId', message: 'Vincule o contato para informar o aniversário.' }]);
+      if (!validBirthday(b.day, b.month, b.year ?? null)) throw Problem.badRequest('Data inválida.', [{ field: 'contactBirthday', message: 'Aniversário inválido.' }]);
+      await q.query('update contacts set birth_day = $2, birth_month = $3, birth_year = $4 where id = $1', [cur.contact_id, b.day, b.month, b.year ?? null]);
+      await timeline(q, actor, 'contact.updated', { contactId: cur.contact_id, dealId: id }, { fields: ['birthday'] });
     }
   }
 
@@ -499,8 +525,10 @@ export class DealsService {
    * sistema. Cada um vai para a etapa de ganho/perda do próprio funil; os que
    * não dá para fechar (campo exigido, regra do funil) voltam na lista.
    */
-  async bulkClose(actor: Actor, b: { ids: string[]; outcome: 'won' | 'lost'; closedAt?: string | null; reasonId?: string | null; note?: string | null }) {
+  async bulkClose(actor: Actor, b: { ids: string[]; outcome: 'won' | 'lost'; closedAt?: string | null; reasonId?: string | null; note?: string | null; ignoreRequirements?: boolean }) {
     const r = reachOf(actor, 'deals:edit');
+    // Fechar negócios antigos sem os campos exigidos: só quem administra os funis.
+    if (b.ignoreRequirements && !actor.permissions.get('pipelines:admin')) throw Problem.forbidden('Só quem administra os funis pode fechar sem os campos exigidos.');
     return this.db.app(tenantCtx(actor), async (q) => {
       const rows = (await q.query<{ id: string; title: string; status: string; stage_id: string | null }>(
         `select d.id, d.title, d.status,
@@ -524,7 +552,8 @@ export class DealsService {
         }
         await q.query('savepoint fechar');
         try {
-          await this.moveIn(q, actor, r, d.id, { stageId: d.stage_id, reasonId: b.reasonId ?? null, note: b.note ?? null, closedAt: b.closedAt ?? null });
+          await this.moveIn(q, actor, r, d.id, { stageId: d.stage_id, reasonId: b.reasonId ?? null, note: b.note ?? null, closedAt: b.closedAt ?? null },
+            { ignoreRequirements: b.ignoreRequirements });
           await q.query('release savepoint fechar');
           closed++;
         } catch (err) {

@@ -78,8 +78,148 @@ export default function PipelinesSettings() {
           </form>
         </Panel>
       </div>
-      {current ? <PipelineEditor key={current.id} pipeline={current} onChange={refresh} /> : <Empty title="Crie o primeiro funil">Cada funil tem suas etapas, regras e quem pode ver.</Empty>}
+      <div className="flex min-w-0 flex-col gap-5">
+        {activeList.length ? <WonFieldsPanel pipelines={activeList} onChange={refresh} /> : null}
+        {current ? <PipelineEditor key={current.id} pipeline={current} onChange={refresh} /> : <Empty title="Crie o primeiro funil">Cada funil tem suas etapas, regras e quem pode ver.</Empty>}
+      </div>
     </div>
+  );
+}
+
+/** Valor guardado de uma opção nova: o rótulo sem acento, em minúsculas. */
+function optionValue(label: string): string {
+  return label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 80) || 'opcao';
+}
+
+/**
+ * "Ao marcar como ganho": os campos obrigatórios na etapa de ganho de todos os
+ * funis de uma vez, com o cadastro das opções (ex.: administradoras) aqui mesmo.
+ */
+function WonFieldsPanel({ pipelines, onChange }: { pipelines: Pipeline[]; onChange: () => Promise<void> }) {
+  const { data: allFields, refresh: refreshFields } = useFields('deal');
+  const fields = (allFields ?? []).filter((f) => !f.archived);
+  const wonOf = (p: Pipeline) => p.stages.find((s) => s.kind === 'won')?.requiredFields ?? [];
+  const first = wonOf(pipelines[0]!);
+  const differ = pipelines.some((p) => [...wonOf(p)].sort().join() !== [...first].sort().join());
+  const [sel, setSel] = useState<string[]>(first);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [optText, setOptText] = useState('');
+  const [nf, setNf] = useState({ label: '', type: 'select', options: '' });
+  const fixed = ['value', 'closed_at', 'contact_birthday', 'contact', 'organization', 'products', 'expected_close_date'];
+  const toggle = (k: string, on: boolean) => setSel(on ? [...new Set([...sel, k])] : sel.filter((x) => x !== k));
+  const fail = (e: unknown, t: string) => setMsg({ tone: 'error', text: e instanceof ApiError ? [e.title, ...e.errors.map((x) => x.message)].join(' ') : t });
+
+  async function save() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api<{ stages: number }>('PUT', '/api/v1/pipelines/won-requirements', { requiredFields: sel });
+      await onChange();
+      setMsg({ tone: 'success', text: `Salvo na etapa de ganho de ${r.stages} funil(is).` });
+    } catch (e) {
+      fail(e, 'Não foi possível salvar.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function saveOptions(id: string, current: { value: string; label: string }[]) {
+    const labels = [...new Set(optText.split('\n').map((l) => l.trim()).filter(Boolean))];
+    const options = labels.map((label) => ({ value: current.find((o) => o.label === label)?.value ?? optionValue(label), label }));
+    try {
+      await api('PATCH', `/api/v1/custom-fields/${id}`, { options });
+      await refreshFields();
+      setEditing(null);
+      setMsg({ tone: 'success', text: 'Opções salvas.' });
+    } catch (e) {
+      fail(e, 'Não foi possível salvar as opções.');
+    }
+  }
+  async function createField(e: FormEvent) {
+    e.preventDefault();
+    setMsg(null);
+    const key = optionValue(nf.label).replace(/^[^a-z]+/, '').slice(0, 40) || 'campo';
+    const labels = [...new Set(nf.options.split('\n').map((l) => l.trim()).filter(Boolean))];
+    try {
+      await api('POST', '/api/v1/custom-fields', {
+        entity: 'deal', key, label: nf.label.trim(), type: nf.type,
+        ...(nf.type === 'select' ? { options: labels.map((label) => ({ value: optionValue(label), label })) } : {}),
+      });
+      await refreshFields();
+      setSel([...new Set([...sel, `custom.${key}`])]);
+      setNf({ label: '', type: 'select', options: '' });
+      setMsg({ tone: 'success', text: `Campo "${nf.label.trim()}" criado e marcado. Clique em "Salvar em todos os funis".` });
+    } catch (e2) {
+      fail(e2, 'Não foi possível criar o campo.');
+    }
+  }
+
+  return (
+    <Panel title="Ao marcar como ganho" description="Campos obrigatórios para colocar um negócio como ganho, em todos os funis. A janela de ganho pede o que faltar.">
+      <div className="flex flex-col gap-4">
+        {msg ? <Alert tone={msg.tone}>{msg.text}</Alert> : null}
+        {differ ? <Alert tone="info">Hoje os funis exigem campos diferentes no ganho. Ao salvar, todos ficam iguais (dá para ajustar um funil nas etapas dele).</Alert> : null}
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-[13px] font-medium">Do negócio e do cliente</legend>
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
+            {fixed.map((k) => (
+              <label key={k} className="flex min-h-9 items-center gap-2 text-sm">
+                <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={sel.includes(k)} onChange={(e) => toggle(k, e.target.checked)} />{REQUIRED_LABEL[k] ?? k}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-[13px] font-medium">Campos do negócio</legend>
+          {!fields.length ? <p className="text-[13px] text-muted">Nenhum campo ainda. Crie abaixo (ex.: Administradora, Grupo e cota, Objetivo da compra).</p> : (
+            <ul className="flex flex-col gap-2">
+              {fields.map((f) => (
+                <li key={f.id} className="flex flex-col gap-2 rounded-[6px] border border-line p-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={sel.includes(`custom.${f.key}`)} onChange={(e) => toggle(`custom.${f.key}`, e.target.checked)} />
+                      <span className="font-medium">{f.label}</span>
+                      {f.type === 'select' || f.type === 'multi_select' ? <span className="text-[13px] text-muted">({f.options.length} opç{f.options.length === 1 ? 'ão' : 'ões'})</span> : null}
+                    </label>
+                    {f.type === 'select' || f.type === 'multi_select' ? (
+                      <button type="button" className="text-[13px] font-medium text-accent hover:underline"
+                        onClick={() => { setEditing(editing === f.id ? null : f.id); setOptText(f.options.map((o) => o.label).join('\n')); }}>
+                        {editing === f.id ? 'Fechar' : 'Cadastrar opções'}
+                      </button>
+                    ) : null}
+                  </div>
+                  {editing === f.id ? (
+                    <div className="flex flex-col gap-2">
+                      <label className="flex flex-col gap-1.5 text-[13px] font-medium">Opções de {f.label} (uma por linha)
+                        <textarea value={optText} onChange={(e) => setOptText(e.target.value)} rows={6} className="rounded-[6px] border border-line-strong bg-surface p-2 text-sm font-normal" />
+                      </label>
+                      <div className="flex justify-end"><Button variant="secondary" onClick={() => saveOptions(f.id, f.options)}>Salvar opções</Button></div>
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </fieldset>
+        <form onSubmit={createField} className="flex flex-col gap-3 rounded-[8px] border border-dashed border-line-strong p-3">
+          <p className="text-[13px] font-medium">Novo campo do negócio</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Nome do campo" value={nf.label} maxLength={80} placeholder="Ex.: Administradora" onChange={(e) => setNf({ ...nf, label: e.target.value })} />
+            <Select label="Tipo" value={nf.type} onChange={(e) => setNf({ ...nf, type: e.target.value })}>
+              <option value="select">Lista de opções (escolher uma)</option><option value="text">Texto</option><option value="number">Número</option><option value="date">Data</option>
+            </Select>
+          </div>
+          {nf.type === 'select' ? (
+            <label className="flex flex-col gap-1.5 text-[13px] font-medium">Opções (uma por linha)
+              <textarea value={nf.options} onChange={(e) => setNf({ ...nf, options: e.target.value })} rows={4} placeholder={'Ex.:\nPorto Seguro\nEmbracon'} className="rounded-[6px] border border-line-strong bg-surface p-2 text-sm font-normal" />
+            </label>
+          ) : null}
+          <div className="flex justify-end"><Button type="submit" variant="secondary" disabled={!nf.label.trim()}><Plus size={16} aria-hidden />Criar campo</Button></div>
+        </form>
+        <div className="flex justify-end border-t border-line pt-4"><Button loading={busy} onClick={save}>Salvar em todos os funis</Button></div>
+      </div>
+    </Panel>
   );
 }
 
@@ -257,6 +397,8 @@ function StagesPanel({ pipeline, onChange }: { pipeline: Pipeline; onChange: () 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const requiredOptions = [...Object.keys(REQUIRED_LABEL), ...(fields ?? []).filter((f) => !f.archived).map((f) => `custom.${f.key}`)];
+  // Data do fechamento só faz sentido nas etapas de ganho e perda.
+  const optionsFor = (kind: Stage['kind']) => requiredOptions.filter((k) => kind !== 'open' || k !== 'closed_at');
   const reqLabel = (k: string) => REQUIRED_LABEL[k] ?? fields?.find((f) => `custom.${f.key}` === k)?.label ?? k;
   const set = (i: number, patch: Partial<StageDraft>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const moveRow = (i: number, d: number) => { const n = [...rows]; const [x] = n.splice(i, 1); n.splice(i + d, 0, x!); setRows(n); };
@@ -302,7 +444,7 @@ function StagesPanel({ pipeline, onChange }: { pipeline: Pipeline; onChange: () 
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
               <span className="text-muted">Para entrar, exige:</span>
-              {requiredOptions.map((k) => (
+              {optionsFor(r.kind).map((k) => (
                 <label key={k} className="flex min-h-8 items-center gap-1.5">
                   <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={r.requiredFields.includes(k)}
                     onChange={(e) => set(i, { requiredFields: e.target.checked ? [...r.requiredFields, k] : r.requiredFields.filter((x) => x !== k) })} />{reqLabel(k)}

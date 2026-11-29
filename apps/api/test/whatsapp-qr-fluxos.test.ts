@@ -278,3 +278,74 @@ describe('Palavra-chave, teste no próprio celular e conversa completa', () => {
   });
 });
 
+
+describe('Nome do contato e primeira_resposta no fluxo', () => {
+  const publish = async (name: string, draft: unknown) => {
+    const c = await admin.post('/api/v1/whatsapp/flows', { accountId: account, name, triggerType: 'wa_keyword' });
+    assert.equal(c.status, 201, JSON.stringify(c.body));
+    const p = await admin.patch(`/api/v1/whatsapp/flows/${c.body.id}`, { draft });
+    assert.equal(p.status, 200, JSON.stringify(p.body));
+    const pub = await admin.post(`/api/v1/whatsapp/flows/${c.body.id}/publish`);
+    assert.equal(pub.status, 200, JSON.stringify(pub.body));
+  };
+  const trig = (kw: string) => ({ id: 'trigger', type: 'trigger', position: { x: 0, y: 0 }, data: { type: 'wa_keyword', posts: 'any', postIds: [], match: 'exact', keywords: [kw], frequency: 'every' } });
+  const wake = async (number: string) => {
+    await f.admin.query(`update ig_flow_runs set wake_at = now() - interval '1 second' where ig_user_id = $1 and status = 'waiting' and wait_kind = 'delay'`, [number]);
+    await app.get(DispatcherService).runOnce();
+  };
+
+  test('pergunta que guarda a resposta no nome do contato; ação "Atualizar o nome"', async () => {
+    await publish('Nome', {
+      nodes: [
+        trig('#nome'),
+        { id: 'q1', type: 'question', position: { x: 300, y: 0 }, data: { text: 'Qual o seu nome?', saveTo: 'name', key: 'nome_informado', validate: 'text', retryText: 'De novo?', timeoutHours: null } },
+        text('t1', 600, 'Prazer, {{primeiro_nome}}!'),
+        { id: 'a1', type: 'action', position: { x: 900, y: 0 }, data: { ops: [{ kind: 'set_name', value: '{{nome_informado}} Souza' }] } },
+        text('t2', 1200, 'Anotado: {{nome_completo}}'),
+      ],
+      edges: [
+        { id: 'e1', source: 'trigger', sourceHandle: 'next', target: 'q1' },
+        { id: 'e2', source: 'q1', sourceHandle: 'next', target: 't1' },
+        { id: 'e3', source: 't1', sourceHandle: 'next', target: 'a1' },
+        { id: 'e4', source: 'a1', sourceHandle: 'next', target: 't2' },
+      ],
+    });
+    await inbound('5531944445555', '#nome', false, 'sem nome');
+    assert.equal(texts('5531944445555').at(-1), 'Qual o seu nome?');
+    await inbound('5531944445555', 'MARIA LIMA');
+    assert.equal(texts('5531944445555').at(-2), 'Prazer, Maria!');
+    assert.equal(texts('5531944445555').at(-1), 'Anotado: Maria Lima Souza');
+    const c = await f.admin.query<{ first_name: string; last_name: string }>(
+      `select c.first_name, c.last_name from contacts c join contact_phones p on p.contact_id = c.id where p.e164 = '+5531944445555'`);
+    assert.deepEqual(c.rows[0], { first_name: 'Maria', last_name: 'Lima Souza' });
+  });
+
+  test('primeira_resposta: vazia segue o lembrete; com valor (respondeu durante a espera) segue o agradecimento', async () => {
+    await publish('Lembrete', {
+      nodes: [
+        trig('#lembrete'),
+        text('l1', 300, 'Oi! Responda quando puder.'),
+        { id: 'w1', type: 'wait', position: { x: 600, y: 0 }, data: { amount: 30, unit: 'minutes' } },
+        { id: 'c1', type: 'condition', position: { x: 900, y: 0 }, data: { match: 'all', rules: [{ kind: 'var_empty', key: 'primeira_resposta' }] } },
+        text('l2', 1200, 'Ainda está por aí?'),
+        text('l3', 1200, 'Obrigado pela resposta: {{primeira_resposta}}'),
+      ],
+      edges: [
+        { id: 'e1', source: 'trigger', sourceHandle: 'next', target: 'l1' },
+        { id: 'e2', source: 'l1', sourceHandle: 'next', target: 'w1' },
+        { id: 'e3', source: 'w1', sourceHandle: 'next', target: 'c1' },
+        { id: 'e4', source: 'c1', sourceHandle: 'yes', target: 'l2' },
+        { id: 'e5', source: 'c1', sourceHandle: 'no', target: 'l3' },
+      ],
+    });
+    await inbound('5541911112222', '#lembrete', false, 'Sem Resposta');
+    await inbound('5541933334444', '#lembrete', false, 'Respondeu');
+    await inbound('5541933334444', 'Tenho interesse');
+    const v = await f.admin.query<{ vars: Record<string, string> }>(`select vars from ig_flow_runs where ig_user_id = '5541933334444' and status = 'waiting'`);
+    assert.equal(v.rows[0]!.vars.primeira_resposta, 'Tenho interesse');
+    await wake('5541911112222');
+    await wake('5541933334444');
+    assert.equal(texts('5541911112222').at(-1), 'Ainda está por aí?');
+    assert.equal(texts('5541933334444').at(-1), 'Obrigado pela resposta: Tenho interesse');
+  });
+});

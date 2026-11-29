@@ -80,6 +80,9 @@ begin
   insert into import_rows (tenant_id, import_id, row_number, status, errors)
   values (p_tenant, t.id(p_tenant, 13), 2, 'error', '[{"field":"email","message":"inválido"}]');
   insert into exports (tenant_id, entity, row_count, created_by) values (p_tenant, 'contacts', 1, p_member);
+  insert into import_changes (tenant_id, import_id, contact_id, action) values (p_tenant, t.id(p_tenant, 13), t.id(p_tenant, 2), 'created');
+  insert into contact_deletions (tenant_id, kind, tag_name, contact_count, created_by) values (p_tenant, 'tag', 'Teste', 0, p_member);
+  insert into contact_trash_settings (tenant_id, days, updated_by) values (p_tenant, 30, p_member);
   insert into saved_views (tenant_id, membership_id, entity, name, shared) values (p_tenant, p_member, 'contacts', 'Meus VIP', true);
 
   -- Canais (lote 2): uma conta de WhatsApp e uma mensagem recebida.

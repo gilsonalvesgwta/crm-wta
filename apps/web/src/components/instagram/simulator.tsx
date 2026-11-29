@@ -117,7 +117,7 @@ export function Simulator({ open, graph, onClose, channel = 'instagram' }: { ope
           for (const o of node.data.ops) {
             out.push({
               from: 'note', text: o.kind === 'add_tag' ? `✓ Etiqueta “${tagName(o.tagId)}” adicionada` : o.kind === 'remove_tag' ? `✓ Etiqueta “${tagName(o.tagId)}” removida`
-                : o.kind === 'set_field' ? `✓ Campo ${o.key || '…'} = ${r(o.value)}` : o.kind === 'create_lead' ? `✓ Lead criado: ${r(o.title)}`
+                : o.kind === 'set_field' ? `✓ Campo ${o.key || '…'} = ${r(o.value)}` : o.kind === 'set_name' ? `✓ Nome do contato: ${r(o.value)}` : o.kind === 'create_lead' ? `✓ Lead criado: ${r(o.title)}`
                   : o.kind === 'create_deal' ? `✓ Negócio criado: ${r(o.title)}` : o.kind === 'notify' ? '✓ Aviso para a equipe'
                     : o.kind === 'move_deal' ? '✓ Negócio movido de etapa' : o.kind === 'opt_out' ? '✓ Contato fora das campanhas' : '✓ Conversa passada para alguém',
             });

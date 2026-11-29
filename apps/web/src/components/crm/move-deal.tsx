@@ -1,14 +1,18 @@
 'use client';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, api } from '@/lib/api';
-import type { Deal, Pipeline, Stage } from '@/lib/crm';
+import { moneyInput, parseMoney, REQUIRED_LABEL, type Contact, type Deal, type Pipeline, type Stage } from '@/lib/crm';
+import { useLoad } from '@/lib/use-load';
 import { Dialog } from '@/components/ui/dialog';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Field } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
-import { useReasons } from './data';
+import { useFields, useReasons } from './data';
+import { CustomFieldInputs } from './custom-fields';
+
+type StageFields = { valueCents?: number; custom?: Record<string, unknown>; contactBirthday?: { day: number; month: number; year: number | null } };
 
 type Pending = { dealId: string; title: string; to: Stage; resolve: (d: Deal | null) => void };
 
@@ -20,7 +24,7 @@ export function useMoveDeal(): { move: (dealId: string, title: string, to: Stage
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function call(dealId: string, to: Stage, extra: { reasonId?: string | null; note?: string | null; closedAt?: string | null } = {}): Promise<Deal> {
+  async function call(dealId: string, to: Stage, extra: { reasonId?: string | null; note?: string | null; closedAt?: string | null; fields?: StageFields } = {}): Promise<Deal> {
     return api<Deal>('POST', `/api/v1/deals/${dealId}/move`, { stageId: to.id, ...extra });
   }
 
@@ -56,9 +60,38 @@ export function useMoveDeal(): { move: (dealId: string, title: string, to: Stage
   return { move, dialog, error, clearError: () => setError(null) };
 }
 
+/** "15/03/1980" ou "15/03" → aniversário (ou null se inválido). */
+export function parseBirthday(s: string): { day: number; month: number; year: number | null } | null {
+  const m = /^\s*(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}))?\s*$/.exec(s);
+  if (!m) return null;
+  const day = Number(m[1]); const month = Number(m[2]); const year = m[3] ? Number(m[3]) : null;
+  const d = new Date(year ?? 2000, month - 1, day);
+  return d.getMonth() === month - 1 && d.getDate() === day && (year === null || (year >= 1900 && year <= new Date().getFullYear())) ? { day, month, year } : null;
+}
+
 function OutcomeForm({ pending, submit, onDone, explain }: {
-  pending: Pending; submit: (x: { reasonId: string | null; note: string | null; closedAt: string | null }) => Promise<Deal>; onDone: (d: Deal | null) => void; explain: (e: unknown) => string;
+  pending: Pending; submit: (x: { reasonId: string | null; note: string | null; closedAt: string | null; fields?: StageFields }) => Promise<Deal>; onDone: (d: Deal | null) => void; explain: (e: unknown) => string;
 }) {
+  const required = pending.to.requiredFields ?? [];
+  const needs = required.filter((f) => f !== 'closed_at');
+  const { data: defs } = useFields('deal');
+  // Dados atuais do negócio (e do contato, para o aniversário) quando a etapa exige campos.
+  const loaded = useLoad(async () => {
+    if (!needs.length) return null;
+    const deal = await api<Deal>('GET', `/api/v1/deals/${pending.dealId}`);
+    const contact = deal.contact && required.includes('contact_birthday') ? await api<Contact>('GET', `/api/v1/contacts/${deal.contact.id}`) : null;
+    return { deal, contact };
+  }, [pending.dealId]);
+  const [value, setValue] = useState<string | null>(null);
+  const [custom, setCustom] = useState<Record<string, unknown> | null>(null);
+  const [birthday, setBirthday] = useState<string | null>(null);
+  const deal = loaded.data?.deal;
+  const contact = loaded.data?.contact;
+  const reqKeys = required.filter((f) => f.startsWith('custom.')).map((f) => f.slice(7));
+  const reqDefs = (defs ?? []).filter((d) => reqKeys.includes(d.key)).map((d) => ({ ...d, required: true }));
+  const valueStr = value ?? (deal && deal.valueCents > 0 ? moneyInput(deal.valueCents) : '');
+  const customVal = custom ?? Object.fromEntries(reqKeys.map((k) => [k, deal?.custom?.[k] ?? null]));
+  const bday = birthday ?? (contact?.birthday ? `${String(contact.birthday.day).padStart(2, '0')}/${String(contact.birthday.month).padStart(2, '0')}${contact.birthday.year ? `/${contact.birthday.year}` : ''}` : '');
   const { data: reasons } = useReasons();
   const list = (reasons ?? []).filter((r) => r.kind === pending.to.kind && r.active);
   const [reason, setReason] = useState('');
@@ -71,10 +104,37 @@ function OutcomeForm({ pending, submit, onDone, explain }: {
 
   async function go(e: FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setErr(null);
+    // Campos que a etapa exige: confere antes de mandar.
+    const fields: StageFields = {};
+    const missing: string[] = [];
+    if (required.includes('value')) {
+      const c = parseMoney(valueStr);
+      if (!c || c <= 0) missing.push('o valor da venda'); else fields.valueCents = c;
+    }
+    if (reqKeys.length) {
+      fields.custom = Object.fromEntries(reqKeys.map((k) => [k, customVal[k] ?? null]));
+      for (const d of reqDefs) {
+        const v = customVal[d.key];
+        if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) missing.push(d.label);
+      }
+    }
+    if (required.includes('contact_birthday')) {
+      if (!deal?.contact) missing.push('o contato do negócio (para o aniversário)');
+      else {
+        const b = parseBirthday(bday);
+        if (!b) missing.push('o aniversário do cliente (dia/mês ou dia/mês/ano)'); else fields.contactBirthday = b;
+      }
+    }
+    if (required.includes('closed_at') && !closedAt) missing.push('a data do fechamento');
+    if (missing.length) { setErr(`Preencha ${missing.join(', ')}.`); return; }
+    setBusy(true);
     try {
-      onDone(await submit({ reasonId: reason || null, note: note || null, closedAt: closedAt && closedAt !== today ? closedAt : null }));
+      onDone(await submit({
+        reasonId: reason || null, note: note || null,
+        closedAt: closedAt && (closedAt !== today || required.includes('closed_at')) ? closedAt : null,
+        ...(Object.keys(fields).length ? { fields } : {}),
+      }));
     } catch (e2) {
       setErr(explain(e2));
       setBusy(false);
@@ -89,7 +149,21 @@ function OutcomeForm({ pending, submit, onDone, explain }: {
           {list.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </Select>
       ) : null}
-      <Field label="Data do fechamento" type="date" value={closedAt} max={today} onChange={(e) => setClosedAt(e.target.value)}
+      {needs.length ? (
+        loaded.error ? <Alert tone="error">Não foi possível carregar o negócio.</Alert> : !loaded.data ? <p className="text-[13px] text-muted">Carregando os campos…</p> : (
+          <fieldset className="flex flex-col gap-4 rounded-[8px] border border-line p-3">
+            <legend className="px-1 text-[13px] font-medium">Obrigatório para {pending.to.kind === 'won' ? 'marcar como ganho' : 'marcar como perdido'}</legend>
+            {required.includes('value') ? <Field label="Valor da venda *" inputMode="decimal" value={valueStr} placeholder="0,00" onChange={(e) => setValue(e.target.value)} /> : null}
+            {reqDefs.length ? <CustomFieldInputs defs={reqDefs} value={customVal} onChange={setCustom} /> : null}
+            {required.includes('contact_birthday') ? (deal?.contact
+              ? <Field label={`Aniversário de ${deal.contact.name} *`} value={bday} placeholder="dd/mm/aaaa" onChange={(e) => setBirthday(e.target.value)} hint="Fica no cadastro do contato. O ano é opcional (dd/mm)." />
+              : <Alert tone="warning">Este negócio não tem contato: vincule o contato para informar o aniversário.</Alert>) : null}
+            {needs.filter((f) => !['value', 'contact_birthday'].includes(f) && !f.startsWith('custom.')).length
+              ? <p className="text-[13px] text-muted">Também exige: {needs.filter((f) => !['value', 'contact_birthday'].includes(f) && !f.startsWith('custom.')).map((f) => REQUIRED_LABEL[f] ?? f).join(', ')} (preencha no negócio).</p> : null}
+          </fieldset>
+        )
+      ) : null}
+      <Field label={required.includes('closed_at') ? 'Data do fechamento *' : 'Data do fechamento'} type="date" value={closedAt} max={today} onChange={(e) => setClosedAt(e.target.value)}
         hint="Fechou antes (negócio antigo ou importado)? Escolha a data real: relatórios e metas contam no mês certo." />
       <Textarea label="Observação (opcional)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="flex justify-end gap-2">

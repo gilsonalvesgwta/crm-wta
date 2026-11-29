@@ -297,6 +297,13 @@ export class PipelinesController {
     return this.pipelines.create(a, parse(S.pipelineBody, b));
   }
 
+  /** Campos exigidos ao marcar ganho, em todos os funis de uma vez. */
+  @Require('pipelines:admin', 'tenant')
+  @Put('won-requirements')
+  wonRequirements(@CurrentActor() a: Actor, @Body() b: unknown) {
+    return this.pipelines.setWonRequirements(a, parse(S.wonRequirements, b).requiredFields);
+  }
+
   @Get(':id')
   get(@CurrentActor() a: Actor, @Param('id') v: string) {
     return this.pipelines.get(a, id(v));
@@ -751,6 +758,56 @@ export class ImportsController {
   @HttpCode(200)
   cancel(@CurrentActor() a: Actor, @Param('id') v: string) {
     return this.io.cancel(a, id(v));
+  }
+
+  /** Prévia: quantos novos, atualizados, ignorados, em revisão e com erro (não grava nada). */
+  @Require('contacts:import_export', 'tenant')
+  @Post('imports/preview')
+  @HttpCode(200)
+  preview(@CurrentActor() a: Actor, @Body() b: unknown) {
+    const x = parse(S.importStart, b);
+    return this.io.preview(a, x);
+  }
+
+  @Require('contacts:import_export', 'tenant')
+  @Get('imports/:id/review')
+  review(@CurrentActor() a: Actor, @Param('id') v: string) {
+    return this.io.reviewRows(a, id(v));
+  }
+
+  @Require('contacts:import_export', 'tenant')
+  @Post('imports/:id/review/:row')
+  @HttpCode(200)
+  resolve(@CurrentActor() a: Actor, @Param('id') v: string, @Param('row') row: string, @Body() b: unknown) {
+    const r = parse(z.coerce.number().int().min(2).max(1_000_000), row);
+    return this.io.resolveReview(a, id(v), r, parse(z.object({ action: z.enum(['update', 'create', 'skip']), contactId: S.uuid.nullable().optional() }), b));
+  }
+
+  @Require('contacts:import_export', 'tenant')
+  @Get('imports/:id/revert')
+  revertSummary(@CurrentActor() a: Actor, @Param('id') v: string) {
+    return this.io.revertSummary(a, id(v));
+  }
+
+  @Require('contacts:import_export', 'tenant')
+  @Post('imports/:id/revert')
+  @HttpCode(200)
+  revert(@CurrentActor() a: Actor, @Param('id') v: string, @Body() b: unknown) {
+    parse(z.object({ confirm: z.literal(true, { message: 'Confirme a reversão.' }) }), b);
+    return this.io.revert(a, id(v));
+  }
+
+  @Require('contacts:import_export', 'tenant')
+  @Get('imports/:id/conflicts')
+  conflicts(@CurrentActor() a: Actor, @Param('id') v: string) {
+    return this.io.revertConflicts(a, id(v));
+  }
+
+  @Require('contacts:import_export', 'tenant')
+  @Post('imports/:id/conflicts/:changeId')
+  @HttpCode(200)
+  conflict(@CurrentActor() a: Actor, @Param('id') v: string, @Param('changeId') c: string, @Body() b: unknown) {
+    return this.io.resolveConflict(a, id(v), id(c), parse(z.object({ action: z.enum(['restore', 'keep']) }), b).action);
   }
 }
 

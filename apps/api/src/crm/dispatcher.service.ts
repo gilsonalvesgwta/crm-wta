@@ -7,6 +7,7 @@ import { AutomationsService } from '../automations/automations.service.js';
 import { CampaignsService } from './campaigns.service.js';
 import { VoiceService } from './voice.service.js';
 import { AftersaleService } from './aftersale.service.js';
+import { ContactTrashService } from './contact-trash.service.js';
 import { ScheduledService } from './scheduled.service.js';
 import { AdsService } from './ads.service.js';
 import { IgFlowEngine } from './ig-flows.engine.js';
@@ -40,6 +41,7 @@ export class DispatcherService implements OnApplicationBootstrap, OnApplicationS
     @Inject(AdsService) private readonly ads: AdsService,
     @Inject(IgFlowEngine) private readonly igFlows: IgFlowEngine,
     @Inject(StaleDealsService) private readonly stale: StaleDealsService,
+    @Inject(ContactTrashService) private readonly trash: ContactTrashService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -93,6 +95,7 @@ export class DispatcherService implements OnApplicationBootstrap, OnApplicationS
     await this.stale.dispatch().catch((err) => this.log.error(`negócios parados: ${String(err)}`));
     await this.voice.poll().catch((err) => this.log.error(`ligações: ${String(err)}`));
     await this.aftersale.dispatch().catch((err) => this.log.error(`pós-venda: ${String(err)}`));
+    await this.trash.purgeExpired().catch((err) => this.log.error(`lixeira de contatos: ${String(err)}`));
     return { reminders, importBatches, seriesExtended, expired, automations, campaigns, scheduled };
   }
 

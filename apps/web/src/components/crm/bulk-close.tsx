@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { useReasons } from './data';
+import { useSession } from '@/components/shell/session';
 import { localDay } from './move-deal';
 
 type Result = { closed: number; skipped: { id: string; title: string; reason: string }[] };
@@ -27,6 +28,8 @@ export function BulkCloseDialog({ ids, onClose, onDone }: { ids: string[]; onClo
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const { can } = useSession();
+  const [ignore, setIgnore] = useState(false);
   const list = (reasons ?? []).filter((r) => r.kind === outcome && r.active);
   const needsReason = outcome === 'lost' && list.length > 0;
 
@@ -35,7 +38,7 @@ export function BulkCloseDialog({ ids, onClose, onDone }: { ids: string[]; onClo
     setBusy(true);
     setErr(null);
     try {
-      const r = await api<Result>('POST', '/api/v1/deals/bulk-close', { ids, outcome, closedAt: day || null, reasonId: reason || null, note: note || null });
+      const r = await api<Result>('POST', '/api/v1/deals/bulk-close', { ids, outcome, closedAt: day || null, reasonId: reason || null, note: note || null, ...(ignore ? { ignoreRequirements: true } : {}) });
       if (r.skipped.length) setResult(r);
       else onDone(r);
     } catch (e2) {
@@ -78,6 +81,12 @@ export function BulkCloseDialog({ ids, onClose, onDone }: { ids: string[]; onClo
           </Select>
         ) : null}
         <Textarea label="Observação (opcional)" value={note} onChange={(e) => setNote(e.target.value)} />
+        {can('pipelines:admin') ? (
+          <label className="flex items-start gap-2.5 text-sm">
+            <input type="checkbox" className="mt-0.5 size-4 accent-[var(--primary)]" checked={ignore} onChange={(e) => setIgnore(e.target.checked)} />
+            <span>Negócios antigos: fechar mesmo sem os campos obrigatórios da etapa<span className="block text-[13px] text-muted">Sem marcar, os que não têm os campos exigidos (administradora, valor…) ficam como estão e aparecem na lista.</span></span>
+          </label>
+        ) : null}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
           <Button type="submit" loading={busy} disabled={!day || (needsReason && !reason)}>Fechar {ids.length}</Button>
