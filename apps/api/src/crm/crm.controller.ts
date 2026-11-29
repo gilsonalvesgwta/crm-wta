@@ -780,7 +780,7 @@ export class ImportsController {
   @HttpCode(200)
   resolve(@CurrentActor() a: Actor, @Param('id') v: string, @Param('row') row: string, @Body() b: unknown) {
     const r = parse(z.coerce.number().int().min(2).max(1_000_000), row);
-    return this.io.resolveReview(a, id(v), r, parse(z.object({ action: z.enum(['update', 'create', 'skip']), contactId: uuid.nullable().optional() }), b));
+    return this.io.resolveReview(a, id(v), r, parse(z.object({ action: z.enum(['update', 'create', 'skip']), contactId: S.uuid.nullable().optional() }), b));
   }
 
   @Require('contacts:import_export', 'tenant')

@@ -296,7 +296,7 @@ export const importStart = z.object({
     /** Etiqueta exclusiva desta importação (criada se não existir). */
     tagName: optText(60),
     tagUpdated: z.boolean().optional(),
-  }).default({ duplicate: 'skip', consentSource: null }),
+  }).default({ duplicate: 'skip', consentSource: null, tagName: null }),
 });
 
 export const dashboardQuery = z.object({

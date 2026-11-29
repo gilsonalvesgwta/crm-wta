@@ -11,7 +11,7 @@ let ip = 0;
 let admin: Browser;
 let sales: Browser;
 let adminB: Browser;
-const ids: Record<string, string> = {};
+const ids = {} as Record<'ana' | 'bia' | 'caio' | 'davi' | 'eva1' | 'eva2' | 'fabio' | 'gil' | 'novo', string>;
 let imp1 = '';
 
 async function login(email: string, mfa: boolean): Promise<Browser> {
