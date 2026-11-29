@@ -66,13 +66,13 @@ before(async () => {
   admin = await login('admin@a.test', true);
   sales = await login('vendas@a.test', false);
   adminB = await login('admin@b.test', true);
-  ids.ana = await contact({ firstName: 'Ana', lastName: 'Antiga', jobTitle: 'Analista', emails: [{ email: 'ana@x.com', isPrimary: true }], phones: [{ number: '11 91111-0001' }] });
+  ids.ana = await contact({ firstName: 'Ana', lastName: 'Antiga', jobTitle: 'Analista', emails: [{ email: 'ana@empresa.com.br', isPrimary: true }], phones: [{ number: '11 91111-0001' }] });
   ids.bia = await contact({ firstName: 'Bia', lastName: 'Fone', phones: [{ number: '11 92222-0002' }] });
   ids.caio = await contact({ firstName: 'Caio', lastName: 'Id', jobTitle: 'Estagiário' });
   ids.davi = await contact({ firstName: 'Davi', lastName: 'Nome' });
   ids.eva1 = await contact({ firstName: 'Eva', lastName: 'Igual' });
   ids.eva2 = await contact({ firstName: 'Eva', lastName: 'Igual' });
-  ids.fabio = await contact({ firstName: 'Fabio', lastName: 'Email', emails: [{ email: 'fabio@x.com', isPrimary: true }] });
+  ids.fabio = await contact({ firstName: 'Fabio', lastName: 'Email', emails: [{ email: 'fabio@empresa.com.br', isPrimary: true }] });
   ids.gil = await contact({ firstName: 'Gil', lastName: 'Fone', phones: [{ number: '11 93333-0003' }] });
 });
 
@@ -84,13 +84,13 @@ after(async () => {
 const FILE = () => [
   'ID;Nome;E-mail;Telefone;Cargo;Cidade',
   `${ids.caio};Caio Novo Nome;;;Diretor;`,
-  ';Ana Antiga; ANA@X.COM ;;Gerente;',
-  ';Bia Fone;bia@x.com;(11) 9 2222-0002;;São Paulo',
-  ';Novo Contato;novo@x.com;11 94444-0004;;',
+  ';Ana Antiga; ANA@EMPRESA.COM.BR ;;Gerente;',
+  ';Bia Fone;bia@empresa.com.br;(11) 9 2222-0002;;São Paulo',
+  ';Novo Contato;novo@empresa.com.br;11 94444-0004;;',
   ';Davi Nome;;11 95555-0005;;',
   ';Eva Igual;;11 96666-0006;;',
-  ';Fabio Email;fabio@x.com;11 93333-0003;;',
-  ';Ana Antiga;ana@x.com;;;',
+  ';Fabio Email;fabio@empresa.com.br;11 93333-0003;;',
+  ';Ana Antiga;ana@empresa.com.br;;;',
 ];
 
 describe('Importação inteligente (atualiza sem duplicar)', () => {
@@ -105,9 +105,9 @@ describe('Importação inteligente (atualiza sem duplicar)', () => {
     assert.deepEqual([(await row(ids.caio))!.first_name, (await row(ids.caio))!.last_name, (await row(ids.caio))!.job_title], ['Caio', 'Novo Nome', 'Diretor']);
     // 2. Pelo e-mail (maiúsculas e espaços não atrapalham); 7. célula vazia não apaga o cargo.
     assert.equal((await row(ids.ana))!.job_title, 'Gerente');
-    assert.deepEqual(await emails(ids.ana), ['ana@x.com']);
+    assert.deepEqual(await emails(ids.ana), ['ana@empresa.com.br']);
     // 3. Pelo telefone (com o 9 e parênteses); 6. e-mail novo complementa.
-    assert.deepEqual(await emails(ids.bia), ['bia@x.com']);
+    assert.deepEqual(await emails(ids.bia), ['bia@empresa.com.br']);
     assert.deepEqual(await phones(ids.bia), ['+5511922220002']);
     assert.equal((await row(ids.bia))!.address.city, 'São Paulo');
     // 5. Pelo nome completo (contato sem telefone e sem e-mail): ganha o telefone.
@@ -130,7 +130,7 @@ describe('Importação inteligente (atualiza sem duplicar)', () => {
     const { job } = await importCsv('base-de-novo.csv', FILE(), { mode: 'upsert', matchByName: true, tagName: 'IMPORTACAO_T1', tagUpdated: true });
     assert.equal(job.createdCount, 0);
     assert.equal((await f.admin.query<{ n: number }>('select count(*)::int as n from contacts where tenant_id = $1', [f.tenantA])).rows[0]!.n, before);
-    assert.deepEqual(await emails(ids.bia), ['bia@x.com']);
+    assert.deepEqual(await emails(ids.bia), ['bia@empresa.com.br']);
     assert.deepEqual(await phones(ids.davi), ['+5511955550005']);
     const dup = await f.admin.query('select contact_id, tag_id, count(*) from contact_tags group by 1, 2 having count(*) > 1');
     assert.equal(dup.rowCount, 0);
@@ -226,7 +226,7 @@ describe('Exclusão em lote por etiqueta e lixeira', () => {
     const back = await admin.post(`/api/v1/contact-trash/${d.body.deletionId}/restore`, {});
     assert.equal(back.status, 200, JSON.stringify(back.body));
     assert.equal(back.body.restored, 2);
-    const um = (await byName('Lote'))[0]!;
+    const um = (await f.admin.query<{ id: string }>("select id from contacts where tenant_id = $1 and first_name = 'Lote' and last_name = 'Um'", [f.tenantA])).rows[0]!.id;
     assert.deepEqual(await phones(um), ['+5511977770001']);
     assert.equal((await admin.post('/api/v1/contact-batch/preview', { tagId: tag })).body.count, 3, 'a etiqueta voltou junto');
     // Excluir de novo e apagar de vez (com confirmação).
