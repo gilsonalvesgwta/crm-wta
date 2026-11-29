@@ -115,7 +115,7 @@ export const productBody = z.object({
 export const reasonBody = z.object({ kind: z.enum(['won', 'lost']), name: text(120, 'o motivo'), position: z.number().int().min(0).optional() });
 export const reasonPatch = z.object({ name: text(120, 'o motivo').optional(), active: z.boolean().optional(), position: z.number().int().min(0).optional() });
 
-const requiredField = z.string().regex(/^(value|expected_close_date|contact|organization|products|custom\.[a-z][a-z0-9_]{0,39})$/, { message: 'Campo inválido.' });
+const requiredField = z.string().regex(/^(value|expected_close_date|contact|organization|products|closed_at|contact_birthday|custom\.[a-z][a-z0-9_]{0,39})$/, { message: 'Campo inválido.' });
 export const stageBody = z.object({
   id: uuid.optional(),
   name: text(80, 'o nome da etapa'),
@@ -172,16 +172,27 @@ export const dealPatch = dealBody.omit({ pipelineId: true, stageId: true }).part
 export const closedDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Use uma data válida.' })
   .refine((v) => { const t = Date.parse(`${v}T12:00:00Z`); return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === v && v >= '2000-01-01'; }, { message: 'Use uma data válida.' })
   .refine((v) => Date.parse(`${v}T00:00:00Z`) <= Date.now() + 14 * 3600_000, { message: 'A data do fechamento não pode ser no futuro.' });
+/** Campos pedidos na hora de mudar de etapa (ex.: ao marcar ganho), gravados junto. */
+export const stageFields = z.object({
+  valueCents: z.number().int().min(0).max(1e15).optional(),
+  custom: z.record(z.string().max(40), z.unknown()).optional(),
+  contactBirthday: z.object({ day: z.number().int().min(1).max(31), month: z.number().int().min(1).max(12), year: z.number().int().min(1900).max(2100).nullable().optional() }).optional(),
+});
 export const dealMove = z.object({
   stageId: uuid, pipelineId: uuid.optional(), reasonId: uuid.nullable().optional(), note: optText(1000),
   closedAt: closedDate.nullable().optional(),
+  fields: stageFields.optional(),
 });
+/** Campos exigidos ao marcar ganho em todos os funis de uma vez. */
+export const wonRequirements = z.object({ requiredFields: z.array(requiredField).max(20) });
 export const dealBulkClose = z.object({
   ids: z.array(uuid).min(1).max(500),
   outcome: z.enum(['won', 'lost'], { message: 'Escolha ganho ou perdido.' }),
   closedAt: closedDate.nullable().optional(),
   reasonId: uuid.nullable().optional(),
   note: optText(1000),
+  /** Administrador: fechar negócios antigos sem os campos exigidos pela etapa. */
+  ignoreRequirements: z.boolean().optional(),
 });
 export const dealItems = z.object({
   items: z.array(z.object({
@@ -279,6 +290,12 @@ export const importStart = z.object({
     stageId: uuid.nullable().optional(),
     tagIds: z.array(uuid).max(20).optional(),
     consentSource: optText(200),
+    mode: z.enum(['create', 'upsert', 'update']).optional(),
+    updatePolicy: z.enum(['overwrite', 'fill']).optional(),
+    matchByName: z.boolean().optional(),
+    /** Etiqueta exclusiva desta importação (criada se não existir). */
+    tagName: optText(60),
+    tagUpdated: z.boolean().optional(),
   }).default({ duplicate: 'skip', consentSource: null }),
 });
 

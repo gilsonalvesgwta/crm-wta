@@ -213,6 +213,7 @@ export const CHANNEL_LABEL: Record<string, string> = {
 };
 export const REQUIRED_LABEL: Record<string, string> = {
   value: 'Valor', expected_close_date: 'Previsão de fechamento', contact: 'Contato', organization: 'Organização', products: 'Produtos',
+  closed_at: 'Data de fechamento', contact_birthday: 'Aniversário do cliente',
 };
 
 /** Texto de um evento da linha do tempo. */

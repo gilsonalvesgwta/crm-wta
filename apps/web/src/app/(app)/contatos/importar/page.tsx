@@ -17,18 +17,21 @@ import { Select } from '@/components/ui/select';
 import { Empty, LoadError, Loading } from '@/components/ui/states';
 import { PageHeader } from '@/components/ui/misc';
 import { ImportTemplate } from '@/components/crm/import-template';
+import { ContactImportOptions, ImportPreview, ImportReview, RevertImport, defaultImportOptions, type ContactOptions, type PreviewResult } from '@/components/crm/import-contacts';
 
 type Entity = 'contacts' | 'organizations' | 'deals';
 type Upload = { fileId: string; headers: string[]; totalRows: number; sample: string[][]; suggestedMapping: Record<string, string>; targets: string[]; detectedEntity?: Entity | null };
 type ImportJob = {
   id: string; entity: Entity; status: 'pending' | 'processing' | 'done' | 'failed' | 'canceled'; totalRows: number; processedRows: number;
   createdCount: number; updatedCount: number; skippedCount: number; errorCount: number; error: string | null; createdAt: string; finishedAt: string | null;
-  fileName: string; createdBy: string | null;
+  fileName: string; createdBy: string | null; unchangedCount: number; reviewCount: number; pendingReview: number; conflicts: number;
+  tagId: string | null; tagName: string | null; revertedAt: string | null; revertedBy: string | null;
+  revertReport: { removed: number; restored: number; conflicts: number; untouched: number; errors: number } | null;
 };
 type RowError = { row: number; status: string; errors: { field: string; message: string }[] };
 
 const TARGET_LABEL: Record<string, string> = {
-  firstName: 'Nome', lastName: 'Sobrenome', fullName: 'Nome completo', email: 'E-mail', email2: 'E-mail 2', email3: 'E-mail 3',
+  id: 'ID do contato (do CRM)', firstName: 'Nome', lastName: 'Sobrenome', fullName: 'Nome completo', email: 'E-mail', email2: 'E-mail 2', email3: 'E-mail 3',
   phone: 'Telefone', phone2: 'Telefone 2', phone3: 'Telefone 3', phone4: 'Telefone 4',
   title: 'Título do negócio', value: 'Valor', pipeline: 'Funil (nome)', stage: 'Etapa (nome)', status: 'Situação (andamento, ganho, perdido)',
   contactName: 'Pessoa de contato (nome)', contactEmail: 'E-mail da pessoa', contactPhone: 'Telefone da pessoa',
@@ -69,10 +72,13 @@ export default function ImportPage() {
           <ul className="flex flex-col">
             {history.data.map((h) => (
               <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-2.5 first:border-t-0 first:pt-0">
-                <div><p className="font-medium">{h.fileName}</p><p className="text-[13px] text-muted">{ENTITY_LABEL[h.entity]} · {fmtDateTime.format(new Date(h.createdAt))} · {h.createdBy}</p></div>
-                <div className="flex items-center gap-3 text-[13px]">
-                  <span>{h.createdCount} criados · {h.updatedCount} atualizados · {h.skippedCount} ignorados · {h.errorCount} com erro</span>
-                  <Badge tone={STATUS[h.status].tone}>{STATUS[h.status].label}</Badge>
+                <div>
+                  <p className="font-medium">{h.fileName}</p>
+                  <p className="text-[13px] text-muted">{ENTITY_LABEL[h.entity]} · {fmtDateTime.format(new Date(h.createdAt))} · {h.createdBy}{h.tagName ? <> · etiqueta <strong className="font-medium text-ink">{h.tagName}</strong></> : null}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-[13px]">
+                  <span>{h.createdCount} criados · {h.updatedCount} atualizados{h.unchangedCount ? ` · ${h.unchangedCount} sem alteração` : ''} · {h.skippedCount} ignorados · {h.errorCount} com erro{h.pendingReview ? ` · ${h.pendingReview} para revisar` : ''}</span>
+                  {h.revertedAt ? <Badge tone="warn">Revertida</Badge> : <Badge tone={STATUS[h.status].tone}>{STATUS[h.status].label}</Badge>}
                   <button type="button" onClick={() => setJob(h.id)} className="font-medium text-accent hover:underline">Detalhes</button>
                 </div>
               </li>
@@ -137,30 +143,58 @@ function MappingStep({ entity, upload, defaultPipeline, onBack, onStarted }: { e
   const openStages = (pipe?.stages ?? []).filter((x) => x.kind === 'open');
   const [mapping, setMapping] = useState<Record<string, string>>(upload.suggestedMapping);
   const [duplicate, setDuplicate] = useState<'skip' | 'update' | 'create'>('skip');
+  const [copts, setCopts] = useState<ContactOptions>(defaultImportOptions);
+  const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [consent, setConsent] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const label = (t: string) => TARGET_LABEL[t] ?? (t.startsWith('custom.') ? (defs?.find((d) => d.key === t.slice(7))?.label ?? t.slice(7)) : t);
   const used = new Set(Object.values(mapping).filter(Boolean));
-  const hasName = entity === 'contacts' ? used.has('firstName') || used.has('fullName') : entity === 'deals' ? used.has('title') || used.has('contactName') : used.has('name');
+  const hasName = entity === 'contacts'
+    ? used.has('firstName') || used.has('fullName') || (copts.mode === 'update' && (used.has('id') || used.has('email') || used.has('phone')))
+    : entity === 'deals' ? used.has('title') || used.has('contactName') : used.has('name');
+
+  function body() {
+    return {
+      fileId: upload.fileId, entity, mapping: Object.fromEntries(Object.entries(mapping).filter(([, v]) => v)),
+      options: {
+        duplicate, tagIds: tags, consentSource: entity === 'contacts' && consent ? consent : null,
+        ...(entity === 'deals' ? { pipelineId: pipe?.id ?? null, stageId: stageId || null } : {}),
+        ...(entity === 'contacts' ? {
+          mode: copts.mode, updatePolicy: copts.updatePolicy, matchByName: copts.matchByName,
+          tagName: copts.useTag && copts.tagName.trim() ? copts.tagName.trim() : null, tagUpdated: copts.useTag && copts.tagUpdated,
+        } : {}),
+      },
+    };
+  }
+
+  async function check() {
+    setBusy(true);
+    setErr(null);
+    try {
+      setPreview(await api<PreviewResult>('POST', '/api/v1/imports/preview', body()));
+    } catch (e) {
+      setErr(e instanceof ApiError ? (e.errors[0]?.message ?? e.title) : 'Não foi possível conferir a planilha.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function start() {
     setBusy(true);
     setErr(null);
     try {
-      const r = await api<{ id: string }>('POST', '/api/v1/imports', {
-        fileId: upload.fileId, entity, mapping: Object.fromEntries(Object.entries(mapping).filter(([, v]) => v)),
-        options: {
-          duplicate, tagIds: tags, consentSource: entity === 'contacts' && consent ? consent : null,
-          ...(entity === 'deals' ? { pipelineId: pipe?.id ?? null, stageId: stageId || null } : {}),
-        },
-      });
+      const r = await api<{ id: string }>('POST', '/api/v1/imports', body());
       onStarted(r.id);
     } catch (e) {
       setErr(e instanceof ApiError ? (e.errors[0]?.message ?? e.title) : 'Não foi possível iniciar.');
       setBusy(false);
     }
+  }
+
+  if (preview) {
+    return <ImportPreview preview={preview} total={upload.totalRows} busy={busy} error={err} onBack={() => { setPreview(null); setErr(null); }} onConfirm={start} />;
   }
 
   return (
@@ -200,18 +234,23 @@ function MappingStep({ entity, upload, defaultPipeline, onBack, onStarted }: { e
         {entity === 'deals' ? (
           <Alert tone="info">A pessoa de cada negócio é achada pelo e-mail ou telefone; sem eles, pelo nome (entre pessoas com o mesmo nome, a que ainda não tem negócio). Importe os contatos antes para os negócios caírem nas pessoas certas.</Alert>
         ) : null}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Select label={entity === 'deals' ? 'Se o negócio já existir (mesmo título e pessoa)' : 'Se já existir (mesmo e-mail ou telefone)'} value={duplicate} onChange={(e) => setDuplicate(e.target.value as typeof duplicate)}>
-            <option value="skip">Ignorar a linha</option><option value="update">Completar o cadastro existente</option><option value="create">Criar outro mesmo assim</option>
-          </Select>
-          {entity === 'contacts' ? <Field label="Consentimento de e-mail (opcional)" value={consent} onChange={(e) => setConsent(e.target.value)} hint="Preencha só se todos autorizaram. Ex.: inscritos na newsletter." /> : null}
-        </div>
-        <TagPicker label="Etiqueta para todos os importados (opcional)" value={tags} onChange={setTags} />
-        {!hasName ? <Alert tone="warning">{entity === 'deals' ? 'Escolha a coluna do título do negócio (ou da pessoa de contato) para continuar.' : 'Escolha a coluna do nome para continuar.'}</Alert> : null}
+        {entity === 'contacts' ? <ContactImportOptions value={copts} onChange={setCopts} /> : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select label={entity === 'deals' ? 'Se o negócio já existir (mesmo título e pessoa)' : 'Se já existir (mesmo nome ou CNPJ)'} value={duplicate} onChange={(e) => setDuplicate(e.target.value as typeof duplicate)}>
+              <option value="skip">Ignorar a linha</option><option value="update">Completar o cadastro existente</option><option value="create">Criar outro mesmo assim</option>
+            </Select>
+          </div>
+        )}
+        {entity === 'contacts' ? <Field label="Consentimento de e-mail (opcional)" value={consent} onChange={(e) => setConsent(e.target.value)} hint="Preencha só se todos autorizaram. Ex.: inscritos na newsletter." className="max-w-md" /> : null}
+        <TagPicker label={entity === 'contacts' ? 'Outras etiquetas para os contatos novos (opcional)' : 'Etiqueta para todos os importados (opcional)'} value={tags} onChange={setTags} />
+        {!hasName ? <Alert tone="warning">{entity === 'deals' ? 'Escolha a coluna do título do negócio (ou da pessoa de contato) para continuar.'
+          : copts.mode === 'update' ? 'Escolha a coluna do nome, do ID, do e-mail ou do telefone para continuar.' : 'Escolha a coluna do nome para continuar.'}</Alert> : null}
         {err ? <Alert tone="error">{err}</Alert> : null}
         <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button variant="ghost" onClick={onBack}>Trocar arquivo</Button>
-          <Button loading={busy} disabled={!hasName} onClick={start}>Importar {upload.totalRows.toLocaleString('pt-BR')} linhas</Button>
+          {entity === 'contacts'
+            ? <Button loading={busy} disabled={!hasName} onClick={check}>Conferir antes de importar</Button>
+            : <Button loading={busy} disabled={!hasName} onClick={start}>Importar {upload.totalRows.toLocaleString('pt-BR')} linhas</Button>}
         </div>
       </div>
     </Panel>
@@ -234,7 +273,7 @@ function Progress({ id, onAgain }: { id: string; onAgain: () => void }) {
   const pct = j.totalRows ? Math.round((j.processedRows / j.totalRows) * 100) : 0;
 
   function downloadErrors() {
-    const rows = [['Linha', 'Situação', 'Campo', 'Mensagem'], ...(errors.data ?? []).flatMap((r) => r.errors.map((e) => [String(r.row), r.status === 'error' ? 'Erro' : r.status === 'skipped' ? 'Ignorada' : 'Importada com aviso', e.field, e.message]))];
+    const rows = [['Linha', 'Situação', 'Campo', 'Mensagem'], ...(errors.data ?? []).flatMap((r) => r.errors.map((e) => [String(r.row), r.status === 'error' ? 'Erro' : r.status === 'skipped' ? 'Ignorada' : r.status === 'review' ? 'Para revisar' : 'Importada com aviso', e.field, e.message]))];
     const csv = '﻿' + rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     const a = document.createElement('a');
@@ -253,12 +292,16 @@ function Progress({ id, onAgain }: { id: string; onAgain: () => void }) {
             <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${pct}%` }} />
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[['Criados', j.createdCount, 'text-ok'], ['Atualizados', j.updatedCount, ''], ['Ignorados', j.skippedCount, 'text-warn'], ['Com erro', j.errorCount, 'text-bad']].map(([l, n, c]) => (
+        {j.tagName ? <p className="text-[13px] text-muted">Etiqueta desta importação: <strong className="text-ink">{j.tagName}</strong> (use para achar os contatos nos filtros).</p> : null}
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {[['Criados', j.createdCount, 'text-ok'], ['Atualizados', j.updatedCount, ''], ['Sem alteração', j.unchangedCount ?? 0, ''], ['Ignorados', j.skippedCount, 'text-warn'],
+            ['Para revisar', j.pendingReview ?? 0, 'text-warn'], ['Com erro', j.errorCount, 'text-bad']].map(([l, n, c]) => (
             <div key={String(l)} className="rounded-[8px] border border-line p-3"><dt className="text-[12px] text-muted">{l}</dt><dd className={`text-xl font-semibold tabular-nums ${c}`}>{Number(n).toLocaleString('pt-BR')}</dd></div>
           ))}
         </dl>
         {j.error ? <Alert tone="error">{j.error}</Alert> : null}
+        {j.entity === 'contacts' && !running && j.pendingReview ? <ImportReview importId={j.id} onChange={() => void job.reload()} /> : null}
+        {j.entity === 'contacts' && !running ? <RevertImport job={j} onChange={() => void job.reload()} /> : null}
         {running ? <p className="text-[13px] text-muted">Pode sair desta tela: a importação continua e você recebe um aviso quando terminar.</p> : null}
         {errors.data?.length ? (
           <div className="flex flex-col gap-2">

@@ -16,7 +16,7 @@ export type StageInput = {
   rottingDays?: number | null;
 };
 
-const REQUIRED_FIXED = new Set(['value', 'expected_close_date', 'contact', 'organization', 'products']);
+const REQUIRED_FIXED = new Set(['value', 'expected_close_date', 'contact', 'organization', 'products', 'closed_at', 'contact_birthday']);
 
 export const DEFAULT_STAGES: StageInput[] = [
   { name: 'Qualificação', color: '#64748B', probability: 10, kind: 'open' },
@@ -234,6 +234,20 @@ export class PipelinesService {
    * Substitui as etapas, na ordem recebida. Etapa sem id é criada; etapa que
    * sumiu da lista é removida, desde que não tenha negócios.
    */
+  /** Campos exigidos ao marcar ganho, iguais na etapa de ganho de todos os funis ativos. */
+  async setWonRequirements(actor: Actor, requiredFields: string[]) {
+    return this.db.app(tenantCtx(actor), async (q) => {
+      const keys = await this.customKeys(q);
+      const bad = requiredFields.filter((f) => !REQUIRED_FIXED.has(f) && !(f.startsWith('custom.') && keys.has(f.slice(7))));
+      if (bad.length) throw Problem.badRequest('Campo desconhecido.', [{ field: 'requiredFields', message: `Campo desconhecido: ${bad.join(', ')}.` }]);
+      const r = await q.query(
+        `update pipeline_stages s set required_fields = $1 from pipelines p
+          where p.id = s.pipeline_id and p.archived_at is null and s.kind = 'won'`, [[...new Set(requiredFields)]]);
+      await audit(q, actor, 'pipeline.won_requirements', null, null, { requiredFields, stages: r.rowCount });
+      return { stages: r.rowCount ?? 0 };
+    });
+  }
+
   async saveStages(actor: Actor, id: string, stages: StageInput[]) {
     return this.db.app(tenantCtx(actor), async (q) => {
       await this.accessible(q, actor, id);

@@ -573,9 +573,11 @@ function QuestionSettings({ d, upd }: { d: NodeData['question']; upd: Upd<NodeDa
       <Select label="Guardar a resposta em" value={d.saveTo}
         onChange={(e) => {
           const saveTo = e.target.value as NodeData['question']['saveTo'];
-          upd({ saveTo, validate: saveTo === 'email' ? 'email' : saveTo === 'phone' ? 'phone' : d.validate, key: saveTo === 'email' ? 'email' : saveTo === 'phone' ? 'telefone' : d.key });
+          upd({ saveTo, validate: saveTo === 'email' ? 'email' : saveTo === 'phone' ? 'phone' : saveTo === 'name' ? 'text' : d.validate,
+            key: saveTo === 'email' ? 'email' : saveTo === 'phone' ? 'telefone' : saveTo === 'name' ? 'nome_informado' : d.key });
         }}>
         <option value="var">Variável do fluxo</option>
+        <option value="name">Nome do contato (atualiza o cadastro)</option>
         <option value="field">Campo do contato</option>
         <option value="email">E-mail do contato</option>
         <option value="phone">Telefone do contato</option>
@@ -585,6 +587,8 @@ function QuestionSettings({ d, upd }: { d: NodeData['question']; upd: Upd<NodeDa
           <option value="">Escolha…</option>
           {fields.map((f) => <option key={f.id} value={f.key}>{f.label}</option>)}
         </Select>
+      ) : d.saveTo === 'name' ? (
+        <p className="text-xs text-muted">A resposta vira o nome e o sobrenome do contato (e fica em {'{{nome_informado}}'}). Se não parecer um nome (“oi”, números, emoji), o cadastro fica como estava.</p>
       ) : d.saveTo === 'var' ? (
         <Field label="Nome da variável" value={d.key} maxLength={40} hint={`Use nas mensagens seguintes como {{${d.key || 'resposta'}}}.`}
           onChange={(e) => upd({ key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') }, 'key')} />
@@ -606,8 +610,14 @@ function QuestionSettings({ d, upd }: { d: NodeData['question']; upd: Upd<NodeDa
 
 const RULE_LABEL: Record<FlowRule['kind'], string> = {
   has_tag: 'Tem a etiqueta', not_tag: 'Não tem a etiqueta', follows: 'Segue a conta', not_follows: 'Não segue a conta',
-  var_equals: 'Resposta é igual a', var_set: 'Respondeu (variável preenchida)',
+  var_equals: 'Resposta é igual a', var_set: 'Variável tem valor (respondeu)', var_empty: 'Variável está vazia (não respondeu)',
 };
+
+/** Variáveis do fluxo que dá para conferir na condição (as respostas guardadas ficam com o nome escolhido). */
+const RULE_VARS = [
+  { key: 'primeira_resposta', label: 'primeira_resposta (primeira mensagem da pessoa no fluxo)' },
+  { key: 'resposta', label: 'resposta (última resposta)' },
+];
 
 function TagSelect({ value, onChange, label = 'Etiqueta' }: { value: string; onChange: (v: string) => void; label?: string }) {
   const tags = useTags().data ?? [];
@@ -623,7 +633,7 @@ function ConditionSettings({ d, upd }: { d: NodeData['condition']; upd: Upd<Node
   const wa = useContext(ChannelCtx) === 'whatsapp';
   const set = (i: number, r: FlowRule) => upd({ rules: d.rules.map((x, k) => (k === i ? r : x)) }, `r${i}`);
   const blank = (kind: FlowRule['kind']): FlowRule =>
-    kind === 'has_tag' || kind === 'not_tag' ? { kind, tagId: '' } : kind === 'var_equals' ? { kind, key: '', value: '' } : kind === 'var_set' ? { kind, key: '' } : { kind };
+    kind === 'has_tag' || kind === 'not_tag' ? { kind, tagId: '' } : kind === 'var_equals' ? { kind, key: '', value: '' } : kind === 'var_set' || kind === 'var_empty' ? { kind, key: 'primeira_resposta' } : { kind };
   return (
     <>
       <p className="text-[13px] text-muted">Divide o caminho: segue pelo “Sim” ou pelo “Não”.</p>
@@ -640,7 +650,13 @@ function ConditionSettings({ d, upd }: { d: NodeData['condition']; upd: Upd<Node
               className="mb-1.5 flex size-8 items-center justify-center rounded-[6px] text-muted hover:bg-surface-2 hover:text-bad"><Trash2 size={15} aria-hidden /></button>
           </div>
           {'tagId' in r ? <TagSelect value={r.tagId} onChange={(tagId) => set(i, { ...r, tagId })} /> : null}
-          {'key' in r ? <Field label="Variável" value={r.key} maxLength={40} onChange={(e) => set(i, { ...r, key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })} /> : null}
+          {'key' in r ? (
+            <>
+              <Field label="Variável" value={r.key} maxLength={40} list={`vars-${i}`} onChange={(e) => set(i, { ...r, key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })}
+                hint={r.key === 'primeira_resposta' ? 'Nativa: a primeira mensagem que a pessoa mandou depois que o fluxo começou (vazia enquanto não responde).' : 'Nome de uma resposta guardada numa pergunta, ou primeira_resposta.'} />
+              <datalist id={`vars-${i}`}>{RULE_VARS.map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}</datalist>
+            </>
+          ) : null}
           {r.kind === 'var_equals' ? <Field label="Valor" value={r.value} maxLength={200} onChange={(e) => set(i, { ...r, value: e.target.value })} /> : null}
         </div>
       ))}
@@ -650,7 +666,7 @@ function ConditionSettings({ d, upd }: { d: NodeData['condition']; upd: Upd<Node
 }
 
 const OP_LABEL: Record<FlowOp['kind'], string> = {
-  add_tag: 'Adicionar etiqueta', remove_tag: 'Remover etiqueta', set_field: 'Preencher campo do contato', create_lead: 'Criar lead',
+  add_tag: 'Adicionar etiqueta', remove_tag: 'Remover etiqueta', set_name: 'Atualizar o nome do contato', set_field: 'Preencher campo do contato', create_lead: 'Criar lead',
   create_deal: 'Criar negócio', move_deal: 'Mover negócio para uma etapa', notify: 'Avisar alguém da equipe', assign: 'Passar a conversa para alguém',
   opt_out: 'Tirar das campanhas (não quer receber)',
 };
@@ -666,6 +682,7 @@ function ActionSettings({ d, upd }: { d: NodeData['action']; upd: Upd<NodeData['
     switch (kind) {
       case 'add_tag': case 'remove_tag': return { kind, tagId: '' };
       case 'set_field': return { kind, key: '', value: '' };
+      case 'set_name': return { kind, value: '{{resposta}}' };
       case 'create_lead': return { kind, title: `${wa ? 'WhatsApp' : 'Instagram'}: ${who}` };
       case 'create_deal': return { kind, pipelineId: pipelines[0]?.id ?? '', title: `${wa ? 'WhatsApp' : 'Instagram'}: ${who}` };
       case 'notify': return { kind, membershipId: null, text: `${who} passou pelo fluxo.` };
@@ -695,6 +712,10 @@ function ActionSettings({ d, upd }: { d: NodeData['action']; upd: Upd<NodeData['
               </Select>
               <Field label="Valor" value={o.value} maxLength={500} onChange={(e) => set(i, { ...o, value: e.target.value })} hint="Pode usar {{variáveis}}." />
             </>
+          ) : null}
+          {o.kind === 'set_name' ? (
+            <Field label="Novo nome" value={o.value} maxLength={200} onChange={(e) => set(i, { ...o, value: e.target.value })}
+              hint="Ex.: {{resposta}} logo depois da pergunta “Qual o seu nome?”. Se não parecer um nome, o cadastro fica como estava." />
           ) : null}
           {o.kind === 'create_lead' ? <Field label="Título do lead" value={o.title} maxLength={200} onChange={(e) => set(i, { ...o, title: e.target.value })} /> : null}
           {o.kind === 'create_deal' ? (

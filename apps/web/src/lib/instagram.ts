@@ -16,10 +16,11 @@ export type FlowRule =
   | { kind: 'has_tag' | 'not_tag'; tagId: string }
   | { kind: 'follows' | 'not_follows' }
   | { kind: 'var_equals'; key: string; value: string }
-  | { kind: 'var_set'; key: string };
+  | { kind: 'var_set' | 'var_empty'; key: string };
 export type FlowOp =
   | { kind: 'add_tag' | 'remove_tag'; tagId: string }
   | { kind: 'set_field'; key: string; value: string }
+  | { kind: 'set_name'; value: string }
   | { kind: 'create_lead'; title: string }
   | { kind: 'create_deal'; pipelineId: string; title: string }
   | { kind: 'notify'; membershipId: string | null; text: string }
@@ -37,7 +38,7 @@ export type NodeData = {
   media: { fileId: string | null; name: string | null; kind: 'image' | 'video' | 'audio' | 'file' | null };
   wait: { amount: number; unit: 'minutes' | 'hours' | 'days' };
   question: {
-    text: string; saveTo: 'var' | 'field' | 'email' | 'phone'; key: string; validate: 'text' | 'email' | 'phone' | 'number';
+    text: string; saveTo: 'var' | 'field' | 'name' | 'email' | 'phone'; key: string; validate: 'text' | 'email' | 'phone' | 'number';
     retryText: string; timeoutHours: number | null;
   };
   condition: { match: 'all' | 'any'; rules: FlowRule[] };
@@ -123,6 +124,7 @@ export const WA_VARIABLES: { key: string; label: string }[] = [
   { key: 'telefone', label: 'Telefone da pessoa' },
   { key: 'mensagem', label: 'Mensagem que disparou' },
   { key: 'resposta', label: 'Última resposta da pessoa' },
+  { key: 'primeira_resposta', label: 'Primeira resposta da pessoa (vazia se ainda não respondeu)' },
 ];
 
 const rid = () => Math.random().toString(36).slice(2, 8);

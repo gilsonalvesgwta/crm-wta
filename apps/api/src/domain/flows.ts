@@ -65,6 +65,8 @@ const rule = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('not_follows') }),
   z.object({ kind: z.literal('var_equals'), key: text(40).default(''), value: text(200).default('') }),
   z.object({ kind: z.literal('var_set'), key: text(40).default('') }),
+  // Variável vazia (ex.: primeira_resposta vazia = a pessoa ainda não respondeu).
+  z.object({ kind: z.literal('var_empty'), key: text(40).default('') }),
 ]);
 export type FlowRule = z.infer<typeof rule>;
 
@@ -72,6 +74,8 @@ const op = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('add_tag'), tagId: z.string().default('') }),
   z.object({ kind: z.literal('remove_tag'), tagId: z.string().default('') }),
   z.object({ kind: z.literal('set_field'), key: text(40).default(''), value: text(500).default('') }),
+  // Troca o nome do contato (ex.: {{resposta}} depois de perguntar o nome).
+  z.object({ kind: z.literal('set_name'), value: text(200).default('{{resposta}}') }),
   z.object({ kind: z.literal('create_lead'), title: text(200).default('') }),
   z.object({ kind: z.literal('create_deal'), pipelineId: z.string().default(''), title: text(200).default('') }),
   z.object({ kind: z.literal('notify'), membershipId: z.string().nullable().default(null), text: text(300).default('') }),
@@ -123,8 +127,8 @@ const nodeSchema = z.discriminatedUnion('type', [
     id, type: z.literal('question'), position,
     data: z.object({
       text: text(1000).default(''),
-      // Onde guardar a resposta: variável do fluxo, campo do contato, e-mail ou telefone do contato.
-      saveTo: z.enum(['var', 'field', 'email', 'phone']).default('var'),
+      // Onde guardar a resposta: variável do fluxo, campo do contato, nome, e-mail ou telefone do contato.
+      saveTo: z.enum(['var', 'field', 'name', 'email', 'phone']).default('var'),
       key: text(40).default('resposta'),
       validate: z.enum(['text', 'email', 'phone', 'number']).default('text'),
       retryText: text(300).default('Não entendi. Pode mandar de novo?'),
@@ -276,7 +280,7 @@ export function flowIssues(g: FlowGraph, opts: { qr?: boolean } = {}): FlowIssue
         break;
       case 'action':
         if (!n.data.ops.length) add(n.id, 'warning', 'Adicione pelo menos uma ação.');
-        if (n.data.ops.some((o) => ('tagId' in o && !o.tagId) || (o.kind === 'set_field' && !o.key) || (o.kind === 'create_deal' && !o.pipelineId) || (o.kind === 'assign' && !o.membershipId) || (o.kind === 'move_deal' && (!o.pipelineId || !o.stageId)))) {
+        if (n.data.ops.some((o) => ('tagId' in o && !o.tagId) || (o.kind === 'set_field' && !o.key) || (o.kind === 'set_name' && !o.value.trim()) || (o.kind === 'create_deal' && !o.pipelineId) || (o.kind === 'assign' && !o.membershipId) || (o.kind === 'move_deal' && (!o.pipelineId || !o.stageId)))) {
           add(n.id, 'warning', 'Complete as ações.');
         }
         break;

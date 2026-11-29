@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanPhone, cleanPhones, isPlaceholderEmail, moneyToCents, parseSheetDate } from '../src/domain/import-normalize.js';
 
@@ -28,4 +28,28 @@ test('e-mails de preenchimento, valores e datas', () => {
   assert.equal(parseSheetDate('2026-10-12'), '2026-10-12');
   assert.equal(parseSheetDate('12/10/2026'), '2026-10-12');
   assert.equal(parseSheetDate('31/02/2026'), null);
+});
+
+describe('importação: achar o contato e o que muda', () => {
+  test('ordem ID, e-mail, telefone, nome; dúvida vai para revisão', async () => {
+    const { decideMatch, planRow } = await import('../src/domain/contact-match.js');
+    assert.deepEqual(decideMatch({ byId: 'x', byEmail: ['a'], byPhone: ['b'], byName: null }), { kind: 'match', id: 'x', via: 'id' });
+    assert.deepEqual(decideMatch({ byId: null, byEmail: ['a'], byPhone: ['a'], byName: null }), { kind: 'match', id: 'a', via: 'email' });
+    assert.equal(decideMatch({ byId: null, byEmail: ['a'], byPhone: ['b'], byName: null }).kind, 'ambiguous');
+    assert.equal(decideMatch({ byId: null, byEmail: [], byPhone: ['a', 'b'], byName: null }).kind, 'ambiguous');
+    assert.deepEqual(decideMatch({ byId: null, byEmail: [], byPhone: [], byName: ['n'] }), { kind: 'match', id: 'n', via: 'name' });
+    assert.deepEqual(decideMatch({ byId: null, byEmail: [], byPhone: [], byName: null }), { kind: 'none' });
+    assert.deepEqual([planRow('create', { kind: 'match', id: 'a', via: 'email' }), planRow('update', { kind: 'none' }), planRow('upsert', { kind: 'ambiguous', candidates: [], reason: '' })], ['skip', 'skip', 'review']);
+  });
+  test('vazio não apaga, "só completar" não troca, nome estranho não troca um nome bom', async () => {
+    const { diffContact, nameKey } = await import('../src/domain/contact-match.js');
+    assert.deepEqual(diffContact({ first_name: 'Ana', job_title: 'A' }, { first_name: 'Ana', job_title: '' }, 'overwrite').fields, []);
+    assert.deepEqual(diffContact({ first_name: 'Ana', job_title: 'A' }, { job_title: 'B' }, 'fill').fields, []);
+    assert.deepEqual(diffContact({ first_name: 'Ana', job_title: 'A' }, { job_title: 'B' }, 'overwrite').after, { job_title: 'B' });
+    assert.deepEqual(diffContact({ first_name: 'Ana', last_name: 'Lima' }, { first_name: 'sem nome' }, 'overwrite').fields, []);
+    assert.deepEqual(diffContact({ first_name: 'Sem nome' }, { first_name: 'Bia', last_name: 'Reis' }, 'fill').after, { first_name: 'Bia', last_name: 'Reis' });
+    assert.deepEqual(diffContact({ birth_day: 3, birth_month: 4, birth_year: 1980 }, { birth_day: 3, birth_month: 4, birth_year: null }, 'overwrite').fields, [], 'sem o ano não apaga o ano');
+    assert.equal(nameKey('  José  da Silva'), 'jose da silva');
+    assert.equal(nameKey('Maria'), null, 'só o primeiro nome não serve');
+  });
 });

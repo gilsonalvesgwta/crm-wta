@@ -243,6 +243,11 @@ test('importar planilha CSV com erro por linha', async ({ page }) => {
   await expect(page.getByLabel('Campo para a coluna Nome')).toHaveValue('fullName');
   await expectAccessible(page);
   await shot(page, '26-importar');
+  await page.getByRole('button', { name: 'Conferir antes de importar' }).click();
+  // Prévia: o que vai acontecer, antes de gravar.
+  await expect(page.getByRole('heading', { name: '3. Confira antes de importar' })).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '26b-importar-previa');
   await page.getByRole('button', { name: 'Importar 4 linhas' }).click();
   await expect(page.getByText('Concluída').first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Linha 4')).toBeVisible();
@@ -270,6 +275,7 @@ test('planilha modelo: baixar, importar sem mexer em nada e reconhecer todas as 
     ['Aniversário', 'birthday'], ['Etiquetas', 'tags'], ['Responsável', 'ownerEmail'], ['Origem', 'source'], ['Cidade', 'city'], ['UF', 'state'], ['Cargo', 'jobTitle']] as const) {
     await expect(page.getByLabel(`Campo para a coluna ${col}`, { exact: true })).toHaveValue(target);
   }
+  await page.getByRole('button', { name: 'Conferir antes de importar' }).click();
   await page.getByRole('button', { name: 'Importar 2 linhas' }).click();
   // Os dois entram; o responsável do exemplo (e-mail fictício) vira só um aviso na linha.
   await expect(async () => {
@@ -291,6 +297,7 @@ test('Pipedrive: exportação de pessoas e de negócios entra sem erro', async (
   await page.locator('input[type=file]').setInputFiles({ name: 'people-28381201-1.csv', mimeType: 'text/csv', buffer: Buffer.from(people) });
   await expect(page.getByLabel('Campo para a coluna Pessoa - Telefone - Trabalho', { exact: true })).toHaveValue('phone');
   await expect(page.getByLabel('Campo para a coluna Pessoa - Proprietário', { exact: true })).toHaveValue('ownerEmail');
+  await page.getByRole('button', { name: 'Conferir antes de importar' }).click();
   await page.getByRole('button', { name: 'Importar 3 linhas' }).click();
   await expect(page.getByText('Tudo certo')).toBeVisible({ timeout: 30_000 });
 
@@ -318,6 +325,24 @@ test('Pipedrive: exportação de pessoas e de negócios entra sem erro', async (
   // A pessoa do negócio é a do contato importado, com o telefone arrumado.
   const r = await (await page.request.get('/api/v1/contacts?q=Drive%20Felipe')).json() as { items: { phone: string | null }[] };
   expect(r.items[0]!.phone).toBe('+5583999837655');
+});
+
+test('contatos em lote: excluir os criados por uma importação e restaurar da lixeira', async ({ page }) => {
+  await loginAdmin(page);
+  await page.goto('/contatos/lote');
+  await expect(page.getByRole('heading', { name: 'Gerenciar contatos em lote' })).toBeVisible();
+  const select = page.getByLabel('Etiqueta', { exact: true });
+  const option = await select.locator('option', { hasText: /^IMPORTACAO_/ }).first().textContent();
+  await select.selectOption({ label: option! });
+  await expect(page.getByText('Contatos encontrados:')).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '29-contatos-em-lote');
+  await page.getByRole('button', { name: /^Excluir \d+ contato/ }).click();
+  await page.getByLabel(/Digite o nome da etiqueta/).fill(option!);
+  await page.getByRole('button', { name: 'Excluir contatos' }).click();
+  await expect(page.getByText(/foram para a lixeira/)).toBeVisible();
+  await page.getByRole('button', { name: 'Restaurar' }).first().click();
+  await expect(page.getByText(/contato\(s\) restaurado\(s\)\./)).toBeVisible();
 });
 
 test('funis: arquivar, ver nos arquivados, renomear, desarquivar; limpar negócios e excluir', async ({ page }) => {

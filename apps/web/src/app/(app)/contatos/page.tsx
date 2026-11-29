@@ -2,7 +2,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Download, Plus, Upload } from 'lucide-react';
+import { Download, Layers, Plus, Upload } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { useDebounced, useQueryState } from '@/lib/use-query-state';
@@ -51,6 +51,7 @@ function Contacts() {
             <Link href="/contatos/importar" className="inline-flex h-10 items-center gap-2 rounded-[6px] border border-line bg-surface px-3.5 text-sm font-medium hover:bg-surface-2"><Upload size={16} aria-hidden />Importar</Link>
             <a href={exportHref} className="inline-flex h-10 items-center gap-2 rounded-[6px] border border-line bg-surface px-3.5 text-sm font-medium hover:bg-surface-2"><Download size={16} aria-hidden />Exportar</a>
           </> : null}
+          {can('contacts:delete') ? <Link href="/contatos/lote" className="inline-flex h-10 items-center gap-2 rounded-[6px] border border-line bg-surface px-3.5 text-sm font-medium hover:bg-surface-2"><Layers size={16} aria-hidden />Gerenciar em lote</Link> : null}
           {can('contacts:edit') ? <Button onClick={() => setCreating(true)}><Plus size={16} aria-hidden />Novo contato</Button> : null}
         </>} />
       <ContactsTabs />

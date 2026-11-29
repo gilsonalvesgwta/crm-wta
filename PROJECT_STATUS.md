@@ -10,6 +10,18 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Importação segura de contatos, campos do ganho e fluxo (29 nov 2026)
+
+- **Importação de contatos em três modos**: só novos, novos e atualizar (padrão) ou só atualizar. Quem já existe é achado pelo ID interno (coluna ID da exportação), pelo e-mail (sem diferença de maiúsculas e espaços) e pelo telefone (com e sem o nono dígito); opcionalmente pelo nome completo, só entre contatos sem e-mail e sem telefone (ex.: os criados pela importação de negócios) e só se houver um. Dois contatos possíveis, ou o e-mail de um e o telefone do outro, vão para **revisão** (escolher qual atualizar, criar novo ou ignorar).
+- Ao atualizar: só valores válidos (célula vazia não apaga), "trocar" ou "só completar o que está em branco"; telefones, e-mails e etiquetas novos são acrescentados sem repetir. Nome que não parece nome ("sem nome") não troca um nome bom. Importar o mesmo arquivo de novo não cria nem repete nada ("sem alteração").
+- **Prévia** antes de importar (novos, atualizados, ignorados, possíveis duplicidades, erros, etiqueta). Uma importação de contatos por vez.
+- **Etiqueta exclusiva por importação** (sugerida `IMPORTACAO_AAAA_MM_DD_HHMM`), nos novos e, se marcado, nos atualizados. O identificador oficial é o da importação.
+- **Histórico e "Reverter importação"**: cada importação guarda o antes e o depois de cada contato (`import_changes`). Reverter, numa transação, manda os criados para a lixeira e devolve os valores anteriores dos atualizados, tirando só o que a importação acrescentou. O que mudou depois (à mão ou outra integração), ou contato criado que já tem negócio/conversa, vira **conflito** com os valores de antes, da importação e de agora, decidido um por um. Não reverte duas vezes.
+- **Contatos › Gerenciar em lote**: excluir os contatos de uma etiqueta (só os criados por uma importação, recomendado, ou todos), com contagem, prévia e o nome da etiqueta digitado. **Lixeira**: exclusão lógica (o contato some de todas as telas por regra de acesso do banco; e-mails, telefones e etiquetas ficam guardados), restauração, "Excluir definitivamente" com confirmação e prazo configurável (30 dias por padrão); depois do prazo o despachante apaga de vez.
+- **Campos obrigatórios ao marcar ganho** (Configurações › Funis › "Ao marcar como ganho", em todos os funis): valor, data do fechamento, aniversário do cliente (no contato) e campos do negócio (ex.: Administradora e Objetivo da compra como listas de opções cadastradas ali mesmo; Grupo e cota como texto). A janela de ganho pede o que falta e grava tudo junto. Fechar em lote respeita os campos; o administrador pode fechar negócios antigos sem eles.
+- **Fluxo do WhatsApp**: pergunta que guarda a resposta no **nome do contato** e ação "Atualizar o nome do contato" (texto que não parece nome não troca). Variável nativa `{{primeira_resposta}}` (a primeira mensagem da pessoa depois que o fluxo começou, mesmo durante um "Esperar") e regra "Variável está vazia".
+- Migração 0034 (só acrescenta): lixeira em `contacts` (`deleted_at`, `deleted_snapshot`), regra de acesso que esconde os excluídos, `contact_deletions`, `contact_trash_settings`, `import_changes`, colunas de etiqueta/revisão/reversão em `imports`.
+
 ### Velip nas campanhas de voz (28 nov 2026)
 
 - Nova operadora "Velip" (API v2 em https://vox.velip.com.br/api/v2, token `tsid` de Integrações › Tokens API, cifrado). "Testar" confere o token (GetUserID) e faz a ligação de teste.
