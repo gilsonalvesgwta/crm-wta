@@ -126,13 +126,28 @@ export class CatalogService {
     });
   }
 
-  /** O tipo e a chave não mudam depois de criados: os valores gravados dependem deles. */
-  async updateField(actor: Actor, id: string, input: { label?: string; options?: { value: string; label: string }[]; required?: boolean; archived?: boolean; position?: number }) {
+  /**
+   * A chave não muda depois de criada e o tipo só pode ir de texto para lista
+   * de opções: os textos já gravados viram opções (o valor gravado continua igual).
+   */
+  async updateField(actor: Actor, id: string, input: { label?: string; type?: 'select'; options?: { value: string; label: string }[]; required?: boolean; archived?: boolean; position?: number }) {
     return this.db.app(tenantCtx(actor), async (q) => {
-      const cur = await q.query<{ type: CustomFieldType; options: { value: string; label: string }[] }>(
-        'select type, options from custom_field_definitions where id = $1', [id]);
+      const cur = await q.query<{ type: CustomFieldType; options: { value: string; label: string }[]; entity: Entity; key: string }>(
+        'select type, options, entity, key from custom_field_definitions where id = $1', [id]);
       const def = cur.rows[0];
       if (!def) throw Problem.notFound('Campo não encontrado.');
+      if (input.type && input.type !== def.type) {
+        if (def.type !== 'text') throw Problem.badRequest('Tipo não pode mudar.', [{ field: 'type', message: 'Só um campo de texto vira lista de opções.' }]);
+        const table = { contact: 'contacts', organization: 'organizations', deal: 'deals', lead: 'leads' }[def.entity];
+        const used = (await q.query<{ v: string }>(
+          `select distinct btrim(custom->>$1) as v from ${table} where coalesce(btrim(custom->>$1), '') <> '' and length(btrim(custom->>$1)) <= 80 limit 100`, [def.key])).rows.map((r) => r.v);
+        const opts = [...used.map((v) => ({ value: v, label: v })), ...(input.options ?? [])];
+        const seen = new Set<string>();
+        def.options = [];
+        input.options = opts.filter((o) => (seen.has(o.value) ? false : (seen.add(o.value), true)));
+        await q.query("update custom_field_definitions set type = 'select', options = $2 where id = $1", [id, JSON.stringify(input.options)]);
+        def.type = 'select';
+      }
       if (input.options) {
         this.checkOptions(def.type, input.options);
         if (def.type !== 'select' && def.type !== 'multi_select') {

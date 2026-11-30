@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp, Eraser, Lock, Plus, Trash2 } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
-import { REQUIRED_LABEL, type Pipeline, type Stage } from '@/lib/crm';
+import { REQUIRED_LABEL, type FieldDef, type Pipeline, type Stage } from '@/lib/crm';
 import { useDirectory, useFields, usePipelines } from '@/components/crm/data';
 import { Panel } from '@/components/ui/panel';
 import { Button } from '@/components/ui/button';
@@ -182,6 +182,20 @@ function WonFieldsPanel({ pipelines, onChange }: { pipelines: Pipeline[]; onChan
                       <span className="font-medium">{f.label}</span>
                       {f.type === 'select' || f.type === 'multi_select' ? <span className="text-[13px] text-muted">({f.options.length} opç{f.options.length === 1 ? 'ão' : 'ões'})</span> : null}
                     </label>
+                    {f.type === 'text' ? (
+                      <button type="button" className="text-[13px] font-medium text-accent hover:underline"
+                        onClick={async () => {
+                          try {
+                            await api('PATCH', `/api/v1/custom-fields/${f.id}`, { type: 'select' });
+                            await refreshFields();
+                            setEditing(f.id);
+                            setOptText(((await api<FieldDef[]>('GET', '/api/v1/custom-fields?entity=deal')).find((x) => x.id === f.id)?.options ?? []).map((o) => o.label).join('\n'));
+                            setMsg({ tone: 'success', text: `"${f.label}" agora é uma lista: cadastre as opções.` });
+                          } catch (e) { fail(e, 'Não foi possível transformar.'); }
+                        }}>
+                        Transformar em lista de opções
+                      </button>
+                    ) : null}
                     {f.type === 'select' || f.type === 'multi_select' ? (
                       <button type="button" className="text-[13px] font-medium text-accent hover:underline"
                         onClick={() => { setEditing(editing === f.id ? null : f.id); setOptText(f.options.map((o) => o.label).join('\n')); }}>
