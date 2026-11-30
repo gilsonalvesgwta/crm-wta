@@ -294,4 +294,21 @@ describe('Campos obrigatórios ao marcar ganho', () => {
     assert.equal(b2.body.closed, 1, JSON.stringify(b2.body));
     assert.equal((await admin.put('/api/v1/pipelines/won-requirements', { requiredFields: [] })).status, 200);
   });
+
+  test('campo de texto vira lista de opções (os textos já gravados viram opções)', async () => {
+    const fld = await admin.post('/api/v1/custom-fields', { entity: 'deal', key: 'objetivo', label: 'Objetivo da compra', type: 'text' });
+    assert.equal(fld.status, 201);
+    const pl = (await admin.get('/api/v1/pipelines')).body[0];
+    const d = await admin.post('/api/v1/deals', { pipelineId: pl.id, title: 'Com objetivo', custom: { objetivo: 'Casa própria' } });
+    assert.equal(d.status, 201, JSON.stringify(d.body));
+    const conv = await admin.patch(`/api/v1/custom-fields/${fld.body.id}`, { type: 'select' });
+    assert.equal(conv.status, 200, JSON.stringify(conv.body));
+    assert.equal(conv.body.type, 'select');
+    assert.deepEqual(conv.body.options, [{ value: 'Casa própria', label: 'Casa própria' }]);
+    const more = await admin.patch(`/api/v1/custom-fields/${fld.body.id}`, { options: [...conv.body.options, { value: 'investimento', label: 'Investimento' }] });
+    assert.equal(more.body.options.length, 2);
+    assert.equal((await admin.patch(`/api/v1/custom-fields/${fld.body.id}`, { type: 'select' })).status, 200, 'já é lista: nada muda');
+    const num = await admin.post('/api/v1/custom-fields', { entity: 'deal', key: 'parcelas', label: 'Parcelas', type: 'number' });
+    assert.equal((await admin.patch(`/api/v1/custom-fields/${num.body.id}`, { type: 'select' })).status, 422);
+  });
 });

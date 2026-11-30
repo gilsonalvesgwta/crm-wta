@@ -99,6 +99,8 @@ export const fieldBody = z.object({
 });
 export const fieldPatch = z.object({
   label: text(80, 'o rótulo').optional(),
+  /** Só texto → lista de opções (os textos já gravados viram opções). */
+  type: z.literal('select').optional(),
   options: fieldBody.shape.options,
   required: z.boolean().optional(),
   archived: z.boolean().optional(),

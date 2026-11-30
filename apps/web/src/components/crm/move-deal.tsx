@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { useFields, useReasons } from './data';
 import { CustomFieldInputs } from './custom-fields';
+import { useSession } from '@/components/shell/session';
+import type { FieldDef } from '@/lib/crm';
 
 type StageFields = { valueCents?: number; custom?: Record<string, unknown>; contactBirthday?: { day: number; month: number; year: number | null } };
 
@@ -60,6 +62,64 @@ export function useMoveDeal(): { move: (dealId: string, title: string, to: Stage
   return { move, dialog, error, clearError: () => setError(null) };
 }
 
+/** Valor guardado de uma opção nova: o rótulo sem acento, em minúsculas. */
+function optionValue(label: string): string {
+  return label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 80) || 'opcao';
+}
+
+/**
+ * Administrador: cadastrar uma opção nova na lista (ex.: outra administradora)
+ * sem sair da janela; campo de texto pode virar lista de opções.
+ */
+function OptionAdder({ def, onSaved }: { def: FieldDef; onSaved: (value: string | null) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [label, setLabel] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function save() {
+    setBusy(true);
+    setErr(null);
+    try {
+      if (def.type === 'text') {
+        await api('PATCH', `/api/v1/custom-fields/${def.id}`, { type: 'select' });
+        await onSaved(null);
+      } else {
+        const l = label.trim();
+        const value = def.options.find((o) => o.label.toLowerCase() === l.toLowerCase())?.value ?? optionValue(l);
+        if (!def.options.some((o) => o.value === value)) {
+          await api('PATCH', `/api/v1/custom-fields/${def.id}`, { options: [...def.options, { value, label: l }] });
+        }
+        await onSaved(value);
+        setLabel('');
+      }
+      setOpen(false);
+    } catch (e) {
+      setErr(e instanceof ApiError ? (e.errors[0]?.message ?? e.title) : 'Não foi possível salvar.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (def.type === 'text') {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <button type="button" disabled={busy} onClick={save} aria-label={`Transformar ${def.label} em lista de opções`} className="font-medium text-accent hover:underline">{def.label}</button>
+        {err ? <span className="text-bad">{err}</span> : null}
+      </span>
+    );
+  }
+  if (!open) {
+    return <button type="button" onClick={() => setOpen(true)} className="self-start text-[13px] font-medium text-accent hover:underline">+ Cadastrar opção em {def.label}</button>;
+  }
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <Field label={`Nova opção de ${def.label}`} value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} className="min-w-48 flex-1" />
+      <Button type="button" variant="secondary" loading={busy} disabled={!label.trim()} onClick={save}>Cadastrar</Button>
+      <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button>
+      {err ? <p className="w-full text-[13px] text-bad">{err}</p> : null}
+    </div>
+  );
+}
+
 /** "15/03/1980" ou "15/03" → aniversário (ou null se inválido). */
 export function parseBirthday(s: string): { day: number; month: number; year: number | null } | null {
   const m = /^\s*(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}))?\s*$/.exec(s);
@@ -74,7 +134,8 @@ function OutcomeForm({ pending, submit, onDone, explain }: {
 }) {
   const required = pending.to.requiredFields ?? [];
   const needs = required.filter((f) => f !== 'closed_at');
-  const { data: defs } = useFields('deal');
+  const { data: defs, refresh: refreshDefs } = useFields('deal');
+  const { can } = useSession();
   // Dados atuais do negócio (e do contato, para o aniversário) quando a etapa exige campos.
   const loaded = useLoad(async () => {
     if (!needs.length) return null;
@@ -155,6 +216,15 @@ function OutcomeForm({ pending, submit, onDone, explain }: {
             <legend className="px-1 text-[13px] font-medium">Obrigatório para {pending.to.kind === 'won' ? 'marcar como ganho' : 'marcar como perdido'}</legend>
             {required.includes('value') ? <Field label="Valor da venda *" inputMode="decimal" value={valueStr} placeholder="0,00" onChange={(e) => setValue(e.target.value)} /> : null}
             {reqDefs.length ? <CustomFieldInputs defs={reqDefs} value={customVal} onChange={setCustom} /> : null}
+            {can('pipelines:admin') ? reqDefs.filter((d) => d.type === 'select').map((d) => (
+              <OptionAdder key={d.id} def={d} onSaved={async (value) => { await refreshDefs(); if (value) setCustom({ ...customVal, [d.key]: value }); }} />
+            )) : null}
+            {can('pipelines:admin') && reqDefs.some((d) => d.type === 'text') ? (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
+                <span>Transformar em lista para escolher:</span>
+                {reqDefs.filter((d) => d.type === 'text').map((d) => <OptionAdder key={d.id} def={d} onSaved={async () => { await refreshDefs(); }} />)}
+              </div>
+            ) : null}
             {required.includes('contact_birthday') ? (deal?.contact
               ? <Field label={`Aniversário de ${deal.contact.name} *`} value={bday} placeholder="dd/mm/aaaa" onChange={(e) => setBirthday(e.target.value)} hint="Fica no cadastro do contato. O ano é opcional (dd/mm)." />
               : <Alert tone="warning">Este negócio não tem contato: vincule o contato para informar o aniversário.</Alert>) : null}
