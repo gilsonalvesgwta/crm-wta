@@ -12,7 +12,7 @@ Atualizado em 9 de novembro de 2026.
 
 ### Voz: WhatsApp pelo resultado da ligação (30 nov 2026)
 
-- "Identificar caixa postal" vem marcado nas campanhas novas de voz.
+- "Identificar caixa postal" vem marcado nas campanhas novas de voz. O retorno da conta Velip informa a caixa postal como `cd_amdasw` "MACHINE" (a consulta usa "MA"): os dois valem.
 - WhatsApp "Pelo resultado": até 3 mensagens (cada uma opcional): quem atendeu, quem caiu na caixa postal e quem não atendeu nenhuma tentativa (só depois da última). Número inexistente/falha não recebe. Cada contato recebe uma só, pela fila (uma a cada 10 s, no horário da campanha). Caixa postal encerra na hora (o recado ficou gravado). Relatório conta as enviadas de cada tipo. Editável com a campanha pausada.
 
 ### Velip: resultados das ligações e WhatsApp de quem atendeu (30 nov 2026)

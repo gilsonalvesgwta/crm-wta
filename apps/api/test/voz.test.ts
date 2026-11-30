@@ -733,7 +733,8 @@ describe('Velip', () => {
     const url = await velipAccountPath(velip);
     const post = (body: Record<string, string>) => app.inject({ method: 'POST', url, headers: { 'content-type': 'application/json' }, payload: JSON.stringify(body) });
     assert.equal((await post({ cd_id: 'r1', cd_status: 'OK', cd_amdasw: 'HM', dur: '40', ctid: ra.id })).statusCode, 200);
-    assert.equal((await post({ cd_id: 'r2', cd_status: 'OK', cd_amdasw: 'MA', dur: '30', ctid: rb.id })).statusCode, 200);
+    // Formato do retorno real da conta Velip: cd_called_status, cd_time_sec, cd_amdasw "MACHINE" e ctid de 15 caracteres.
+    assert.equal((await post({ cd_id: 'u_2', cd_called_status: 'OK', cd_time_sec: '30', cd_amdasw: 'MACHINE', ctid: rb.id.replace(/-/g, '').slice(0, 15) })).statusCode, 200);
     let now = await recipients(c.body.id);
     assert.equal(now.find((x) => x.contact_id === bia)!.call_status, 'machine');
     assert.equal(now.find((x) => x.contact_id === ana)!.call_extras.whatsapp_kind, 'answered');
