@@ -73,7 +73,9 @@ class FakeCarrier {
               const ctids = [...new Set(this.hits.filter((h) => h.path === '/api/v2/MakeTTSCall.php').map((h) => String(h.body.ctid)))];
               // Como a Velip real: o ctid volta cortado (aqui com hífens no meio, como nas ligações antigas).
               const calls = ctids.flatMap((c) => (this.velipAttempts[c] ?? [{ cd_status: 'BUSY', dur: '0' }]).map((a, i) => ({ cd_id: `db_${c}_${i}`, ctid: `${c.slice(0, 8)}-${c.slice(8, 12)}-${c.slice(12)}`, ...a })));
-              return json(200, { return: { status: 'OK', status_code: '0' }, calls });
+              // Como a conta real: centenas de outras ligações no dia (resposta bem maior que 20 mil caracteres).
+              const others = Array.from({ length: 400 }, (_, i) => ({ cd_id: 9_000_000 + i, cd_status: 'NA', ctid: `ffff${String(i).padStart(4, '0')}-0000-4000-8000-0000000000`, dest: 'xxxxx000', date: '2026-11-30', time_dial: '10:00:00', time_start: '00:00:00', time_end: '00:00:00', dur: '0', route: '', rate: '0,000', value: '0,000', cdr_url: '' }));
+              return json(200, { return: { status: 'OK', status_code: '0', pagination: { has_more: false, next_id: null } }, calls: [...others, ...calls] });
             }
             return json(200, { return: { status: 'OK', status_code: '0' }, calls: [{ cd_id: body.cd_id, cd_status: 'BUSY', dur: '0' }] });
           }
