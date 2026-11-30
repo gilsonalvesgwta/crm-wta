@@ -126,7 +126,8 @@ export class CampaignsController {
   @Require('campaigns:edit')
   @Patch(':id/success-tag')
   successTag(@CurrentActor() a: Actor, @Param('id') i: string, @Body() b: unknown) {
-    return this.svc.setSuccessTag(a, id(i), parse(successTagBody, b).tagId);
+    const v = parse(successTagBody, b);
+    return this.svc.setSuccessTag(a, id(i), v.tagIds ?? (v.tagId ? [v.tagId] : []));
   }
 
   /** Ritmo e limites a qualquer momento (também durante o envio). */

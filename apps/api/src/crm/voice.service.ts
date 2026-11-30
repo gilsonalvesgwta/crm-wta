@@ -19,6 +19,7 @@ import {
   type CallEvent, type CallStatus, type VoiceAccount, type VoiceOptions, type VoiceProviderKind,
 } from '../infra/voice.js';
 import { memberJson } from './fields.js';
+import { SUCCESS_TAGS } from './sql.js';
 import { FilesService } from './files.service.js';
 import { IgFlowsService } from './ig-flows.service.js';
 import { MessagesService } from './messages.service.js';
@@ -34,7 +35,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 type Recipient = {
   id: string; contact_id: string; address: string; campaign_id: string; call_status: CallStatus | null; call_digits: string | null;
   call_ended_at: Date | null; call_extras: Record<string, string>; voice: VoiceSettings; file_id: string | null; voice_provider_id: string | null;
-  success_tag_id: string | null; tenant_name: string; name: string; first_name: string | null; owner_membership_id: string | null; owner_name: string | null;
+  success_tag_id: string | null; success_tags: string[]; tenant_name: string; name: string; first_name: string | null; owner_membership_id: string | null; owner_name: string | null;
 };
 
 /**
@@ -324,7 +325,7 @@ export class VoiceService {
   private async recipient(q: Q, rid: string): Promise<Recipient | null> {
     return (await q.query<Recipient>(
       `select r.id, r.contact_id, r.address, r.campaign_id, r.call_status, r.call_digits, r.call_ended_at, r.call_extras,
-              k.voice, k.file_id, k.voice_provider_id, k.success_tag_id, t.name as tenant_name, c.name, c.first_name, c.owner_membership_id,
+              k.voice, k.file_id, k.voice_provider_id, k.success_tag_id, ${SUCCESS_TAGS('k')} as success_tags, t.name as tenant_name, c.name, c.first_name, c.owner_membership_id,
               (select u.name from memberships m join users u on u.id = m.user_id where m.id = c.owner_membership_id) as owner_name
          from campaign_recipients r join campaigns k on k.id = r.campaign_id join tenants t on t.id = r.tenant_id join contacts c on c.id = r.contact_id
         where r.id = $1`, [rid])).rows[0] ?? null;
@@ -468,8 +469,8 @@ export class VoiceService {
         [rec.id, status, digit, finish ? ev.seconds ?? null : null, finish]);
       const key = digit ? rec.voice?.keys?.[digit[0]!] : undefined;
       if (key) await this.keyActions(q, rec, digit![0]!, key);
-      if (finish && status === 'answered' && rec.success_tag_id) {
-        await q.query('insert into contact_tags (tenant_id, contact_id, tag_id) values (app.tenant_id(), $1, $2) on conflict do nothing', [rec.contact_id, rec.success_tag_id]);
+      if (finish && status === 'answered' && rec.success_tags?.length) {
+        await q.query('insert into contact_tags (tenant_id, contact_id, tag_id) select app.tenant_id(), $1, g.id from tags g where g.id = any($2::uuid[]) on conflict do nothing', [rec.contact_id, rec.success_tags]);
       }
       return { finish, status, key };
     });

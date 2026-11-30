@@ -34,7 +34,7 @@ type Draft = {
   /** Dias, limites por hora e por dia e pausa programada. */
   pace: Pace;
   /** Etiqueta para quem recebeu com sucesso. */
-  successTagId: string;
+  successTagIds: string[];
   /** Voz: operadora, áudio e opções da ligação. */
   voiceProviderId: string; audioFileId: string; voice: VoiceSettings;
   /** Três versões da mensagem (a original e duas da IA, revisadas), sorteadas por contato. */
@@ -52,7 +52,7 @@ function fromCampaign(c: Campaign | null, preset?: CampaignPreset): Draft {
     scheduledAt: c?.scheduledAt ? toLocalInput(new Date(c.scheduledAt)) : '',
     templateId: c?.templateId ?? '', templateParams: c?.templateParams ?? [],
     useFlow: !!c?.flowId || (!c && !!(preset?.flowId || preset?.broadcast)), flowId: c?.flowId ?? (!c ? preset?.flowId ?? '' : ''),
-    successTagId: c?.successTagId ?? '',
+    successTagIds: c?.successTagIds ?? (c?.successTagId ? [c.successTagId] : []),
     voiceProviderId: c?.voiceProviderId ?? '', audioFileId: c?.audioFileId ?? '', voice: { ...emptyVoice(), ...(c?.voice ?? {}) },
     useVariants: !!c?.bodyVariants?.length, variants: [c?.bodyVariants?.[0] ?? '', c?.bodyVariants?.[1] ?? ''], variantsOk: !!c?.bodyVariants?.length,
     pace: {
@@ -206,7 +206,7 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
       templateId: isCloud && !d.useFlow && d.templateId ? d.templateId : null, templateParams: isCloud && !d.useFlow ? d.templateParams : [],
       flowId: flowMode && d.flowId ? d.flowId : null,
       ...paceToApi(d.pace),
-      successTagId: d.successTagId || null,
+      successTagIds: d.successTagIds,
       ...(d.channel === 'voice'
         ? { accountId: null, body: null, voiceProviderId: d.voiceProviderId || null, audioFileId: d.audioFileId || null,
           voice: { ...d.voice, keys: d.voice.digits ? d.voice.keys : {}, providerAudioId: d.voice.providerAudioId || null } }
@@ -358,15 +358,27 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
               <div className="flex flex-col gap-1.5">
                 <TagPicker label={d.audience.tagMode === 'all' ? 'Com todas estas etiquetas' : 'Com alguma destas etiquetas'} value={d.audience.tagIds} onChange={(v) => setA({ tagIds: v })} />
                 {d.audience.tagIds.length > 1 ? (
-                  <div role="radiogroup" aria-label="Como combinar as etiquetas" className="flex gap-1.5 text-[12px]">
+                  <div role="radiogroup" aria-label="Como combinar as etiquetas" className="flex flex-wrap items-center gap-1.5 text-[12px]">
+                    <span className="text-muted">Incluir quem tem</span>
                     {([['any', 'Alguma delas'], ['all', 'Todas elas']] as const).map(([v, l]) => (
                       <button key={v} type="button" role="radio" aria-checked={(d.audience.tagMode ?? 'any') === v} onClick={() => setA({ tagMode: v })}
                         className={`h-7 rounded-full border px-2.5 font-medium ${(d.audience.tagMode ?? 'any') === v ? 'border-primary bg-accent-soft' : 'border-line'}`}>{l}</button>
                     ))}
                   </div>
-                ) : null}
+                ) : <p className="text-[12px] text-muted">Com 2 ou mais, escolha incluir quem tem alguma delas ou só quem tem todas.</p>}
               </div>
-              <TagPicker label="Sem estas etiquetas" value={d.audience.excludeTagIds} onChange={(v) => setA({ excludeTagIds: v })} />
+              <div className="flex flex-col gap-1.5">
+                <TagPicker label="Sem estas etiquetas" value={d.audience.excludeTagIds} onChange={(v) => setA({ excludeTagIds: v })} />
+                {d.audience.excludeTagIds.length > 1 ? (
+                  <div role="radiogroup" aria-label="Como combinar as etiquetas de exclusão" className="flex flex-wrap items-center gap-1.5 text-[12px]">
+                    <span className="text-muted">Tirar quem tem</span>
+                    {([['any', 'Alguma delas'], ['all', 'Todas elas']] as const).map(([v, l]) => (
+                      <button key={v} type="button" role="radio" aria-checked={(d.audience.excludeTagMode ?? 'any') === v} onClick={() => setA({ excludeTagMode: v })}
+                        className={`h-7 rounded-full border px-2.5 font-medium ${(d.audience.excludeTagMode ?? 'any') === v ? 'border-primary bg-accent-soft' : 'border-line'}`}>{l}</button>
+                    ))}
+                  </div>
+                ) : <p className="text-[12px] text-muted">Com 2 ou mais, escolha tirar quem tem alguma delas ou só quem tem todas.</p>}
+              </div>
               <Select label="Responsável" value={d.audience.ownerIds[0] ?? ''} onChange={(e) => setA({ ownerIds: e.target.value ? [e.target.value] : [] })}>
                 <option value="">Qualquer um</option>
                 {(dir.data?.members ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -613,9 +625,9 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
               </div>
             ) : null}
             <div className="flex max-w-md flex-col gap-1">
-              <TagPicker label={isVoice ? 'Quando atender, marcar com a etiqueta' : 'Ao enviar com sucesso, marcar com a etiqueta'} value={d.successTagId ? [d.successTagId] : []}
-                onChange={(v) => set({ successTagId: v.filter((x) => x !== d.successTagId).at(-1) ?? (v.includes(d.successTagId) ? d.successTagId : '') })} />
-              <p className="text-[12px] text-muted">Opcional. Depois é só filtrar por essa etiqueta (em Contatos ou na próxima campanha) para achar quem recebeu. Crie uma nova digitando o nome, ex.: “Recebeu Black Friday 2026”.</p>
+              <TagPicker label={isVoice ? 'Quando atender, marcar com as etiquetas' : 'Ao enviar com sucesso, marcar com as etiquetas'} value={d.successTagIds}
+                onChange={(v) => set({ successTagIds: v.slice(0, 10) })} />
+              <p className="text-[12px] text-muted">Opcional, uma ou mais (até 10). Depois é só filtrar por essas etiquetas (em Contatos ou na próxima campanha) para achar quem recebeu. Crie uma nova digitando o nome, ex.: “Recebeu Black Friday 2026”.</p>
             </div>
             <details className="rounded-[10px] border border-line p-3" open={!!(d.pace.windowDays.length || d.pace.maxPerHour || d.pace.maxPerDay || d.pace.pauseAt)}>
               <summary className="cursor-pointer text-sm font-semibold">Dias, limites e pausa programada</summary>

@@ -147,7 +147,7 @@ function CampaignView({ id }: { id: string }) {
         onSaved={(n) => { setEditingText(false); setC(n); setMsg(n.status === 'paused' ? 'Mensagem atualizada. Clique em Retomar para continuar com o texto novo.' : 'Mensagem atualizada.'); }} /> : null}
       {c.status === 'sending' && c.lastError?.startsWith('Limite de') ? <Alert tone="info">{c.lastError}</Alert> : null}
       {c.pauseAt && ['scheduled', 'sending'].includes(c.status) ? <Alert tone="info">Pausa automática marcada para {dateTime.format(new Date(c.pauseAt))}.</Alert> : null}
-      {can('campaigns:edit') ? <SuccessTag campaign={c} onSaved={(n, tagged) => { setC(n); setMsg(n.successTagId ? `Etiqueta salva: ${tagged} contato(s) que já receberam foram marcados; os próximos envios com sucesso também serão.` : 'Etiqueta removida da campanha (quem já foi marcado continua com ela).'); }} /> : null}
+      {can('campaigns:edit') ? <SuccessTag campaign={c} onSaved={(n, tagged) => { setC(n); setMsg(n.successTagIds?.length ? `Etiquetas salvas: ${tagged} contato(s) que já receberam foram marcados; os próximos envios com sucesso também serão.` : 'Etiquetas removidas da campanha (quem já foi marcado continua com elas).'); }} /> : null}
       {pacing ? <PaceDialog open campaign={c} onClose={() => setPacing(false)} onSaved={(n) => { setPacing(false); setC(n); setMsg('Ritmo e limites atualizados. O envio segue de onde parou.'); }} /> : null}
       {c.status === 'scheduled' && c.scheduledAt ? <Alert tone="info">Envio marcado para {dateTime.format(new Date(c.scheduledAt))}.</Alert> : null}
 
@@ -312,17 +312,18 @@ function PaceDialog({ open, campaign: c, onClose, onSaved }: { open: boolean; ca
   );
 }
 
-/** Etiqueta de quem recebeu com sucesso: escolher marca também quem já recebeu. */
+/** Etiquetas de quem recebeu com sucesso: escolher marca também quem já recebeu. */
 function SuccessTag({ campaign: c, onSaved }: { campaign: Campaign; onSaved: (c: Campaign, tagged: number) => void }) {
-  const [tag, setTag] = useState(c.successTagId ?? '');
+  const initial = c.successTagIds ?? (c.successTagId ? [c.successTagId] : []);
+  const [tags, setTags] = useState<string[]>(initial);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const changed = (tag || null) !== (c.successTagId ?? null);
+  const changed = tags.join(',') !== initial.join(',');
   async function save() {
     setBusy(true);
     setErr(null);
     try {
-      const r = await api<Campaign & { tagged: number }>('PATCH', `/api/v1/campaigns/${c.id}/success-tag`, { tagId: tag || null });
+      const r = await api<Campaign & { tagged: number }>('PATCH', `/api/v1/campaigns/${c.id}/success-tag`, { tagIds: tags });
       onSaved(r, r.tagged);
     } catch (e) {
       setErr(e instanceof ApiError ? e.title : 'Não foi possível salvar.');
@@ -333,12 +334,11 @@ function SuccessTag({ campaign: c, onSaved }: { campaign: Campaign; onSaved: (c:
   return (
     <section aria-label="Etiqueta de quem recebeu" className="flex flex-wrap items-end gap-3 rounded-[10px] border border-line bg-surface p-4">
       <div className="min-w-[260px] flex-1">
-        <TagPicker label="Etiqueta de quem recebeu com sucesso" value={tag ? [tag] : []}
-          onChange={(v) => setTag(v.filter((x) => x !== tag).at(-1) ?? (v.includes(tag) ? tag : ''))} />
-        <p className="mt-1 text-[12px] text-muted">Para filtrar depois quem recebeu esta campanha. Ao salvar, marca também quem já recebeu.</p>
+        <TagPicker label={c.channel === 'voice' ? 'Etiquetas de quem atendeu' : 'Etiquetas de quem recebeu com sucesso'} value={tags} onChange={(v) => setTags(v.slice(0, 10))} />
+        <p className="mt-1 text-[12px] text-muted">Uma ou mais (até 10), para filtrar depois quem recebeu esta campanha. Ao salvar, marca também quem já recebeu.</p>
       </div>
       {err ? <Alert tone="error">{err}</Alert> : null}
-      <Button variant="secondary" loading={busy} disabled={!changed} onClick={save}>Salvar etiqueta</Button>
+      <Button variant="secondary" loading={busy} disabled={!changed} onClick={save}>Salvar etiquetas</Button>
     </section>
   );
 }

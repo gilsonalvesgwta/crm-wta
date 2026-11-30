@@ -62,3 +62,4 @@ reset role;
 -- Campanha com até 2 versões extras da mensagem.
 select t.throws($$update campaigns set body_variants = '{a,b,c}'$$, '23514', 'no máximo 2 versões extras da mensagem');
 select t.throws($$update campaign_recipients set variant = 3$$, '23514', 'versão sorteada entre 0 e 2');
+select t.throws($$update campaigns set success_tag_ids = array_fill(gen_random_uuid(), array[11])$$, '23514', 'no máximo 10 etiquetas de quem recebeu');

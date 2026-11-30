@@ -5,7 +5,7 @@ import type { Channel } from './messages';
 export type DealGroup = { pipelineId: string; stageIds: string[]; status: 'open' | 'won' | 'lost' | 'any' };
 
 export type Audience = {
-  tagIds: string[]; tagMode?: 'any' | 'all'; excludeTagIds: string[]; ownerIds: string[]; teamIds: string[];
+  tagIds: string[]; tagMode?: 'any' | 'all'; excludeTagIds: string[]; excludeTagMode?: 'any' | 'all'; ownerIds: string[]; teamIds: string[];
   deals?: DealGroup[]; excludeDeals?: DealGroup[];
   pipelineId?: string | null; stageId?: string | null; sources: string[]; contactIds: string[];
   createdFrom?: string | null; createdTo?: string | null; consentOnly: boolean;
@@ -65,6 +65,7 @@ export type Campaign = {
   windowDays?: number[]; maxPerHour?: number | null; maxPerDay?: number | null; pauseAt?: string | null;
   /** Etiqueta posta em quem recebeu com sucesso. */
   successTagId?: string | null; successTag?: { id: string; name: string; color: string } | null;
+  successTagIds?: string[]; successTags?: { id: string; name: string; color: string }[];
   scheduledAt: string | null; startedAt: string | null; finishedAt: string | null; lastError: string | null;
   createdBy: { id: string; name: string } | null; startedBy: { id: string; name: string } | null;
   createdAt: string; updatedAt: string; stats: CampaignStats;
@@ -127,6 +128,6 @@ export function greetingNow(d = new Date()): string {
 }
 
 export const emptyAudience = (): Audience => ({
-  tagIds: [], tagMode: 'any', excludeTagIds: [], ownerIds: [], teamIds: [], deals: [], excludeDeals: [], pipelineId: null, stageId: null, sources: [], contactIds: [],
+  tagIds: [], tagMode: 'any', excludeTagIds: [], excludeTagMode: 'any', ownerIds: [], teamIds: [], deals: [], excludeDeals: [], pipelineId: null, stageId: null, sources: [], contactIds: [],
   createdFrom: null, createdTo: null, consentOnly: false,
 });

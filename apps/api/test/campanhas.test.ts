@@ -510,3 +510,52 @@ describe('cumprimento automático e 3 versões da mensagem', () => {
     assert.equal((await admin.del(`/api/v1/campaigns/${dup.body.id}`)).status, 204);
   });
 });
+
+describe('várias etiquetas: quem recebeu e filtro de exclusão por "alguma" ou "todas"', () => {
+  test('excluir quem tem alguma ou só quem tem todas as etiquetas; marcar com várias etiquetas', async () => {
+    const t1 = (await admin.post('/api/v1/tags', { name: 'Excluir 1' })).body.id;
+    const t2 = (await admin.post('/api/v1/tags', { name: 'Excluir 2' })).body.id;
+    const ambas = await contact({ firstName: 'Ambas', phones: [{ number: '+55 41 96666-0001' }] });
+    const uma = await contact({ firstName: 'Uma', phones: [{ number: '+55 41 96666-0002' }] });
+    const nenhuma = await contact({ firstName: 'Nenhuma', phones: [{ number: '+55 41 96666-0003' }] });
+    for (const [c, t] of [[ambas, t1], [ambas, t2], [uma, t1]] as const) {
+      await f.admin.query('insert into contact_tags (tenant_id, contact_id, tag_id) values ($1, $2, $3)', [f.tenantA, c, t]);
+    }
+    const prev = async (excludeTagMode?: 'any' | 'all') => {
+      const r = await admin.post('/api/v1/campaigns/preview', { channel: 'whatsapp', audience: { contactIds: [ambas, uma, nenhuma], excludeTagIds: [t1, t2], ...(excludeTagMode ? { excludeTagMode } : {}) } });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      return r.body.eligible as number;
+    };
+    assert.equal(await prev(), 1, 'padrão: tira quem tem alguma delas');
+    assert.equal(await prev('any'), 1);
+    assert.equal(await prev('all'), 2, 'tira só quem tem todas');
+
+    const s1 = (await admin.post('/api/v1/tags', { name: 'Recebeu A' })).body.id;
+    const s2 = (await admin.post('/api/v1/tags', { name: 'Recebeu B' })).body.id;
+    const s3 = (await admin.post('/api/v1/tags', { name: 'Recebeu C' })).body.id;
+    assert.equal((await admin.post('/api/v1/campaigns', { name: 'X', channel: 'whatsapp', accountId: wa, body: 'Oi', audience: { contactIds: [uma] }, successTagIds: [s1, '00000000-0000-4000-8000-000000000000'] })).status, 422);
+    const c = await admin.post('/api/v1/campaigns', { name: 'Várias etiquetas', channel: 'whatsapp', accountId: wa, body: 'Oi', audience: { contactIds: [uma, nenhuma] }, perMinute: 120, successTagIds: [s1, s2] });
+    assert.equal(c.status, 201, JSON.stringify(c.body));
+    assert.deepEqual(c.body.successTagIds, [s1, s2]);
+    assert.deepEqual(c.body.successTags.map((x: { name: string }) => x.name), ['Recebeu A', 'Recebeu B']);
+    assert.equal(c.body.successTagId, s1, 'a primeira continua no campo antigo');
+    assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/start`, {})).status, 200);
+    assert.equal(await drain(c.body.id), 'done');
+    const has = async (tagId: string) => (await f.admin.query('select contact_id from contact_tags where tag_id = $1', [tagId])).rows.map((x) => x.contact_id).sort();
+    assert.deepEqual(await has(s1), [uma, nenhuma].sort());
+    assert.deepEqual(await has(s2), [uma, nenhuma].sort());
+    // Depois do envio: trocar as etiquetas marca quem já recebeu.
+    const r = await admin.patch(`/api/v1/campaigns/${c.body.id}/success-tag`, { tagIds: [s2, s3] });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.tagged, 2);
+    assert.deepEqual(r.body.successTagIds, [s2, s3]);
+    assert.deepEqual(await has(s3), [uma, nenhuma].sort());
+    // Duplicar leva as etiquetas; o formato antigo (tagId) continua valendo.
+    const dup = await admin.post(`/api/v1/campaigns/${c.body.id}/duplicate`);
+    assert.deepEqual(dup.body.successTagIds, [s2, s3]);
+    assert.equal((await admin.del(`/api/v1/campaigns/${dup.body.id}`)).status, 204);
+    const old = await admin.patch(`/api/v1/campaigns/${c.body.id}/success-tag`, { tagId: null });
+    assert.equal(old.status, 200);
+    assert.deepEqual(old.body.successTagIds, []);
+  });
+});

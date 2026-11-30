@@ -10,6 +10,11 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Várias etiquetas nas campanhas (30 nov 2026)
+
+- "Ao enviar com sucesso" / "Quando atender": uma ou mais etiquetas (até 10), no assistente e na página da campanha (marca também quem já recebeu). `campaigns.success_tag_ids`; `success_tag_id` segue com a primeira. Migração 0037 (só acrescenta e copia a etiqueta atual).
+- Público: "Sem estas etiquetas" ganhou "Alguma delas / Todas elas" (`excludeTagMode`), como já existia na inclusão.
+
 ### Cumprimento automático e 3 versões da mensagem nas campanhas (30 nov 2026)
 
 - Variável `{{saudacao}}` (também `{{cumprimento}}`): "Bom dia" (5h–12h), "Boa tarde" (12h–18h) ou "Boa noite", pela hora do envio no fuso da empresa; vale também nos fluxos.
