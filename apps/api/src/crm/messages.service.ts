@@ -11,12 +11,19 @@ import { Evolution, EvolutionError } from '../infra/evolution.js';
 import { Meta, MetaError, type MetaHost } from '../infra/meta.js';
 import { AudioError, convertVoice } from '../infra/audio.js';
 import { enrichContact } from './contact-enrich.js';
-import { splitName } from '../domain/contact-info.js';
+import { isPlaceholderName, splitName } from '../domain/contact-info.js';
+import { cleanName, nameProblem } from '../domain/names.js';
 import { igPermalink, kindFromContent, renderTemplate, templateVariables, type IgMessage } from '../domain/meta.js';
 import { sendTenantMail, SmtpError, textToHtml } from '../infra/tenant-mail.js';
 import { memberJson } from './fields.js';
 import { FilesService } from './files.service.js';
 import { RecordsService } from './records.service.js';
+
+/** Nome de perfil que serve para o contato: não vazio, não "sem nome"/"Cliente", com letras (nome de empresa vale). */
+function usableName(raw: string): boolean {
+  const why = nameProblem(raw);
+  return why !== 'vazio' && why !== 'sem nome' && why !== 'sem letras' && !/^[+\d\s().-]+$/.test(raw.trim());
+}
 
 export type SendInput = {
   accountId: string; to?: string | null; text?: string | null; subject?: string | null;
@@ -538,6 +545,39 @@ export class MessagesService {
     return r.rows[0]?.contact_id ?? null;
   }
 
+  /**
+   * Contato do WhatsApp ainda sem nome (salvo com o número, por exemplo porque a
+   * conversa começou pelo nosso celular): busca na Evolution o nome que a pessoa
+   * usa no WhatsApp e completa o cadastro. Só consulta quando falta o nome.
+   */
+  private readonly nameLookups = new Map<string, number>();
+
+  async whatsappName(tenantId: string, instance: string, e164: string): Promise<string | null> {
+    const ctx = { tenantId, userId: null };
+    const c = await this.db.app(ctx, async (q) => {
+      const id = await this.contactByPhone(q, e164);
+      if (!id) return null;
+      const r = (await q.query<{ first_name: string; last_name: string | null }>('select first_name, last_name from contacts where id = $1', [id])).rows[0];
+      return r && isPlaceholderName(r.first_name, r.last_name) ? id : null;
+    });
+    if (!c) return null;
+    // Uma consulta por número a cada 6 horas (quem não tem nome no WhatsApp não vira consulta a cada mensagem).
+    const key = `${tenantId}:${e164}`;
+    const last = this.nameLookups.get(key);
+    if (last && Date.now() - last < 6 * 3600_000) return null;
+    this.nameLookups.set(key, Date.now());
+    if (this.nameLookups.size > 5000) this.nameLookups.delete(this.nameLookups.keys().next().value!);
+    const name = await this.evo.profileName(instance, toEvolutionNumber(e164)).catch(() => null);
+    if (!name || !usableName(name)) return null;
+    return this.db.app(ctx, async (q) => {
+      const changed = await enrichContact(q, c, { name });
+      if (!changed.length) return null;
+      await q.query(`insert into timeline_entries (tenant_id, kind, contact_id, data) values (app.tenant_id(), 'contact.updated', $1, $2)`,
+        [c, JSON.stringify({ via: 'whatsapp', fields: ['firstName', 'lastName'] })]);
+      return name;
+    });
+  }
+
   async receiveWhatsapp(tenantId: string, accountId: string, ev: EvoMessage): Promise<'stored' | 'duplicate' | 'claimed' | 'unknown'> {
     return this.db.app({ tenantId, userId: null }, async (q) => {
       // Endereço privado (@lid): guarda a relação com o número quando vem junto; senão, usa a já conhecida.
@@ -582,9 +622,11 @@ export class MessagesService {
 
       let contactId = await this.contactByPhone(q, ev.e164);
       let created = false;
+      // Nome do perfil do WhatsApp (só o da pessoa, não o nosso), limpo e dividido em nome e sobrenome.
+      const profile = !ev.fromMe && ev.pushName && usableName(ev.pushName) ? splitName(cleanName(ev.pushName) || ev.pushName.trim()) : null;
       if (!contactId) {
-        const name = (!ev.fromMe && ev.pushName ? ev.pushName : ev.e164).slice(0, 120);
-        contactId = (await q.query<{ id: string }>('insert into contacts (tenant_id, first_name) values (app.tenant_id(), $1) returning id', [name])).rows[0]!.id;
+        contactId = (await q.query<{ id: string }>('insert into contacts (tenant_id, first_name, last_name) values (app.tenant_id(), $1, $2) returning id',
+          [profile?.first ?? ev.e164.slice(0, 100), profile?.last ?? null])).rows[0]!.id;
         await q.query("insert into contact_phones (tenant_id, contact_id, e164, label, is_primary) values (app.tenant_id(), $1, $2, 'whatsapp', true)", [contactId, ev.e164]);
         await q.query(
           `insert into attribution_touches (tenant_id, contact_id, recorded_via, source, medium) values (app.tenant_id(), $1, 'channel', 'whatsapp', 'chat')`, [contactId]);
@@ -592,6 +634,13 @@ export class MessagesService {
           `insert into timeline_entries (tenant_id, kind, contact_id, data) values (app.tenant_id(), 'contact.created', $1, $2)`,
           [contactId, JSON.stringify({ via: 'whatsapp' })]);
         created = true;
+      } else if (profile && ev.pushName) {
+        // Contato salvo com o número (ou "sem nome"): o nome do WhatsApp completa.
+        const changed = await enrichContact(q, contactId, { name: ev.pushName });
+        if (changed.length) {
+          await q.query(`insert into timeline_entries (tenant_id, kind, contact_id, data) values (app.tenant_id(), 'contact.updated', $1, $2)`,
+            [contactId, JSON.stringify({ via: 'whatsapp', fields: ['firstName', 'lastName'] })]);
+        }
       }
       const ins = await q.query<{ id: string }>(
         `insert into messages (tenant_id, channel_account_id, channel, direction, status, contact_id, external_id, remote, body, kind,

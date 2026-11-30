@@ -330,6 +330,10 @@ export class ChannelsService {
             const inst = acc.external_id;
             setTimeout(() => { void this.messages.reloadContent(acc.tenant_id, acc.account_id, inst, ev.id).catch(() => false); }, 20_000).unref();
           }
+          // Contato sem nome (salvo com o número): busca o nome do WhatsApp na Evolution, sem segurar o aviso.
+          if (stored === 'stored' && acc.external_id && ev.e164 && !(ev.fromMe && await this.isOwnNumber(acc.tenant_id, acc.account_id, ev.e164))) {
+            void this.messages.whatsappName(acc.tenant_id, acc.external_id, ev.e164).catch(() => null);
+          }
           if (stored === 'stored' && !ev.media && ['image', 'audio', 'video', 'document', 'sticker'].includes(ev.kind) && acc.external_id) {
             void this.messages.recoverMedia(acc.tenant_id, acc.account_id, acc.external_id, ev.id);
           }

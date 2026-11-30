@@ -16,6 +16,8 @@ export class FakeEvolution {
   url = '';
   /** Mídias que a Evolution devolve em getBase64FromMediaMessage, pelo id da mensagem. */
   readonly media = new Map<string, { base64: string; mimetype: string }>();
+  /** Nome no WhatsApp de cada número (findContacts / fetchProfile). */
+  readonly profiles = new Map<string, string>();
   /** Mensagens guardadas na Evolution (busca pelo identificador). */
   readonly stored = new Map<string, Record<string, unknown>>();
   readonly key: string;
@@ -92,6 +94,12 @@ export class FakeEvolution {
             const m = this.stored.get(String(where.id ?? ''));
             return send(200, { messages: { total: m ? 1 : 0, pages: 1, currentPage: 1, records: m ? [m] : [] } });
           }
+          case 'POST /chat/findContacts': {
+            const jid = String((body.where as { remoteJid?: string } | undefined)?.remoteJid ?? '');
+            const p = this.profiles.get(jid.split('@')[0]!);
+            return send(200, p ? [{ remoteJid: jid, pushName: p }] : []);
+          }
+          case 'POST /chat/fetchProfile': return send(200, { wuid: `${String(body.number)}@s.whatsapp.net`, name: null, numberExists: true });
           case 'POST /webhook/set': inst.webhook = (body.webhook as { url: string }).url; return send(201, { webhook: body.webhook });
           case 'POST /message/sendText':
           case 'POST /message/sendMedia':

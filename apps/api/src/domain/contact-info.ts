@@ -1,3 +1,4 @@
+import { nameProblem } from './names.js';
 // Dados de contato achados no texto de uma mensagem (e-mail e telefone) e nome
 // do perfil. Usado para completar o contato que veio do Instagram.
 
@@ -33,7 +34,13 @@ export function extractContactInfo(text: string | null | undefined): { emails: s
 /** Nome do contato ainda é o provisório ("@usuario" ou "Instagram 123456")? */
 export function isPlaceholderName(first: string | null | undefined, last?: string | null): boolean {
   const f = (first ?? '').trim();
-  return !f || ((/^@[A-Za-z0-9._]+$/.test(f) || /^Instagram \d{1,6}$/.test(f)) && !(last ?? '').trim());
+  if (!f) return true;
+  // Contato salvo com o número no lugar do nome (ex.: conversa começada pelo nosso celular).
+  if (/^[+\d\s().-]+$/.test(f) && f.replace(/\D/g, '').length >= 8 && !(last ?? '').trim()) return true;
+  // "Sem nome", "Cliente", só emoji ou símbolos (nome de empresa ou com números fica como está).
+  const why = nameProblem([f, last].filter(Boolean).join(' '));
+  if (why === 'vazio' || why === 'sem nome' || why === 'sem letras') return true;
+  return (/^@[A-Za-z0-9._]+$/.test(f) || /^Instagram \d{1,6}$/.test(f)) && !(last ?? '').trim();
 }
 
 /** Divide o nome do perfil em nome e sobrenome. */
