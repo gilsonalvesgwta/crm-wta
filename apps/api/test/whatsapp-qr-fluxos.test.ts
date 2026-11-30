@@ -349,3 +349,29 @@ describe('Nome do contato e primeira_resposta no fluxo', () => {
     assert.equal(texts('5541933334444').at(-1), 'Obrigado pela resposta: Tenho interesse');
   });
 });
+
+describe('Nome do contato novo vindo do WhatsApp', () => {
+  const nameOf = async (e164: string) => (await f.admin.query<{ first_name: string; last_name: string | null }>(
+    'select c.first_name, c.last_name from contacts c join contact_phones p on p.contact_id = c.id where p.e164 = $1', [e164])).rows[0];
+  const until = async (e164: string, first: string) => {
+    for (let i = 0; i < 40 && (await nameOf(e164))?.first_name !== first; i++) await new Promise((r) => setTimeout(r, 50));
+    return nameOf(e164);
+  };
+
+  test('nome do perfil vira nome e sobrenome; conversa começada pelo nosso celular busca o nome na Evolution', async () => {
+    await inbound('5511955550101', 'Olá', false, 'ROBERTA SILVA');
+    assert.deepEqual(await nameOf('+5511955550101'), { first_name: 'Roberta', last_name: 'Silva' });
+    evo.profiles.set('5511955550202', 'Rafael Prado');
+    await inbound('5511955550202', 'Oi, aqui é da loja', true, 'Nós');
+    assert.deepEqual(await until('+5511955550202', 'Rafael'), { first_name: 'Rafael', last_name: 'Prado' });
+    // Nome do perfil que não é nome (só emoji): busca na Evolution.
+    evo.profiles.set('5511955550303', 'Lia Souza');
+    await inbound('5511955550303', 'oi', false, '😀🔥');
+    assert.deepEqual(await until('+5511955550303', 'Lia'), { first_name: 'Lia', last_name: 'Souza' });
+    // Contato com nome de verdade não é trocado.
+    evo.profiles.set('5511955550101', 'Outro Nome');
+    await inbound('5511955550101', 'de novo', false, 'Beta');
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal((await nameOf('+5511955550101'))!.first_name, 'Roberta');
+  });
+});

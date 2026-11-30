@@ -113,6 +113,21 @@ export class Evolution {
     return null;
   }
 
+  /**
+   * Nome que a pessoa usa no WhatsApp: primeiro o contato salvo na instância
+   * (pushName), depois o perfil do número (nome comercial ou do perfil).
+   */
+  async profileName(name: string, number: string): Promise<string | null> {
+    const pick = (v: unknown) => (typeof v === 'string' && v.trim() && !/^\+?\d[\d\s-]*$/.test(v.trim()) ? v.trim().slice(0, 120) : null);
+    const list = await this.call<unknown>('POST', `/chat/findContacts/${name}`, { where: { remoteJid: `${number}@s.whatsapp.net` } }, 10_000).catch(() => null);
+    for (const it of (Array.isArray(list) ? list : []) as Json[]) {
+      const n = pick(it.pushName) ?? pick(it.name);
+      if (n) return n;
+    }
+    const prof = await this.call<Json>('POST', `/chat/fetchProfile/${name}`, { number }, 10_000).catch(() => null);
+    return prof ? pick(prof.name) ?? pick(prof.verifiedName) ?? pick(prof.pushName) : null;
+  }
+
   async logout(name: string): Promise<void> {
     await this.call('DELETE', `/instance/logout/${name}`);
   }

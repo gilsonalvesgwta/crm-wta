@@ -1,5 +1,6 @@
 import type { Q } from '../infra/db.js';
 import { extractContactInfo, isPlaceholderName, splitName } from '../domain/contact-info.js';
+import { cleanName } from '../domain/names.js';
 
 /**
  * Completa o contato que veio do Instagram: o nome do perfil no lugar do
@@ -22,10 +23,11 @@ export async function enrichContact(q: Q, contactId: string, data: { name?: stri
 async function enrich(q: Q, contactId: string, data: { name?: string | null; text?: string | null }): Promise<string[]> {
   const changed: string[] = [];
   const name = data.name?.replace(/[\u0000-\u001f\u007f]/g, '').trim();
-  if (name && name.length >= 2 && !/^@/.test(name)) {
+  // Número no lugar do nome não substitui nada.
+  if (name && name.length >= 2 && !/^@/.test(name) && !/^[+\d\s().-]+$/.test(name)) {
     const c = (await q.query<{ first_name: string | null; last_name: string | null }>('select first_name, last_name from contacts where id = $1', [contactId])).rows[0];
     if (c && isPlaceholderName(c.first_name, c.last_name)) {
-      const { first, last } = splitName(name);
+      const { first, last } = splitName(cleanName(name) || name);
       await q.query('update contacts set first_name = $2, last_name = $3, updated_at = now() where id = $1', [contactId, first, last]);
       changed.push('nome');
     }
