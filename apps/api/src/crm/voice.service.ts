@@ -724,13 +724,38 @@ export class VoiceService {
    * conferidas (a Velip informa o resultado pela lista de ligações).
    * Sem "sendExtras", o WhatsApp/SMS de depois da ligação não sai para elas.
    */
-  async recheck(tenantId: string, campaignId: string, sendExtras: boolean): Promise<{ reopened: number; updated: number }> {
-    const ids = await this.db.app({ tenantId, userId: null }, async (q) => (await q.query<{ id: string }>(
-      `update campaign_recipients set call_ended_at = null, call_status = 'queued', reason = null, call_checked_at = now(),
-              call_extras = case when $2 then call_extras else '{"whatsapp": "skipped", "sms": "skipped"}'::jsonb || call_extras end
+  async recheck(tenantId: string, campaignId: string, sendExtras: boolean): Promise<{ reopened: number; updated: number; corrected: number }> {
+    const ctx = { tenantId, userId: null };
+    const extras = `call_extras = case when $2 then call_extras else '{"whatsapp": "skipped", "sms": "skipped"}'::jsonb || call_extras end`;
+    const ids = await this.db.app(ctx, async (q) => (await q.query<{ id: string }>(
+      `update campaign_recipients set call_ended_at = null, call_status = 'queued', reason = null, call_checked_at = now(), ${extras}
         where campaign_id = $1 and status = 'sent' and call_status = 'failed' and reason = $3 returning id`,
       [campaignId, sendExtras, SILENT_REASON])).rows.map((r) => r.id));
     const updated = ids.length ? await this.check(ids.map((id) => ({ tenant_id: tenantId, recipient_id: id })), true, false) : 0;
-    return { reopened: ids.length, updated };
+
+    // Encerradas como "não atendeu" (ou falha), mas a Velip registrou uma tentativa atendida: corrige.
+    let corrected = 0;
+    const closed = await this.db.app(ctx, async (q) => {
+      const k = (await q.query<{ voice_provider_id: string | null; started_at: Date | null }>(
+        'select voice_provider_id, started_at from campaigns where id = $1', [campaignId])).rows[0];
+      if (!k?.voice_provider_id) return null;
+      const acc = await this.account(q, tenantId, k.voice_provider_id);
+      if (acc.provider !== 'velip') return null;
+      const rows = (await q.query<{ id: string }>(
+        `select id from campaign_recipients where campaign_id = $1 and status = 'sent' and call_ended_at is not null
+            and call_status in ('no_answer', 'busy', 'failed', 'canceled')`, [campaignId])).rows;
+      return { acc, started: k.started_at, ids: rows.map((r) => r.id) };
+    });
+    if (closed?.ids.length) {
+      const list = await this.velipList(closed.acc, closed.started, !ids.length);
+      const fix = list ? closed.ids.filter((id) => velipPick(recipientCtidKeys(id).flatMap((k) => list.get(k) ?? []))?.status === 'answered') : [];
+      if (fix.length) {
+        await this.db.app(ctx, (q) => q.query(
+          `update campaign_recipients set call_ended_at = null, call_status = 'queued', reason = null, call_checked_at = now(), ${extras}
+            where id = any($1::uuid[])`, [fix, sendExtras]));
+        corrected = await this.check(fix.map((id) => ({ tenant_id: tenantId, recipient_id: id })), false, false);
+      }
+    }
+    return { reopened: ids.length, updated, corrected };
   }
 }
