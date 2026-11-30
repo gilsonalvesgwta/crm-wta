@@ -485,7 +485,7 @@ describe('cumprimento automático e 3 versões da mensagem', () => {
   test('{{saudacao}} vira Bom dia/Boa tarde/Boa noite; cada contato recebe uma das 3 versões', async () => {
     const ids: string[] = [];
     for (let i = 0; i < 12; i++) ids.push(await contact({ firstName: `Versao${i}`, phones: [{ number: `+55 31 95555-${String(3000 + i)}` }] }));
-    const base = { name: 'Versões', channel: 'whatsapp', accountId: wa, perMinute: 600, audience: { contactIds: ids }, optOutHint: false, body: '{{saudacao}}, {{primeiro_nome}}! Versão A.' };
+    const base = { name: 'Versões', channel: 'whatsapp', accountId: wa, perMinute: 120, audience: { contactIds: ids }, optOutHint: false, body: '{{saudacao}}, {{primeiro_nome}}! Versão A.' };
     const many = await admin.post('/api/v1/campaigns', { ...base, bodyVariants: ['{{saudacao}}! Oi {{primeiro_nome}}, versão B.', 'Olá {{primeiro_nome}}, {{saudacao}}. Versão C.', 'quarta'] });
     assert.equal(many.status, 422, 'no máximo 2 versões extras');
     const ok = await admin.post('/api/v1/campaigns', { ...base, bodyVariants: ['{{saudacao}}! Oi {{primeiro_nome}}, versão B.', 'Olá {{primeiro_nome}}, {{saudacao}}. Versão C.'] });
