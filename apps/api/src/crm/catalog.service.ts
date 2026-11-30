@@ -143,10 +143,12 @@ export class CatalogService {
           `select distinct btrim(custom->>$1) as v from ${table} where coalesce(btrim(custom->>$1), '') <> '' and length(btrim(custom->>$1)) <= 80 limit 100`, [def.key])).rows.map((r) => r.v);
         const opts = [...used.map((v) => ({ value: v, label: v })), ...(input.options ?? [])];
         const seen = new Set<string>();
-        def.options = [];
-        input.options = opts.filter((o) => (seen.has(o.value) ? false : (seen.add(o.value), true)));
-        await q.query("update custom_field_definitions set type = 'select', options = $2 where id = $1", [id, JSON.stringify(input.options)]);
+        const list = opts.filter((o) => (seen.has(o.value) ? false : (seen.add(o.value), true)));
+        // Lista pode começar vazia: as opções são cadastradas logo depois.
+        await q.query("update custom_field_definitions set type = 'select', options = $2 where id = $1", [id, JSON.stringify(list)]);
         def.type = 'select';
+        def.options = [];
+        input.options = list.length ? list : undefined;
       }
       if (input.options) {
         this.checkOptions(def.type, input.options);

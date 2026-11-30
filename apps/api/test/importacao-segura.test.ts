@@ -326,6 +326,13 @@ describe('Campos obrigatórios ao marcar ganho', () => {
     const more = await admin.patch(`/api/v1/custom-fields/${fld.body.id}`, { options: [...conv.body.options, { value: 'investimento', label: 'Investimento' }] });
     assert.equal(more.body.options.length, 2);
     assert.equal((await admin.patch(`/api/v1/custom-fields/${fld.body.id}`, { type: 'select' })).status, 200, 'já é lista: nada muda');
+    // Sem nenhum texto gravado: vira lista vazia, para cadastrar as opções depois.
+    const empty = await admin.post('/api/v1/custom-fields', { entity: 'deal', key: 'adm_vazia', label: 'Administradora', type: 'text' });
+    const ev = await admin.patch(`/api/v1/custom-fields/${empty.body.id}`, { type: 'select' });
+    assert.equal(ev.status, 200, JSON.stringify(ev.body));
+    assert.deepEqual([ev.body.type, ev.body.options], ['select', []]);
+    const add = await admin.patch(`/api/v1/custom-fields/${empty.body.id}`, { options: [{ value: 'yamaha', label: 'Yamaha' }] });
+    assert.equal(add.status, 200, JSON.stringify(add.body));
     const num = await admin.post('/api/v1/custom-fields', { entity: 'deal', key: 'parcelas', label: 'Parcelas', type: 'number' });
     assert.equal((await admin.patch(`/api/v1/custom-fields/${num.body.id}`, { type: 'select' })).status, 422);
   });
