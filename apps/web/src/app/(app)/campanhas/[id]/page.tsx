@@ -40,7 +40,8 @@ function CampaignView({ id }: { id: string }) {
   const [pacing, setPacing] = useState(false);
   const [editingText, setEditingText] = useState(false);
   const [odd, setOdd] = useState<{ items: OddName[]; total: number } | null>(null);
-  const [msg, setMsg] = useState<string | null>(search.get('salva') ? 'Rascunho salvo.' : null);
+  const [msg, setMsg] = useState<string | null>(search.get('salva') ? 'Rascunho salvo.'
+    : search.get('editada') ? 'Campanha salva. Clique em Retomar para continuar de onde parou.' : search.get('retomada') ? 'Campanha salva e envio retomado.' : null);
   const [actErr, setActErr] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'cancel' | 'delete' | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -70,7 +71,7 @@ function CampaignView({ id }: { id: string }) {
     return (
       <div className="mx-auto flex max-w-6xl flex-col gap-6">
         <PageHeader title={c.status === 'draft' ? 'Campanha (rascunho)' : 'Editar campanha'} subtitle={c.name} back={{ href: '/campanhas', label: 'Campanhas' }}
-          actions={can('campaigns:edit') ? <Button variant="ghost" onClick={() => setConfirm('delete')}><Trash2 size={16} aria-hidden />Excluir {c.status === 'draft' ? 'rascunho' : 'campanha'}</Button> : undefined} />
+          actions={can('campaigns:edit') && c.status !== 'paused' ? <Button variant="ghost" onClick={() => setConfirm('delete')}><Trash2 size={16} aria-hidden />Excluir {c.status === 'draft' ? 'rascunho' : 'campanha'}</Button> : undefined} />
         <Confirm open={confirm === 'delete'} title={c.status === 'draft' ? 'Excluir este rascunho?' : 'Excluir a campanha?'} confirmLabel="Excluir"
           onConfirm={() => { setConfirm(null); void act('delete'); }} onCancel={() => setConfirm(null)}>
           A campanha some da lista. Nada foi enviado ainda.
@@ -127,7 +128,7 @@ function CampaignView({ id }: { id: string }) {
         subtitle={<span className="inline-flex items-center gap-1.5">{voice ? <Phone size={14} aria-hidden /> : c.channel === 'email' ? <Mail size={14} aria-hidden /> : <MessageCircle size={14} aria-hidden />}
           {voice ? `Ligação${c.voiceProvider ? ` · ${c.voiceProvider.name}` : ''}` : c.channel === 'email' ? 'E-mail' : 'WhatsApp'}{c.account && !voice ? ` · ${c.account.name}` : ''}{c.description ? ` · ${c.description}` : ''}</span>}
         actions={<div className="flex flex-wrap gap-2">
-          {approve && c.status === 'scheduled' ? <Button variant="secondary" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden />Editar</Button> : null}
+          {approve && (c.status === 'scheduled' || c.status === 'paused') ? <Button variant="secondary" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden />{c.status === 'paused' ? 'Editar campanha' : 'Editar'}</Button> : null}
           {approve && (c.status === 'sending' || c.status === 'scheduled') ? <Button variant="secondary" loading={busy === 'pause'} onClick={() => void act('pause')}><Pause size={16} aria-hidden />Pausar</Button> : null}
           {approve && c.status === 'paused' ? <Button loading={busy === 'resume'} onClick={() => void act('resume')}><Play size={16} aria-hidden />Retomar</Button> : null}
           {can('campaigns:edit') && (c.status === 'paused' || c.status === 'scheduled') && !c.flowId ? <Button variant="secondary" onClick={() => setEditingText(true)}><SquarePen size={16} aria-hidden />Editar mensagem</Button> : null}
@@ -140,7 +141,7 @@ function CampaignView({ id }: { id: string }) {
       {actErr ? <Alert tone="error">{actErr}</Alert> : null}
       {c.status === 'paused' && c.lastError === 'Pausa programada' ? <Alert tone="info">Pausa programada. Clique em Retomar para continuar de onde parou.</Alert>
         : c.status === 'paused' && c.lastError ? <Alert tone="error">Pausada sozinha: {c.lastError} Resolva e clique em Retomar.</Alert> : null}
-      {c.status === 'sending' && can('campaigns:edit') && !c.flowId ? <p className="text-[13px] text-muted">Para corrigir a mensagem, clique em Pausar: aparece “Editar mensagem”. Quem já recebeu não muda; a fila recebe o texto novo ao retomar.</p> : null}
+      {c.status === 'sending' && can('campaigns:edit') ? <p className="text-[13px] text-muted">Para mudar a mensagem, o público, a conta ou qualquer outra opção, clique em Pausar: aparecem “Editar mensagem” e “Editar campanha”. Quem já recebeu não muda; a fila segue as mudanças ao retomar.</p> : null}
       {odd?.total ? <OddNames items={odd.items} total={odd.total} /> : null}
       {editingText ? <ContentDialog campaign={c} odd={odd?.items ?? []} onClose={() => setEditingText(false)}
         onSaved={(n) => { setEditingText(false); setC(n); setMsg(n.status === 'paused' ? 'Mensagem atualizada. Clique em Retomar para continuar com o texto novo.' : 'Mensagem atualizada.'); }} /> : null}

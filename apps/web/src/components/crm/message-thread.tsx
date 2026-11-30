@@ -1,11 +1,13 @@
 'use client';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { AlertCircle, AtSign, RefreshCw, CalendarClock, Check, CheckCheck, Clock, Download, FileText, Mail, MessageCircle, MessageSquareText, Paperclip, Play, Send, X } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { fileSize, fmtDateTime, phone } from '@/lib/crm';
 import { CHANNEL_NAME, KIND_LABEL, KIND_NAME, STATUS_LABEL, channelOfKind, fillTemplate, renderTemplate, templateVariables, type Channel, type Message, type QuickReply, type SendAccount, type WaTemplate } from '@/lib/messages';
 import { useSession } from '@/components/shell/session';
 import { ScheduleDialog } from './schedule-dialog';
+import { ReplySuggestions, suggestionsFor, type Suggestion } from './reply-suggestions';
+import type { Contact } from '@/lib/crm';
 import { MediaPreview, VoiceRecorder } from './media';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
@@ -126,7 +128,7 @@ function Linked({ text }: { text: string }) {
   );
 }
 
-function Bubble({ m }: { m: Message }) {
+function Bubble({ m, extra }: { m: Message; extra?: ReactNode }) {
   const out = m.direction === 'out';
   return (
     <li className={`flex ${out ? 'justify-end' : 'justify-start'}`}>
@@ -144,6 +146,7 @@ function Bubble({ m }: { m: Message }) {
             : !m.body ? <p className="italic text-muted">{KIND_LABEL[m.kind] ?? 'Mensagem'}</p> : null}
         {m.body ? (m.channel === 'whatsapp' ? <p><WaText text={m.body} /></p> : <p className="whitespace-pre-wrap break-words"><Linked text={m.body} /></p>) : null}
         {m.status === 'failed' && m.error ? <p className="text-[12px] font-medium text-bad">{m.error}</p> : null}
+        {extra}
         <p className="flex items-center justify-end gap-1.5 text-[11px] text-muted">
           <time dateTime={m.createdAt}>{fmtDateTime.format(new Date(m.createdAt))}</time>
           {out ? <StatusIcon m={m} /> : null}
@@ -169,6 +172,14 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
   const base = conversation ? `/api/v1/conversations/${conversation.id}` : `/api/v1/contacts/${contactId}`;
   const [items, setItems] = useState<Message[] | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
+  // Cadastro do contato: para sugerir "atualizar o cadastro" quando a pessoa responde o nome, o e-mail ou o aniversário.
+  const [contact, setContact] = useState<Contact | null>(null);
+  const canEditContact = can('contacts:edit');
+  const loadContact = useCallback(async () => {
+    if (!canEditContact) return;
+    setContact(await api<Contact>('GET', `/api/v1/contacts/${contactId}`).catch(() => null));
+  }, [contactId, canEditContact]);
+  useEffect(() => { void loadContact(); }, [loadContact]);
   const [accounts, setAccounts] = useState<SendAccount[] | null>(null);
   const [accountId, setAccountId] = useState('');
   const [to, setTo] = useState('');
@@ -372,7 +383,22 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
           : items.length === 0 ? <li className="m-auto max-w-xs text-center text-[13px] text-muted">{conversation
             ? `Nenhuma mensagem ainda. Escreva abaixo para começar a conversa por ${conversation.channel === 'email' ? 'e-mail' : 'WhatsApp'}.`
             : 'Nenhuma mensagem com este contato ainda. Tudo o que for enviado ou recebido por WhatsApp e e-mail aparece aqui.'}</li>
-          : items.map((m) => <Bubble key={m.id} m={m} />)}
+          : (() => {
+            // Sugestões só nas últimas mensagens recebidas, olhando o que a equipe perguntou antes.
+            const sugg = new Map<string, Suggestion[]>();
+            if (contact) {
+              let asked: string | null = null;
+              const inbound = items.filter((m) => m.direction === 'in').slice(-10).map((m) => m.id);
+              for (const m of items) {
+                if (m.direction === 'out') { asked = m.body; continue; }
+                if (!inbound.includes(m.id) || !m.body) continue;
+                const list = suggestionsFor(m.body, asked, contact);
+                if (list.length) sugg.set(m.id, list);
+              }
+            }
+            return items.map((m) => <Bubble key={m.id} m={m}
+              extra={sugg.get(m.id) && contact ? <ReplySuggestions items={sugg.get(m.id)!} contact={contact} onSaved={loadContact} /> : undefined} />);
+          })()}
       </ul>
       {canSend ? (
         accounts && accounts.length === 0 ? (
