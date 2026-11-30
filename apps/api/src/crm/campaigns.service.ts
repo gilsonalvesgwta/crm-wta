@@ -15,6 +15,7 @@ import { graphSchema, nextNode, triggerOf } from '../domain/flows.js';
 import { Params, SUCCESS_TAGS } from './sql.js';
 import { cleanFirstName, cleanName, nameProblem } from '../domain/names.js';
 import { VoiceService } from './voice.service.js';
+import { buildVoiceReport } from '../domain/voice-report.js';
 import { PROVIDER_FIELDS, VoiceError, type VoiceProviderKind } from '../infra/voice.js';
 
 type Channel = 'whatsapp' | 'email' | 'voice';
@@ -468,6 +469,44 @@ export class CampaignsService {
       await audit(q, actor, 'campaign.content', 'campaign', id, { status: k.status });
       return this.row(q, id);
     });
+  }
+
+  /**
+   * Relatório da campanha de voz: quantos atenderam, ouviram até o final,
+   * desligaram nos primeiros segundos, teclas, e o WhatsApp/SMS enviados.
+   */
+  async voiceReport(actor: Actor, id: string, o: { early: number; messageSeconds: number | null }) {
+    const ctx = tenantCtx(actor);
+    const data = await this.db.app(ctx, async (q) => {
+      const k = (await q.query<{ channel: Channel; voice: VoiceSettings | null; file_id: string | null; voice_provider_id: string | null }>(
+        'select channel, voice, file_id, voice_provider_id from campaigns where id = $1', [id])).rows[0];
+      if (!k) throw Problem.notFound('Campanha não encontrada.');
+      if (k.channel !== 'voice') throw Problem.badRequest('Relatório só para campanhas de voz.', [{ field: 'id', message: 'Esta campanha não é de ligação.' }]);
+      const c = (await q.query<Record<string, number>>(
+        `select count(*)::int as total,
+                count(*) filter (where r.status = 'sent')::int as called,
+                count(*) filter (where r.status = 'sent' and r.call_ended_at is null)::int as "inProgress",
+                count(*) filter (where r.call_status = 'answered')::int as answered,
+                count(*) filter (where r.call_status = 'machine')::int as machine,
+                count(*) filter (where r.call_status = 'no_answer' and r.call_ended_at is not null)::int as "noAnswer",
+                count(*) filter (where r.call_status = 'busy' and r.call_ended_at is not null)::int as busy,
+                count(*) filter (where r.call_status in ('failed', 'canceled') and r.call_ended_at is not null)::int as failed,
+                count(*) filter (where r.status in ('failed', 'skipped'))::int as "notCalled",
+                count(*) filter (where coalesce(r.call_digits, '') <> '')::int as pressed,
+                count(*) filter (where r.call_extras->>'whatsapp' = 'sent')::int as "whatsappSent",
+                count(*) filter (where r.call_extras->>'sms' = 'sent')::int as "smsSent",
+                coalesce(array_agg(r.call_seconds) filter (where r.call_status = 'answered' and r.call_seconds is not null), '{}') as durations
+           from campaign_recipients r where r.campaign_id = $1`, [id])).rows[0]!;
+      const keys = (await q.query<{ key: string; count: number }>(
+        `select left(call_digits, 1) as key, count(*)::int as count from campaign_recipients
+          where campaign_id = $1 and coalesce(call_digits, '') <> '' group by 1`, [id])).rows;
+      return { k, c, keys };
+    });
+    const msg = o.messageSeconds
+      ? { seconds: o.messageSeconds, estimated: false }
+      : await this.voice.messageSeconds(ctx.tenantId, data.k).catch(() => ({ seconds: null, estimated: false }));
+    const { durations, ...counts } = data.c as Record<string, unknown> & { durations: number[] };
+    return buildVoiceReport(counts as never, durations, data.keys, { messageSeconds: msg.seconds, messageEstimated: msg.estimated, earlySeconds: o.early });
   }
 
   /** Quem ainda vai receber e tem um nome que não parece nome (para corrigir antes de retomar). */

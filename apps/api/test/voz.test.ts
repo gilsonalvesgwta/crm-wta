@@ -547,6 +547,70 @@ describe('Velip', () => {
     assert.equal(call.body.rec, 1);
   });
 
+  test('novas tentativas: "não atendeu" espera a última tentativa; o SMS só sai se ninguém atendeu; relatório', async () => {
+    const c = await marketing.post('/api/v1/campaigns', {
+      name: 'Velip tentativas', channel: 'voice', audience: { contactIds: [ana, bia] }, perMinute: 60, voiceProviderId: velip, audioFileId: fileId,
+      voice: { retries: { times: 2, everyMinutes: 30 }, sms: { text: 'Tentamos falar com você.', when: 'not_answered' }, whatsapp: null },
+    });
+    assert.equal(c.status, 201, JSON.stringify(c.body));
+    const before = carrier.hits.length;
+    assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/start`, {})).status, 200);
+    assert.equal(await drain(c.body.id), 'done');
+    const calls = carrier.hits.slice(before).filter((h) => h.path === '/api/v2/MakeTTSCall.php');
+    const rs = await recipients(c.body.id);
+    const ra = rs.find((x) => x.contact_id === ana)!;
+    const rb = rs.find((x) => x.contact_id === bia)!;
+    const url = new URL(String(calls[0]!.body.rurl)).pathname.replace(/\/[0-9a-f-]{36}\/velip$/, '');
+    const post = (rid: string, body: Record<string, string>) => app.inject({ method: 'POST', url: `${url}/${rid}/velip`, headers: { 'content-type': 'application/json' }, payload: JSON.stringify(body) });
+    const smsBefore = carrier.hits.filter((h) => h.path === '/api/v2/MakeSMS.php').length;
+
+    // Primeira tentativa não atendida: fica aguardando a próxima, sem SMS.
+    assert.equal((await post(ra.id, { cd_id: 'db_t1', cd_status: 'NOANSWER', dur: '0', ctid: ra.id })).statusCode, 200);
+    assert.equal((await post(rb.id, { cd_id: 'db_t2', cd_status: 'NOANSWER', dur: '0', ctid: rb.id })).statusCode, 200);
+    let now = await recipients(c.body.id);
+    assert.equal(now.find((x) => x.contact_id === ana)!.call_extras.sms, undefined, 'sem SMS enquanto há nova tentativa');
+    const open = await f.admin.query('select call_ended_at from campaign_recipients where id = $1', [ra.id]);
+    assert.equal(open.rows[0].call_ended_at, null, 'ligação ainda não encerrada');
+    // Segunda tentativa atendida: vale o atendimento e o SMS de "não atendeu" não sai.
+    assert.equal((await post(ra.id, { cd_id: 'db_t3', cd_status: 'OK', dur: '22', ctid: ra.id })).statusCode, 200);
+    now = await recipients(c.body.id);
+    assert.equal(now.find((x) => x.contact_id === ana)!.call_status, 'answered');
+    assert.equal(now.find((x) => x.contact_id === ana)!.call_seconds, 22);
+    assert.equal(now.find((x) => x.contact_id === ana)!.call_extras.sms, undefined);
+    // Bia: acabou o prazo das tentativas sem atender; o despachante encerra e manda o SMS.
+    await f.admin.query(`update campaign_recipients set sent_at = now() - interval '75 minutes', call_checked_at = null where id = $1`, [rb.id]);
+    await run();
+    now = await recipients(c.body.id);
+    assert.equal(now.find((x) => x.contact_id === bia)!.call_extras.sms, 'sent');
+    assert.equal(carrier.hits.filter((h) => h.path === '/api/v2/MakeSMS.php').length, smsBefore + 1, 'um SMS só');
+
+    // Relatório: atendeu, ouviu até o final (mensagem de 20 s), não desligou cedo.
+    const rep = await marketing.get(`/api/v1/campaigns/${c.body.id}/voice-report?early=5&duration=20`);
+    assert.equal(rep.status, 200, JSON.stringify(rep.body));
+    assert.equal(rep.body.called, 2);
+    assert.equal(rep.body.answered, 1);
+    assert.equal(rep.body.listenedAll, 1);
+    assert.equal(rep.body.hungUpEarly, 0);
+    assert.equal(rep.body.smsSent, 1);
+    assert.equal(rep.body.messageSeconds, 20);
+    assert.equal(rep.body.inProgress, 0);
+    const early = await marketing.get(`/api/v1/campaigns/${c.body.id}/voice-report?early=30&duration=40`);
+    assert.equal(early.body.hungUpEarly, 1, 'desligou antes de 30 s');
+    assert.equal(early.body.listenedAll, 0, 'não ouviu os 40 s');
+    assert.equal((await marketing.get('/api/v1/campaigns/' + c.body.id + '/voice-report?early=0')).status, 422);
+  });
+
+  test('relatório: duração estimada do texto falado; só para campanhas de voz', async () => {
+    const tts = (await f.admin.query<{ id: string }>(`select id from campaigns where name = 'Velip TTS' and tenant_id = $1`, [f.tenantA])).rows[0]!.id;
+    const r = await marketing.get(`/api/v1/campaigns/${tts}/voice-report`);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.ok(r.body.messageSeconds >= 2, 'estimado pelo texto');
+    assert.equal(r.body.messageEstimated, true);
+    assert.equal(r.body.earlySeconds, 5);
+    const wa = (await f.admin.query<{ id: string }>(`select id from campaigns where channel <> 'voice' limit 1`)).rows[0];
+    if (wa) assert.ok([400, 404, 422].includes((await admin.get(`/api/v1/campaigns/${wa.id}/voice-report`)).status));
+  });
+
   test('recursos da Velip com outra operadora: avisa que não dá', async () => {
     const other = (await f.admin.query<{ id: string }>(`select id from voice_providers where provider = 'twilio' and tenant_id = $1 limit 1`, [f.tenantA])).rows[0]!.id;
     const r = await marketing.post('/api/v1/campaigns', {

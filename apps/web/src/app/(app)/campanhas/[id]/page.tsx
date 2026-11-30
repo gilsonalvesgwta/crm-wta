@@ -6,7 +6,7 @@ import { Copy, Gauge, Mail, MessageCircle, Pause, Pencil, Phone, Play, SquarePen
 import { ApiError, api } from '@/lib/api';
 import { dateTime } from '@/lib/admin-types';
 import { phone, type Page } from '@/lib/crm';
-import { CALL_STATUS, CAMPAIGN_STATUS, CAMPAIGN_VARIABLES, EXTRA_WHEN, RECIPIENT_STATUS, type Campaign, type OddName, type Recipient } from '@/lib/campaigns';
+import { CALL_STATUS, CAMPAIGN_STATUS, CAMPAIGN_VARIABLES, EXTRA_WHEN, RECIPIENT_STATUS, type Campaign, type OddName, type Recipient, type VoiceReport } from '@/lib/campaigns';
 import { renderTemplate } from '@/lib/messages';
 import { OddNames } from '@/components/crm/odd-names';
 import { Textarea } from '@/components/ui/textarea';
@@ -169,6 +169,8 @@ function CampaignView({ id }: { id: string }) {
           </dl>
         </div>
       </Panel>
+
+      {voice && s.sent > 0 ? <VoiceReportPanel campaign={c} version={processed + (s.answered ?? 0) + (s.noAnswer ?? 0)} /> : null}
 
       <Recipients id={id} version={processed + (s.answered ?? 0) + (s.noAnswer ?? 0)} voice={voice} />
 
@@ -412,5 +414,103 @@ function ContentDialog({ campaign: c, odd, onClose, onSaved }: { campaign: Campa
         )}
       </div>
     </Dialog>
+  );
+}
+
+const pctOf = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '—');
+
+/** Relatório da ligação: atendimento, quanto tempo ouviram e teclas. */
+function VoiceReportPanel({ campaign: c, version }: { campaign: Campaign; version: number }) {
+  const storeKey = `crm.voz.relatorio.${c.id}`;
+  const [saved] = useState<{ early?: number; duration?: number }>(() => { try { return JSON.parse(localStorage.getItem(storeKey) ?? '{}'); } catch { return {}; } });
+  const [early, setEarly] = useState(String(saved.early ?? 5));
+  const [duration, setDuration] = useState(saved.duration ? String(saved.duration) : '');
+  const [r, setR] = useState<VoiceReport | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const earlyN = Math.min(120, Math.max(1, Number(early) || 5));
+  const durN = Number(duration) >= 1 ? Math.min(600, Math.round(Number(duration))) : null;
+
+  useEffect(() => {
+    let alive = true;
+    const t = setTimeout(() => {
+      const qs = new URLSearchParams({ early: String(earlyN), ...(durN ? { duration: String(durN) } : {}) });
+      api<VoiceReport>('GET', `/api/v1/campaigns/${c.id}/voice-report?${qs}`)
+        .then((x) => { if (alive) { setR(x); setErr(null); } })
+        .catch((e) => { if (alive) setErr(e instanceof ApiError ? e.title : 'Não foi possível carregar o relatório.'); });
+      try { localStorage.setItem(storeKey, JSON.stringify({ early: earlyN, ...(durN ? { duration: durN } : {}) })); } catch { /* sem armazenamento */ }
+    }, 400);
+    return () => { alive = false; clearTimeout(t); };
+  }, [c.id, earlyN, durN, version, storeKey]);
+
+  const max = Math.max(1, ...(r?.retention.map((x) => x.count) ?? [1]));
+  const tiles: [string, string, string?][] = r ? [
+    ['Atenderam', `${r.answered}`, `${pctOf(r.answered, r.called)} das ligações feitas`],
+    ['Ouviram até o final', r.listenedAll === null ? '—' : `${r.listenedAll}`, r.listenedAll === null ? 'Informe quanto dura a mensagem' : `${pctOf(r.listenedAll, r.withSeconds)} de quem atendeu`],
+    [`Desligaram em até ${r.earlySeconds} s`, `${r.hungUpEarly}`, `${pctOf(r.hungUpEarly, r.withSeconds)} de quem atendeu`],
+    ['Tempo médio na linha', r.avgSeconds === null ? '—' : `${r.avgSeconds} s`, r.medianSeconds === null ? undefined : `metade ficou até ${r.medianSeconds} s`],
+    ['Apertaram tecla', `${r.pressed}`, `${pctOf(r.pressed, r.answered)} de quem atendeu`],
+    ['Caixa postal', `${r.machine}`],
+    ['Não atenderam', `${r.noAnswer + r.busy}`, r.busy ? `${r.busy} ocupado` : undefined],
+    ['Falharam / não ligadas', `${r.failed + r.notCalled}`],
+  ] : [];
+
+  return (
+    <Panel title="Relatório da ligação" description={r?.inProgress ? `${r.inProgress} ligação(ões) ainda sem resultado final (em andamento ou aguardando nova tentativa).` : 'Resultado das ligações conforme a operadora informou.'}>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap gap-3">
+          <Field label="Desligou nos primeiros (segundos)" type="number" min={1} max={120} value={early} onChange={(e) => setEarly(e.target.value)} className="w-56" />
+          <Field label="A mensagem dura (segundos)" type="number" min={1} max={600} value={duration} placeholder={r?.messageSeconds ? String(r.messageSeconds) : ''}
+            onChange={(e) => setDuration(e.target.value)} className="w-56"
+            hint={durN ? 'Valor informado por você.' : r?.messageSeconds ? (r.messageEstimated ? 'Estimado pelo texto falado; ajuste se precisar.' : 'Medido pelo áudio; ajuste se precisar.') : 'Informe para calcular quem ouviu até o final.'} />
+        </div>
+        {err ? <Alert tone="error">{err}</Alert> : null}
+        {!r && !err ? <Loading /> : null}
+        {r ? (
+          <>
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {tiles.map(([label, n, hint]) => (
+                <div key={label} className="rounded-[10px] border border-line p-3">
+                  <dt className="text-[12px] text-muted">{label}</dt>
+                  <dd className="text-xl font-semibold tabular-nums">{n}</dd>
+                  {hint ? <dd className="text-[12px] text-muted">{hint}</dd> : null}
+                </div>
+              ))}
+            </dl>
+            {r.retention.length ? (
+              <section aria-label="Quantos ainda estavam na linha" className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold">Quantos ainda estavam na linha</h3>
+                <ul className="flex flex-col gap-1">
+                  {r.retention.map((x) => (
+                    <li key={x.second} className="grid grid-cols-[72px_1fr_96px] items-center gap-2 text-[13px]">
+                      <span className="tabular-nums text-muted">{x.second === r.messageSeconds ? 'até o fim' : `${x.second} s`}</span>
+                      <span className="h-3 overflow-hidden rounded-full bg-surface-2"><span className="block h-full bg-primary" style={{ width: `${(x.count / max) * 100}%` }} /></span>
+                      <span className="tabular-nums">{x.count} ({pctOf(x.count, r.withSeconds)})</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-[12px] text-muted">Conta a partir do momento em que a pessoa atendeu, entre os {r.withSeconds} que atenderam com duração informada pela operadora.</p>
+              </section>
+            ) : <p className="text-sm text-muted">Ainda não há ligações atendidas com duração informada.</p>}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <section aria-label="Tempo na linha">
+                <h3 className="mb-1 text-sm font-semibold">Tempo na linha</h3>
+                <table className="w-full text-[13px]"><tbody>
+                  {r.buckets.map((b) => <tr key={b.label} className="border-t border-line"><td className="py-1">{b.label}</td><td className="py-1 text-right tabular-nums">{b.count}</td></tr>)}
+                </tbody></table>
+              </section>
+              <section aria-label="Teclas e mensagens">
+                <h3 className="mb-1 text-sm font-semibold">Teclas e mensagens</h3>
+                <table className="w-full text-[13px]"><tbody>
+                  {r.keys.map((k) => <tr key={k.key} className="border-t border-line"><td className="py-1">Tecla {k.key}{c.voice?.keys?.[k.key]?.label ? ` · ${c.voice.keys[k.key]!.label}` : ''}</td><td className="py-1 text-right tabular-nums">{k.count}</td></tr>)}
+                  {c.voice?.whatsapp ? <tr className="border-t border-line"><td className="py-1">WhatsApp enviado</td><td className="py-1 text-right tabular-nums">{r.whatsappSent}</td></tr> : null}
+                  {c.voice?.sms ? <tr className="border-t border-line"><td className="py-1">SMS enviado</td><td className="py-1 text-right tabular-nums">{r.smsSent}</td></tr> : null}
+                  {!r.keys.length && !c.voice?.whatsapp && !c.voice?.sms ? <tr><td className="py-1 text-muted">Nenhuma tecla apertada.</td></tr> : null}
+                </tbody></table>
+              </section>
+            </div>
+          </>
+        ) : null}
+      </div>
+    </Panel>
   );
 }
