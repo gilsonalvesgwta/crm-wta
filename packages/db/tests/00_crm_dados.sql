@@ -89,6 +89,7 @@ begin
   insert into channel_accounts (id, tenant_id, kind, name, status, external_id, address, webhook_token_hash, created_by)
   values (t.id(p_tenant, 18), p_tenant, 'whatsapp_evolution', 'Comercial', 'connected',
           'crmwta-' || right(replace(p_tenant::text, '-', ''), 12), '+5511988887777', sha256(convert_to('token-' || p_tenant::text, 'UTF8')), p_member);
+  insert into whatsapp_name_jobs (tenant_id, channel_account_id, status, started_by) values (p_tenant, t.id(p_tenant, 18), 'paused', p_member);
   insert into messages (id, tenant_id, channel_account_id, channel, direction, status, contact_id, external_id, remote, body)
   values (t.id(p_tenant, 19), p_tenant, t.id(p_tenant, 18), 'whatsapp', 'in', 'received', t.id(p_tenant, 2), 'MSG-1', '+5511999990000', 'Olá');
   insert into whatsapp_lids (tenant_id, channel_account_id, lid, e164) values (p_tenant, t.id(p_tenant, 18), '123456789012345', '+5511999990000');

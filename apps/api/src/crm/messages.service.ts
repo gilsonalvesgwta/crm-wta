@@ -12,18 +12,14 @@ import { Meta, MetaError, type MetaHost } from '../infra/meta.js';
 import { AudioError, convertVoice } from '../infra/audio.js';
 import { enrichContact } from './contact-enrich.js';
 import { isPlaceholderName, splitName } from '../domain/contact-info.js';
-import { cleanName, nameProblem } from '../domain/names.js';
+import { cleanName } from '../domain/names.js';
 import { igPermalink, kindFromContent, renderTemplate, templateVariables, type IgMessage } from '../domain/meta.js';
 import { sendTenantMail, SmtpError, textToHtml } from '../infra/tenant-mail.js';
 import { memberJson } from './fields.js';
 import { FilesService } from './files.service.js';
 import { RecordsService } from './records.service.js';
+import { usableName } from './whatsapp-names.service.js';
 
-/** Nome de perfil que serve para o contato: não vazio, não "sem nome"/"Cliente", com letras (nome de empresa vale). */
-function usableName(raw: string): boolean {
-  const why = nameProblem(raw);
-  return why !== 'vazio' && why !== 'sem nome' && why !== 'sem letras' && !/^[+\d\s().-]+$/.test(raw.trim());
-}
 
 export type SendInput = {
   accountId: string; to?: string | null; text?: string | null; subject?: string | null;
@@ -550,23 +546,22 @@ export class MessagesService {
    * conversa começou pelo nosso celular): busca na Evolution o nome que a pessoa
    * usa no WhatsApp e completa o cadastro. Só consulta quando falta o nome.
    */
-  private readonly nameLookups = new Map<string, number>();
-
   async whatsappName(tenantId: string, instance: string, e164: string): Promise<string | null> {
     const ctx = { tenantId, userId: null };
+    // Só no início de uma conversa (primeira mensagem ou a primeira depois de 12 horas sem conversa): não consulta a cada mensagem.
     const c = await this.db.app(ctx, async (q) => {
       const id = await this.contactByPhone(q, e164);
       if (!id) return null;
-      const r = (await q.query<{ first_name: string; last_name: string | null }>('select first_name, last_name from contacts where id = $1', [id])).rows[0];
-      return r && isPlaceholderName(r.first_name, r.last_name) ? id : null;
+      const r = (await q.query<{ first_name: string; last_name: string | null; fresh: boolean }>(
+        `select c.first_name, c.last_name,
+                not exists (select 1 from messages m where m.contact_id = c.id and m.created_at < now() - interval '1 minute'
+                              and m.created_at > now() - interval '12 hours') as fresh
+           from contacts c where c.id = $1`, [id])).rows[0];
+      if (!r || !r.fresh || !isPlaceholderName(r.first_name, r.last_name)) return null;
+      await q.query('update contacts set whatsapp_name_checked_at = now() where id = $1', [id]);
+      return id;
     });
     if (!c) return null;
-    // Uma consulta por número a cada 6 horas (quem não tem nome no WhatsApp não vira consulta a cada mensagem).
-    const key = `${tenantId}:${e164}`;
-    const last = this.nameLookups.get(key);
-    if (last && Date.now() - last < 6 * 3600_000) return null;
-    this.nameLookups.set(key, Date.now());
-    if (this.nameLookups.size > 5000) this.nameLookups.delete(this.nameLookups.keys().next().value!);
     const name = await this.evo.profileName(instance, toEvolutionNumber(e164)).catch(() => null);
     if (!name || !usableName(name)) return null;
     return this.db.app(ctx, async (q) => {

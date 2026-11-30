@@ -10,6 +10,11 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Nomes do WhatsApp (30 nov 2026)
+
+- Contato novo do WhatsApp nasce com o nome do perfil; sem nome (número, "sem nome", "Cliente", emoji) busca o nome na Evolution só no início de uma conversa (primeira mensagem ou depois de 12 horas sem conversa).
+- **Contatos › Nomes do WhatsApp**: busca única por empresa, um contato a cada 20 segundos, só os que estão sem nome; cada contato é consultado uma vez (`whatsapp_name_checked_at`); pausar/continuar. Migração 0035 (só acrescenta).
+
 ### Importação segura de contatos, campos do ganho e fluxo (29 nov 2026)
 
 - **Importação de contatos em três modos**: só novos, novos e atualizar (padrão) ou só atualizar. Quem já existe é achado pelo ID interno (coluna ID da exportação), pelo e-mail (sem diferença de maiúsculas e espaços) e pelo telefone (com e sem o nono dígito); opcionalmente pelo nome completo, só entre contatos sem e-mail e sem telefone (ex.: os criados pela importação de negócios) e só se houver um. Dois contatos possíveis, ou o e-mail de um e o telefone do outro, vão para **revisão** (escolher qual atualizar, criar novo ou ignorar).
