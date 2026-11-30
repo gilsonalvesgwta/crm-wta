@@ -153,6 +153,14 @@ export class CatalogService {
         if (def.type !== 'select' && def.type !== 'multi_select') {
           throw Problem.badRequest('Este tipo de campo não tem opções.', [{ field: 'options', message: 'Só listas têm opções.' }]);
         }
+        // Opção nova igual a uma que já existe (só muda acento, maiúscula ou espaço): não duplica.
+        const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        const labels = new Map<string, string>();
+        for (const o of input.options) {
+          const k = norm(o.label);
+          if (labels.has(k)) throw Problem.badRequest('Opção repetida.', [{ field: 'options', message: `"${o.label}" já existe como "${labels.get(k)}".` }]);
+          labels.set(k, o.label);
+        }
         const removed = def.options.filter((o) => !input.options!.some((n) => n.value === o.value));
         if (removed.length) {
           throw Problem.badRequest('Opções em uso não podem ser removidas.', [{ field: 'options', message: 'Renomeie a opção em vez de removê-la.' }]);

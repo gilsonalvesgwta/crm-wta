@@ -179,6 +179,8 @@ export const stageFields = z.object({
   valueCents: z.number().int().min(0).max(1e15).optional(),
   custom: z.record(z.string().max(40), z.unknown()).optional(),
   contactBirthday: z.object({ day: z.number().int().min(1).max(31), month: z.number().int().min(1).max(12), year: z.number().int().min(1900).max(2100).nullable().optional() }).optional(),
+  /** "Não sei agora": fecha sem o aniversário e cria uma tarefa para completar depois. */
+  birthdayLater: z.boolean().optional(),
 });
 export const dealMove = z.object({
   stageId: uuid, pipelineId: uuid.optional(), reasonId: uuid.nullable().optional(), note: optText(1000),

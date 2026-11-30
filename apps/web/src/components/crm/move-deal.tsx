@@ -14,7 +14,7 @@ import { CustomFieldInputs } from './custom-fields';
 import { useSession } from '@/components/shell/session';
 import type { FieldDef } from '@/lib/crm';
 
-type StageFields = { valueCents?: number; custom?: Record<string, unknown>; contactBirthday?: { day: number; month: number; year: number | null } };
+type StageFields = { valueCents?: number; custom?: Record<string, unknown>; contactBirthday?: { day: number; month: number; year: number | null }; birthdayLater?: boolean };
 
 type Pending = { dealId: string; title: string; to: Stage; resolve: (d: Deal | null) => void };
 
@@ -67,55 +67,94 @@ function optionValue(label: string): string {
   return label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 80) || 'opcao';
 }
 
+const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Distância de edição (para achar "Porto Seguroo" parecido com "Porto Seguro"). */
+function distance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0]![j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return d[a.length]![b.length]!;
+}
+
+/** Opções parecidas com o texto digitado (mesma palavra sem acento, uma contém a outra ou erro de digitação). */
+export function similarOptions(text: string, options: { value: string; label: string }[]) {
+  const t = norm(text);
+  if (!t) return [];
+  return options.filter((o) => {
+    const l = norm(o.label);
+    return l === t || (t.length >= 3 && (l.includes(t) || t.includes(l))) || distance(l, t) <= Math.max(1, Math.floor(Math.min(l.length, t.length) / 5));
+  });
+}
+
 /**
- * Administrador: cadastrar uma opção nova na lista (ex.: outra administradora)
- * sem sair da janela; campo de texto pode virar lista de opções.
+ * Lista de opções (ex.: Administradora): escolher uma ou, se não tiver, cadastrar
+ * uma nova ali mesmo. Antes de cadastrar, mostra as parecidas para não duplicar
+ * nem gravar com erro de digitação.
  */
-function OptionAdder({ def, onSaved }: { def: FieldDef; onSaved: (value: string | null) => Promise<void> }) {
-  const [open, setOpen] = useState(false);
+function OptionPicker({ def, value, onChange, canAdd, onAdded }: {
+  def: FieldDef; value: string; onChange: (v: string) => void; canAdd: boolean; onAdded: () => Promise<void>;
+}) {
+  const [adding, setAdding] = useState(false);
   const [label, setLabel] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  async function save() {
+  const similar = similarOptions(label, def.options);
+  const exact = def.options.find((o) => norm(o.label) === norm(label));
+  async function create() {
+    const l = label.trim().replace(/\s+/g, ' ');
+    if (!l) return;
+    if (exact) { onChange(exact.value); setAdding(false); setLabel(''); return; }
     setBusy(true);
     setErr(null);
     try {
-      if (def.type === 'text') {
-        await api('PATCH', `/api/v1/custom-fields/${def.id}`, { type: 'select' });
-        await onSaved(null);
-      } else {
-        const l = label.trim();
-        const value = def.options.find((o) => o.label.toLowerCase() === l.toLowerCase())?.value ?? optionValue(l);
-        if (!def.options.some((o) => o.value === value)) {
-          await api('PATCH', `/api/v1/custom-fields/${def.id}`, { options: [...def.options, { value, label: l }] });
-        }
-        await onSaved(value);
-        setLabel('');
-      }
-      setOpen(false);
+      let v = optionValue(l);
+      while (def.options.some((o) => o.value === v)) v = `${v}_2`;
+      await api('PATCH', `/api/v1/custom-fields/${def.id}`, { options: [...def.options, { value: v, label: l }] });
+      await onAdded();
+      onChange(v);
+      setAdding(false);
+      setLabel('');
     } catch (e) {
-      setErr(e instanceof ApiError ? (e.errors[0]?.message ?? e.title) : 'Não foi possível salvar.');
+      setErr(e instanceof ApiError ? (e.errors[0]?.message ?? e.title) : 'Não foi possível cadastrar.');
     } finally {
       setBusy(false);
     }
   }
-  if (def.type === 'text') {
-    return (
-      <span className="inline-flex items-center gap-1">
-        <button type="button" disabled={busy} onClick={save} aria-label={`Transformar ${def.label} em lista de opções`} className="font-medium text-accent hover:underline">{def.label}</button>
-        {err ? <span className="text-bad">{err}</span> : null}
-      </span>
-    );
-  }
-  if (!open) {
-    return <button type="button" onClick={() => setOpen(true)} className="self-start text-[13px] font-medium text-accent hover:underline">+ Cadastrar opção em {def.label}</button>;
-  }
   return (
-    <div className="flex flex-wrap items-end gap-2">
-      <Field label={`Nova opção de ${def.label}`} value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} className="min-w-48 flex-1" />
-      <Button type="button" variant="secondary" loading={busy} disabled={!label.trim()} onClick={save}>Cadastrar</Button>
-      <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button>
-      {err ? <p className="w-full text-[13px] text-bad">{err}</p> : null}
+    <div className="flex flex-col gap-2">
+      <Select label={`${def.label} *`} value={adding ? '__novo' : value} onChange={(e) => {
+        if (e.target.value === '__novo') { setAdding(true); return; }
+        setAdding(false);
+        onChange(e.target.value);
+      }}>
+        <option value="">Escolha</option>
+        {[...def.options].sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        {canAdd ? <option value="__novo">+ Cadastrar nova…</option> : null}
+      </Select>
+      {adding ? (
+        <div className="flex flex-col gap-2 rounded-[6px] bg-surface-2 p-2.5">
+          <Field label={`Nova opção de ${def.label}`} value={label} maxLength={80} autoFocus onChange={(e) => setLabel(e.target.value)} />
+          {similar.length ? (
+            <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
+              <span className="text-muted">{exact ? 'Já existe:' : 'Parecidas que já existem:'}</span>
+              {similar.slice(0, 5).map((o) => (
+                <button key={o.value} type="button" onClick={() => { onChange(o.value); setAdding(false); setLabel(''); }}
+                  className="rounded-full border border-line-strong bg-surface px-2.5 py-0.5 font-medium text-accent hover:bg-surface">Usar “{o.label}”</button>
+              ))}
+            </div>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => { setAdding(false); setLabel(''); }}>Cancelar</Button>
+            <Button type="button" variant="secondary" loading={busy} disabled={!label.trim()} onClick={create}>{exact ? `Usar “${exact.label}”` : 'Cadastrar e escolher'}</Button>
+          </div>
+          {err ? <p className="text-[13px] text-bad">{err}</p> : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -146,6 +185,7 @@ function OutcomeForm({ pending, submit, onDone, explain }: {
   const [value, setValue] = useState<string | null>(null);
   const [custom, setCustom] = useState<Record<string, unknown> | null>(null);
   const [birthday, setBirthday] = useState<string | null>(null);
+  const [later, setLater] = useState(false);
   const deal = loaded.data?.deal;
   const contact = loaded.data?.contact;
   const reqKeys = required.filter((f) => f.startsWith('custom.')).map((f) => f.slice(7));
@@ -182,6 +222,7 @@ function OutcomeForm({ pending, submit, onDone, explain }: {
     }
     if (required.includes('contact_birthday')) {
       if (!deal?.contact) missing.push('o contato do negócio (para o aniversário)');
+      else if (later) fields.birthdayLater = true;
       else {
         const b = parseBirthday(bday);
         if (!b) missing.push('o aniversário do cliente (dia/mês ou dia/mês/ano)'); else fields.contactBirthday = b;
@@ -215,18 +256,25 @@ function OutcomeForm({ pending, submit, onDone, explain }: {
           <fieldset className="flex flex-col gap-4 rounded-[8px] border border-line p-3">
             <legend className="px-1 text-[13px] font-medium">Obrigatório para {pending.to.kind === 'won' ? 'marcar como ganho' : 'marcar como perdido'}</legend>
             {required.includes('value') ? <Field label="Valor da venda *" inputMode="decimal" value={valueStr} placeholder="0,00" onChange={(e) => setValue(e.target.value)} /> : null}
-            {reqDefs.length ? <CustomFieldInputs defs={reqDefs} value={customVal} onChange={setCustom} /> : null}
-            {can('pipelines:admin') ? reqDefs.filter((d) => d.type === 'select').map((d) => (
-              <OptionAdder key={d.id} def={d} onSaved={async (value) => { await refreshDefs(); if (value) setCustom({ ...customVal, [d.key]: value }); }} />
-            )) : null}
-            {can('pipelines:admin') && reqDefs.some((d) => d.type === 'text') ? (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
-                <span>Transformar em lista para escolher:</span>
-                {reqDefs.filter((d) => d.type === 'text').map((d) => <OptionAdder key={d.id} def={d} onSaved={async () => { await refreshDefs(); }} />)}
+            {reqDefs.some((d) => d.type === 'select') ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {reqDefs.filter((d) => d.type === 'select').map((d) => (
+                  <OptionPicker key={d.id} def={d} value={String(customVal[d.key] ?? '')} canAdd={can('pipelines:admin')} onAdded={async () => { await refreshDefs(); }}
+                    onChange={(v) => setCustom({ ...customVal, [d.key]: v || null })} />
+                ))}
               </div>
             ) : null}
+            {reqDefs.some((d) => d.type !== 'select') ? <CustomFieldInputs defs={reqDefs.filter((d) => d.type !== 'select')} value={customVal} onChange={(v) => setCustom({ ...customVal, ...v })} /> : null}
             {required.includes('contact_birthday') ? (deal?.contact
-              ? <Field label={`Aniversário de ${deal.contact.name} *`} value={bday} placeholder="dd/mm/aaaa" onChange={(e) => setBirthday(e.target.value)} hint="Fica no cadastro do contato. O ano é opcional (dd/mm)." />
+              ? (
+                <div className="flex flex-col gap-2">
+                  {later ? null : <Field label={`Aniversário de ${deal.contact.name} *`} value={bday} placeholder="dd/mm/aaaa" onChange={(e) => setBirthday(e.target.value)} hint="Fica no cadastro do contato. O ano é opcional (dd/mm)." />}
+                  <label className="flex items-start gap-2 text-sm">
+                    <input type="checkbox" className="mt-0.5 size-4 accent-[var(--primary)]" checked={later} onChange={(e) => setLater(e.target.checked)} />
+                    <span>Não sei agora, atualizo depois<span className="block text-[13px] text-muted">Fecha sem o aniversário e cria uma tarefa para completar o cadastro.</span></span>
+                  </label>
+                </div>
+              )
               : <Alert tone="warning">Este negócio não tem contato: vincule o contato para informar o aniversário.</Alert>) : null}
             {needs.filter((f) => !['value', 'contact_birthday'].includes(f) && !f.startsWith('custom.')).length
               ? <p className="text-[13px] text-muted">Também exige: {needs.filter((f) => !['value', 'contact_birthday'].includes(f) && !f.startsWith('custom.')).map((f) => REQUIRED_LABEL[f] ?? f).join(', ')} (preencha no negócio).</p> : null}
