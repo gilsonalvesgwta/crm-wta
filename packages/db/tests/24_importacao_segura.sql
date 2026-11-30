@@ -58,3 +58,7 @@ reset role;
 set role crm_dispatch;
 select t.ok((select count(*) from app.whatsapp_name_due(10)) = 0, 'busca pausada não entra na vez');
 reset role;
+
+-- Campanha com até 2 versões extras da mensagem.
+select t.throws($$update campaigns set body_variants = '{a,b,c}'$$, '23514', 'no máximo 2 versões extras da mensagem');
+select t.throws($$update campaign_recipients set variant = 3$$, '23514', 'versão sorteada entre 0 e 2');

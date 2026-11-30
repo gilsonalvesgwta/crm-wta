@@ -7,6 +7,7 @@ import {
 import { readInstagramActivity, readInstagramWebhook } from '../domain/meta.js';
 import { phoneVariants } from '../domain/whatsapp.js';
 import { cleanName, nameProblem } from '../domain/names.js';
+import { greeting } from '../domain/automations.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
 import { Meta, MetaError, type MetaHost } from '../infra/meta.js';
@@ -840,8 +841,12 @@ export class IgFlowEngine {
     const first = c?.first_name?.startsWith('@') || c?.first_name?.startsWith('Instagram ') || c?.first_name?.startsWith('+') ? '' : (c?.first_name ?? '').split(/\s+/)[0] ?? '';
     const custom = Object.fromEntries(Object.entries(c?.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)]));
     const username = c?.username ?? run.context.username ?? null;
+    // {{saudacao}}: "Bom dia", "Boa tarde" ou "Boa noite" na hora do envio (fuso da empresa).
+    const hi = /\{\{\s*(saudacao|cumprimento)/i.test(tpl)
+      ? greeting((await this.db.app({ tenantId, userId: null }, (q) => q.query<{ timezone: string }>('select timezone from tenants where id = app.tenant_id()'))).rows[0]?.timezone ?? 'America/Sao_Paulo')
+      : '';
     return renderText(tpl, {
-      ...custom, ...run.vars,
+      ...custom, ...run.vars, saudacao: hi, cumprimento: hi,
       nome: first, primeiro_nome: first, nome_completo: c?.name ?? '', usuario: username ? `@${username}` : '', comentario: run.context.text ?? '',
       ...(run.channel === 'whatsapp' ? { telefone: `+${run.ig_user_id}`, mensagem: run.context.text ?? '' } : {}),
     }).trim();

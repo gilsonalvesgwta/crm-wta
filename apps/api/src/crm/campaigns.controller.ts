@@ -7,6 +7,9 @@ import { audience, campaignBody, contentBody, paceBody, startBody, successTagBod
 import { parse } from '../http/validate.js';
 import { CampaignsService } from './campaigns.service.js';
 import { MessagesService } from './messages.service.js';
+import { TranscriptionService } from './transcription.service.js';
+import { generateVariants } from './message-variants.js';
+import { Problem } from '../http/problem.js';
 import { uuid } from './schemas.js';
 
 const id = (v: string) => parse(uuid, v);
@@ -14,7 +17,7 @@ const opt = <T extends z.ZodTypeAny>(t: T) => z.preprocess((v) => (v === '' ? un
 
 @Controller('v1/campaigns')
 export class CampaignsController {
-  constructor(@Inject(CampaignsService) private readonly svc: CampaignsService) {}
+  constructor(@Inject(CampaignsService) private readonly svc: CampaignsService, @Inject(TranscriptionService) private readonly ai: TranscriptionService) {}
 
   @Require('campaigns:view')
   @Get()
@@ -24,6 +27,21 @@ export class CampaignsController {
       q: z.string().trim().max(120).optional().transform((v) => v || undefined),
     }), q);
     return this.svc.list(a, f);
+  }
+
+  /** Duas versões da mensagem escritas de outro jeito, pela IA configurada na empresa (para revisar antes de usar). */
+  @Require('campaigns:edit')
+  @Post('variants')
+  @HttpCode(200)
+  async variants(@CurrentActor() a: Actor, @Body() b: unknown) {
+    const v = parse(z.object({ body: z.string().trim().min(10, { message: 'Escreva a mensagem primeiro.' }).max(20000) }), b);
+    const key = a.tenantId ? await this.ai.openaiKey(a.tenantId) : null;
+    if (!key) throw Problem.badRequest('IA não configurada.', [{ field: 'body', message: 'Cole a chave da OpenAI em Configurações › Integrações para gerar as versões.' }]);
+    try {
+      return await generateVariants(v.body, { baseUrl: this.ai.openaiBase, key });
+    } catch (err) {
+      throw Problem.badRequest('Não foi possível gerar as versões.', [{ field: 'body', message: err instanceof Error ? err.message : 'Tente de novo.' }]);
+    }
   }
 
   @Require('campaigns:edit')

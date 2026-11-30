@@ -50,6 +50,16 @@ export class TranscriptionService {
       : { provider: 'local', key: null, hint: null, model: 'gpt-4o-mini-transcribe' };
   }
 
+  /** Chave da OpenAI da empresa (Configurações › Integrações), para outros usos da IA. */
+  async openaiKey(tenantId: string): Promise<string | null> {
+    const s = await this.settings(tenantId);
+    return s.key ? this.openKey(tenantId, s.key) : null;
+  }
+
+  get openaiBase(): string {
+    return this.cfg.OPENAI_BASE_URL;
+  }
+
   private openKey(tenantId: string, sealed: Buffer): string {
     return this.box.open(sealed, `openai:${tenantId}`).toString('utf8');
   }

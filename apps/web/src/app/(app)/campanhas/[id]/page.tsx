@@ -188,7 +188,15 @@ function CampaignView({ id }: { id: string }) {
         {c.subject ? <p className="mb-1 font-semibold">{c.subject}</p> : null}
         {c.flow ? <p className="mb-1 text-[13px] text-muted">Transmissão com o fluxo <Link href={`/whatsapp/fluxos/${c.flow.id}`} className="font-medium text-ink underline">{c.flow.name}</Link>: o modelo e os botões vêm do fluxo; os resultados de cada botão ficam em WhatsApp › Resultados.</p> : null}
         {c.template ? <p className="mb-1 text-[13px] text-muted">Modelo do WhatsApp oficial: <span className="font-mono">{c.template.name}</span> · valores: {c.templateParams.join(', ') || '—'}</p> : null}
+        {!c.template && c.bodyVariants?.length ? <p className="mb-1 text-[12px] font-semibold uppercase text-muted">Versão 1</p> : null}
         <p className="whitespace-pre-wrap text-sm">{c.template ? c.template.body : c.body}</p>
+        {!c.template ? (c.bodyVariants ?? []).map((v, i) => (
+          <div key={i} className="mt-3 border-t border-line pt-3">
+            <p className="mb-1 text-[12px] font-semibold uppercase text-muted">Versão {i + 2}</p>
+            <p className="whitespace-pre-wrap text-sm">{v}</p>
+          </div>
+        )) : null}
+        {!c.template && c.bodyVariants?.length ? <p className="mt-3 text-[12px] text-muted">Cada contato recebe uma das {c.bodyVariants.length + 1} versões, sorteada na hora do envio.</p> : null}
       </Panel>
 
       <Confirm open={confirm === 'cancel'} title="Cancelar a campanha?" confirmLabel="Cancelar campanha"

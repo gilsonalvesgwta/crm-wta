@@ -80,6 +80,18 @@ export const VARIABLES: { key: string; label: string }[] = [
   { key: 'link', label: 'Link do negócio ou contato no CRM' },
 ];
 
+/** "Bom dia", "Boa tarde" ou "Boa noite" pela hora no fuso da empresa (5h–12h, 12h–18h, 18h–5h). */
+export function greeting(timezone: string, now: Date = new Date()): string {
+  let h: number;
+  try {
+    h = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: timezone }).format(now));
+  } catch {
+    h = now.getUTCHours() - 3;
+  }
+  h = ((h % 24) + 24) % 24;
+  return h >= 5 && h < 12 ? 'Bom dia' : h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite';
+}
+
 /** Troca {{variavel}} pelo valor; variável desconhecida ou vazia some. */
 export function render(template: string, vars: Record<string, string | null | undefined>): string {
   // {{nome}} ou {{Nome}}; {{primeiro_nome|cliente}} usa "cliente" quando o valor está vazio.
