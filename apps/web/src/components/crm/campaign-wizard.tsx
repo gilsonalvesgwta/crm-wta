@@ -72,7 +72,7 @@ function toLocalInput(d: Date): string {
 }
 
 /** Os campos de um passo que impedem seguir, com a mensagem. */
-function problems(d: Draft, step: number, preview: AudiencePreview | null, cloud: WaTemplate | null | 'pick' | 'flow'): Record<string, string> {
+function problems(d: Draft, step: number, preview: AudiencePreview | null, cloud: WaTemplate | null | 'pick' | 'flow', paused = false): Record<string, string> {
   const e: Record<string, string> = {};
   if (step === 0) {
     if (!d.name.trim()) e.name = 'Informe o nome da campanha.';
@@ -97,7 +97,7 @@ function problems(d: Draft, step: number, preview: AudiencePreview | null, cloud
       if (d.templateParams.slice(0, templateVariables(cloud.body)).filter((v) => v.trim()).length < templateVariables(cloud.body)) e.templateParams = 'Preencha todas as variáveis do modelo.';
     } else if (!d.body.trim()) e.body = 'Escreva a mensagem.';
   }
-  if (step === 3 && initial?.status !== 'paused' && d.when === 'later' && (!d.scheduledAt || new Date(d.scheduledAt).getTime() < Date.now())) e.scheduledAt = 'Escolha uma data e hora futuras.';
+  if (step === 3 && !paused && d.when === 'later' && (!d.scheduledAt || new Date(d.scheduledAt).getTime() < Date.now())) e.scheduledAt = 'Escolha uma data e hora futuras.';
   if (step === 3 && d.useWindow && (!d.windowStart || !d.windowEnd)) e.windowEnd = 'Informe o início e o fim.';
   return e;
 }
@@ -187,7 +187,7 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audienceKey]);
 
-  const errs = problems(d, step, preview, flowMode ? 'flow' : isCloud ? (chosen ?? 'pick') : null);
+  const errs = problems(d, step, preview, flowMode ? 'flow' : isCloud ? (chosen ?? 'pick') : null, paused);
   const pct = Math.round((done / STEPS.length) * 100);
 
   function body() {
