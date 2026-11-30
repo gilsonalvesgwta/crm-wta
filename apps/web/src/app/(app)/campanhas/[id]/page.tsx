@@ -113,7 +113,9 @@ function CampaignView({ id }: { id: string }) {
   const voice = c.channel === 'voice';
   const cards: [string, number, string?][] = voice ? [
     ['Público', s.total], ['Ligações feitas', s.sent], ['Atenderam', s.answered ?? 0], ['Apertaram tecla', s.pressed ?? 0],
-    ['Não atenderam', s.noAnswer ?? 0, 'Não atendeu, ocupado ou falha na ligação'], ['Caixa postal', s.machine ?? 0],
+    ['Não atenderam', s.noAnswer ?? 0, 'Não atendeu ou ocupado'], ['Caixa postal', s.machine ?? 0],
+    ['Aguardando resultado', s.callPending ?? 0, 'Em andamento, aguardando nova tentativa ou o aviso da operadora'],
+    ['Falha na ligação', s.callFailed ?? 0, 'A ligação falhou ou a operadora não informou o resultado'],
     ['Não ligadas', s.failed + s.skipped, 'Pediram para sair, cancelada, sem telefone ou a operadora recusou'],
   ] : [
     ['Público', s.total], ['Enviadas', s.sent], ['Entregues', s.delivered], ['Lidas', s.read], ['Respostas', s.replied],
@@ -159,7 +161,7 @@ function CampaignView({ id }: { id: string }) {
               <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${pct}%` }} />
             </div>
           </div>
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          <dl className={`grid grid-cols-2 gap-3 sm:grid-cols-4 ${voice ? 'lg:grid-cols-5' : 'lg:grid-cols-7'}`}>
             {cards.map(([label, n, hint]) => (
               <div key={label} className="rounded-[10px] border border-line p-3" title={hint}>
                 <dt className="text-[12px] text-muted">{label}</dt>
@@ -427,6 +429,23 @@ function VoiceReportPanel({ campaign: c, version }: { campaign: Campaign; versio
   const [duration, setDuration] = useState(saved.duration ? String(saved.duration) : '');
   const [r, setR] = useState<VoiceReport | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [sendExtras, setSendExtras] = useState(false);
+  const [rechecking, setRechecking] = useState(false);
+  const [recheckMsg, setRecheckMsg] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  async function recheck() {
+    setRechecking(true);
+    setRecheckMsg(null);
+    try {
+      const x = await api<{ reopened: number; updated: number }>('POST', `/api/v1/campaigns/${c.id}/voice-recheck`, { sendExtras });
+      setRecheckMsg(`${x.reopened} ligação(ões) conferidas de novo; ${x.updated} com resultado da operadora agora. As que ainda estão com novas tentativas atualizam sozinhas.`);
+      setTick((t) => t + 1);
+    } catch (e) {
+      setRecheckMsg(e instanceof ApiError ? e.title : 'Não foi possível buscar os resultados.');
+    } finally {
+      setRechecking(false);
+    }
+  }
   const earlyN = Math.min(120, Math.max(1, Number(early) || 5));
   const durN = Number(duration) >= 1 ? Math.min(600, Math.round(Number(duration))) : null;
 
@@ -440,7 +459,7 @@ function VoiceReportPanel({ campaign: c, version }: { campaign: Campaign; versio
       try { localStorage.setItem(storeKey, JSON.stringify({ early: earlyN, ...(durN ? { duration: durN } : {}) })); } catch { /* sem armazenamento */ }
     }, 400);
     return () => { alive = false; clearTimeout(t); };
-  }, [c.id, earlyN, durN, version, storeKey]);
+  }, [c.id, earlyN, durN, version, storeKey, tick]);
 
   const max = Math.max(1, ...(r?.retention.map((x) => x.count) ?? [1]));
   const tiles: [string, string, string?][] = r ? [
@@ -451,6 +470,7 @@ function VoiceReportPanel({ campaign: c, version }: { campaign: Campaign; versio
     ['Apertaram tecla', `${r.pressed}`, `${pctOf(r.pressed, r.answered)} de quem atendeu`],
     ['Caixa postal', `${r.machine}`],
     ['Não atenderam', `${r.noAnswer + r.busy}`, r.busy ? `${r.busy} ocupado` : undefined],
+    ['Aguardando resultado', `${r.inProgress}`, 'Em andamento ou aguardando nova tentativa'],
     ['Falharam / não ligadas', `${r.failed + r.notCalled}`],
   ] : [];
 
@@ -464,6 +484,19 @@ function VoiceReportPanel({ campaign: c, version }: { campaign: Campaign; versio
             hint={durN ? 'Valor informado por você.' : r?.messageSeconds ? (r.messageEstimated ? 'Estimado pelo texto falado; ajuste se precisar.' : 'Medido pelo áudio; ajuste se precisar.') : 'Informe para calcular quem ouviu até o final.'} />
         </div>
         {err ? <Alert tone="error">{err}</Alert> : null}
+        {r?.silent ? (
+          <Alert tone="warning">
+            <div className="flex flex-col gap-2">
+              <p>{r.silent} ligação(ões) ficaram como falha porque a operadora não informou o resultado a tempo. Dá para buscar o resultado de novo na operadora.</p>
+              <label className="flex items-center gap-2 text-[13px]">
+                <input type="checkbox" checked={sendExtras} onChange={(e) => setSendExtras(e.target.checked)} />
+                Enviar agora o WhatsApp/SMS configurado para quem atendeu (ou não atendeu)
+              </label>
+              {recheckMsg ? <p className="text-[13px]">{recheckMsg}</p> : null}
+              <Button variant="secondary" className="self-start" loading={rechecking} onClick={() => void recheck()}>Buscar os resultados na operadora</Button>
+            </div>
+          </Alert>
+        ) : recheckMsg ? <Alert tone="info">{recheckMsg}</Alert> : null}
         {!r && !err ? <Loading /> : null}
         {r ? (
           <>
@@ -503,6 +536,7 @@ function VoiceReportPanel({ campaign: c, version }: { campaign: Campaign; versio
                 <table className="w-full text-[13px]"><tbody>
                   {r.keys.map((k) => <tr key={k.key} className="border-t border-line"><td className="py-1">Tecla {k.key}{c.voice?.keys?.[k.key]?.label ? ` · ${c.voice.keys[k.key]!.label}` : ''}</td><td className="py-1 text-right tabular-nums">{k.count}</td></tr>)}
                   {c.voice?.whatsapp ? <tr className="border-t border-line"><td className="py-1">WhatsApp enviado</td><td className="py-1 text-right tabular-nums">{r.whatsappSent}</td></tr> : null}
+                  {c.voice?.whatsapp && r.whatsappQueued ? <tr className="border-t border-line"><td className="py-1" title="Sai um a cada 10 segundos, dentro do horário da campanha">WhatsApp na fila</td><td className="py-1 text-right tabular-nums">{r.whatsappQueued}</td></tr> : null}
                   {c.voice?.sms ? <tr className="border-t border-line"><td className="py-1">SMS enviado</td><td className="py-1 text-right tabular-nums">{r.smsSent}</td></tr> : null}
                   {!r.keys.length && !c.voice?.whatsapp && !c.voice?.sms ? <tr><td className="py-1 text-muted">Nenhuma tecla apertada.</td></tr> : null}
                 </tbody></table>

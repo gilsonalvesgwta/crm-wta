@@ -9,6 +9,7 @@ import path from 'node:path';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { base32Decode, totpAt } from '../src/domain/totp.js';
 import { DispatcherService } from '../src/crm/dispatcher.service.js';
+import { VoiceService } from '../src/crm/voice.service.js';
 import { answerXml, parseEvent } from '../src/infra/voice.js';
 import { Browser, createDatabase, createUser, dropDatabase, startApi, type Fixture } from './helpers.js';
 import { FakeEvolution } from './fakes.js';
@@ -28,6 +29,8 @@ class FakeCarrier {
   hits: Hit[] = [];
   private n = 0;
   zenviaResult: Record<string, unknown> = { id: 77, status: 'atendida', duracao_segundos: 14, resposta: '2' };
+  /** Velip: tentativas registradas por ctid (sem nada: uma tentativa "ocupado"). */
+  velipAttempts: Record<string, Record<string, unknown>[]> = {};
 
   async start(): Promise<void> {
     this.server = createServer((req, res) => {
@@ -64,7 +67,15 @@ class FakeCarrier {
           if (p === '/api/v2/MakeSMS.php') return ok({ cdls_id: '55' });
           if (p === '/api/v2/GetTTSVoices.php') return json(200, { return: { status: 'OK', status_code: '0' }, voices: [{ cdwv_short: 'Google|pt-BR-Wavenet-A', cdwv_name: 'Rosana', cdwv_tit: 'Português BR', cdwv_language: 'pt-BR', cdwv_genre: 'female' }] });
           if (p === '/api/v2/GetAudiosList.php') return json(200, { return: { status: 'OK', status_code: '0' }, audios: [{ cdw_file: 'tf12345', cdw_name: 'Boas-vindas', cdw_sec: '8', cdw_expires: '2031-04-15' }] });
-          if (p === '/api/v2/GetCallStatus.php') return json(200, { return: { status: 'OK', status_code: '0' }, calls: [{ cd_id: body.cd_id, cd_status: 'BUSY', dur: '0' }] });
+          if (p === '/api/v2/GetCallStatus.php') {
+            if (body.date_start) {
+              // Lista do período: uma ou mais tentativas por ligação feita, com o ctid de 15 caracteres.
+              const ctids = [...new Set(this.hits.filter((h) => h.path === '/api/v2/MakeTTSCall.php').map((h) => String(h.body.ctid)))];
+              const calls = ctids.flatMap((c) => (this.velipAttempts[c] ?? [{ cd_status: 'BUSY', dur: '0' }]).map((a, i) => ({ cd_id: `db_${c}_${i}`, ctid: c, ...a })));
+              return json(200, { return: { status: 'OK', status_code: '0' }, calls });
+            }
+            return json(200, { return: { status: 'OK', status_code: '0' }, calls: [{ cd_id: body.cd_id, cd_status: 'BUSY', dur: '0' }] });
+          }
         }
         json(404, {});
       });
@@ -110,6 +121,8 @@ async function login(email: string, mfa: boolean): Promise<Browser> {
 }
 
 const run = () => app.get(DispatcherService).runOnce();
+/** Esquece a lista de ligações da Velip guardada (consulta de novo na próxima rodada). */
+const freshVelip = () => (app.get(VoiceService) as unknown as { velipLists: Map<string, unknown> }).velipLists.clear();
 async function drain(campaignId: string) {
   for (let i = 0; i < 20; i++) {
     await f.admin.query("update campaigns set next_at = now() - interval '1 second' where id = $1 and status = 'sending'", [campaignId]);
@@ -328,6 +341,10 @@ describe('Campanha de voz', () => {
     assert.match(key.text, /<Hangup\/>/);
     // Aviso repetido não repete nada.
     await notify((/action="([^"]+)"/.exec(answer.text)![1]!).replace(/&amp;/g, '&'), { Digits: '1' });
+    // O WhatsApp de depois da ligação sai pela fila (devagar).
+    assert.equal(evo.sent.length, sentBefore, 'ainda na fila');
+    await run();
+    await run();
     const wa = evo.sent.slice(sentBefore);
     assert.equal(wa.length, 1, 'um WhatsApp só');
     assert.match(JSON.stringify(wa[0]!.body), /Oi Ana, segue o link da oferta!/);
@@ -400,6 +417,7 @@ describe('Zenvia, central SIP e API própria', () => {
     assert.equal(hit.body.resposta_usuario, true);
     assert.match(String(hit.body.url_audio), /\/api\/v1\/public\/voz\/audio\/.+\.mp3$/);
     await f.admin.query(`update campaign_recipients set sent_at = now() - interval '3 minutes' where campaign_id = $1`, [c.body.id]);
+    freshVelip();
     await run();
     const r = (await recipients(c.body.id))[0]!;
     assert.equal(r.call_status, 'answered');
@@ -488,7 +506,7 @@ describe('Velip', () => {
     assert.match(String(a.body.rurl), /\/velip$/);
     const rs = await recipients(c.body.id);
     const ra = rs.find((x) => x.contact_id === ana)!;
-    assert.equal(a.body.ctid, ra.id);
+    assert.equal(a.body.ctid, ra.id.replace(/-/g, '').slice(0, 15), 'a Velip guarda 15 caracteres do ctid');
 
     // Fim da ligação em JSON: atendeu, apertou 1, gravação.
     const done = await app.inject({ method: 'POST', url: new URL(String(a.body.rurl)).pathname, headers: { 'content-type': 'application/json' },
@@ -520,6 +538,7 @@ describe('Velip', () => {
     assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/start`, {})).status, 200);
     assert.equal(await drain(c.body.id), 'done');
     await f.admin.query(`update campaign_recipients set sent_at = now() - interval '3 minutes' where campaign_id = $1`, [c.body.id]);
+    freshVelip();
     await run();
     const r = (await recipients(c.body.id))[0]!;
     assert.equal(r.call_status, 'busy');
@@ -579,6 +598,7 @@ describe('Velip', () => {
     assert.equal(now.find((x) => x.contact_id === ana)!.call_extras.sms, undefined);
     // Bia: acabou o prazo das tentativas sem atender; o despachante encerra e manda o SMS.
     await f.admin.query(`update campaign_recipients set sent_at = now() - interval '75 minutes', call_checked_at = null where id = $1`, [rb.id]);
+    freshVelip();
     await run();
     now = await recipients(c.body.id);
     assert.equal(now.find((x) => x.contact_id === bia)!.call_extras.sms, 'sent');
@@ -609,6 +629,72 @@ describe('Velip', () => {
     assert.equal(r.body.earlySeconds, 5);
     const wa = (await f.admin.query<{ id: string }>(`select id from campaigns where channel <> 'voice' limit 1`)).rows[0];
     if (wa) assert.ok([400, 404, 422].includes((await admin.get(`/api/v1/campaigns/${wa.id}/voice-report`)).status));
+  });
+
+  test('Velip com novas tentativas e sem aviso: acha o resultado pela lista (ctid de 15 caracteres), atendeu e manda o WhatsApp', async () => {
+    const wa = (await f.admin.query<{ id: string }>(`select id from channel_accounts where tenant_id = $1 and kind like 'whatsapp%' limit 1`, [f.tenantA])).rows[0]?.id;
+    const c = await marketing.post('/api/v1/campaigns', {
+      name: 'Velip lista', channel: 'voice', audience: { contactIds: [ana, bia] }, perMinute: 60, voiceProviderId: velip, audioFileId: fileId,
+      voice: { retries: { times: 5, everyMinutes: 30 }, ...(wa ? { whatsapp: { accountId: wa, text: 'Obrigado por atender, {{primeiro_nome}}!', when: 'answered' } } : {}) },
+    });
+    assert.equal(c.status, 201, JSON.stringify(c.body));
+    assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/start`, {})).status, 200);
+    assert.equal(await drain(c.body.id), 'done');
+    const rs = await recipients(c.body.id);
+    const ra = rs.find((x) => x.contact_id === ana)!;
+    const rb = rs.find((x) => x.contact_id === bia)!;
+    const ctidA = ra.id.replace(/-/g, '').slice(0, 15);
+    // Ana: não atendeu na 1ª tentativa e atendeu na 2ª (32 s). Bia: não atendeu até agora.
+    carrier.velipAttempts[ctidA] = [{ cd_status: 'NOANSWER', dur: '0', date: '2026-11-30', time_dial: '12:00:00' }, { cd_status: 'OK', dur: '32', date: '2026-11-30', time_dial: '12:30:00' }];
+    carrier.velipAttempts[rb.id.replace(/-/g, '').slice(0, 15)] = [{ cd_status: 'NOANSWER', dur: '0' }];
+    await f.admin.query(`update campaign_recipients set sent_at = now() - interval '40 minutes', call_checked_at = null where campaign_id = $1`, [c.body.id]);
+    freshVelip();
+    await run();
+    const now = await recipients(c.body.id);
+    const a = now.find((x) => x.contact_id === ana)!;
+    assert.equal(a.call_status, 'answered');
+    assert.equal(a.call_seconds, 32);
+    if (wa) assert.ok(['queued', 'sending', 'sent', 'failed'].includes(a.call_extras.whatsapp!), 'WhatsApp para quem atendeu (pela fila)');
+    const b = now.find((x) => x.contact_id === bia)!;
+    assert.equal(b.call_status, 'no_answer', 'ainda há tentativas: fica aguardando');
+    assert.equal((await f.admin.query('select call_ended_at from campaign_recipients where id = $1', [rb.id])).rows[0].call_ended_at, null);
+    // Retorno pela "URL de retorno" da conta, no formato do manual (cd_called_status, cd_time_sec, ctid de 15 caracteres com hífens).
+    const acct = (await admin.get('/api/v1/voice/providers')).body.items.find((x: { id: string }) => x.id === velip).accountUrl as string;
+    const r = await app.inject({ method: 'POST', url: new URL(acct).pathname, headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({ cd_id: 'c_9', cd_called_status: 'OK', cd_time_sec: 47, cd_resp1: '', ctid: rb.id.slice(0, 15) }) });
+    assert.equal(r.statusCode, 200);
+    const b2 = (await recipients(c.body.id)).find((x) => x.contact_id === bia)!;
+    assert.equal(b2.call_status, 'answered');
+    assert.equal(b2.call_seconds, 47);
+    const k = (await marketing.get(`/api/v1/campaigns/${c.body.id}`)).body;
+    assert.equal(k.stats.answered, 2);
+  });
+
+  test('ligações encerradas sem aviso da operadora: "Buscar os resultados" confere de novo, sem WhatsApp atrasado', async () => {
+    const wa = (await f.admin.query<{ id: string }>(`select id from channel_accounts where tenant_id = $1 and kind like 'whatsapp%' limit 1`, [f.tenantA])).rows[0]?.id;
+    const c = await marketing.post('/api/v1/campaigns', {
+      name: 'Velip sem aviso', channel: 'voice', audience: { contactIds: [ana] }, perMinute: 60, voiceProviderId: velip, audioFileId: fileId,
+      voice: { ...(wa ? { whatsapp: { accountId: wa, text: 'Obrigado!', when: 'answered' } } : {}) },
+    });
+    assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/start`, {})).status, 200);
+    assert.equal(await drain(c.body.id), 'done');
+    const ra = (await recipients(c.body.id))[0]!;
+    // Como ficou na versão anterior: encerrada como falha por falta de aviso.
+    await f.admin.query(`update campaign_recipients set call_status = 'failed', call_ended_at = now(), reason = 'A operadora não avisou o resultado da ligação.' where id = $1`, [ra.id]);
+    let rep = await marketing.get(`/api/v1/campaigns/${c.body.id}/voice-report`);
+    assert.equal(rep.body.silent, 1);
+    carrier.velipAttempts[ra.id.replace(/-/g, '').slice(0, 15)] = [{ cd_status: 'OK', dur: '20' }];
+    assert.equal((await sales.post(`/api/v1/campaigns/${c.body.id}/voice-recheck`, {})).status, 403);
+    const x = await marketing.post(`/api/v1/campaigns/${c.body.id}/voice-recheck`, { sendExtras: false });
+    assert.equal(x.status, 201, JSON.stringify(x.body));
+    assert.equal(x.body.reopened, 1);
+    const after = (await recipients(c.body.id))[0]!;
+    assert.equal(after.call_status, 'answered');
+    assert.equal(after.call_seconds, 20);
+    if (wa) assert.equal(after.call_extras.whatsapp, 'skipped', 'sem WhatsApp atrasado quando não pedido');
+    rep = await marketing.get(`/api/v1/campaigns/${c.body.id}/voice-report`);
+    assert.equal(rep.body.silent, 0);
+    assert.equal(rep.body.answered, 1);
   });
 
   test('recursos da Velip com outra operadora: avisa que não dá', async () => {

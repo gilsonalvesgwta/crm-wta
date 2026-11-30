@@ -29,3 +29,11 @@ set role crm_dispatch;
 select t.ok((select count(*) from app.voice_pending_calls(50)) >= 1, 'despachante acha as ligações sem resultado');
 select t.ok((select count(*) from app.voice_pending_calls(50)) = 0, 'não pergunta de novo logo em seguida');
 reset role;
+
+-- Fila do WhatsApp de depois da ligação.
+set role crm_dispatch;
+select t.ok((select count(*) from app.voice_queued_whatsapp(10)) >= 0, 'despachante lê a fila do WhatsApp da ligação');
+reset role;
+set role crm_app;
+select t.throws($$select * from app.voice_queued_whatsapp(10)$$, '42501', 'a aplicação não lê a fila de todas as empresas');
+reset role;

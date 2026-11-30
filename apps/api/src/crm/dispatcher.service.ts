@@ -96,6 +96,7 @@ export class DispatcherService implements OnApplicationBootstrap, OnApplicationS
     await this.igFlows.dispatch().catch((err) => this.log.error(`fluxos do Instagram: ${String(err)}`));
     await this.stale.dispatch().catch((err) => this.log.error(`negócios parados: ${String(err)}`));
     await this.voice.poll().catch((err) => this.log.error(`ligações: ${String(err)}`));
+    await this.voice.sendQueuedWhatsapp().catch((err) => this.log.error(`WhatsApp das ligações: ${String(err)}`));
     await this.aftersale.dispatch().catch((err) => this.log.error(`pós-venda: ${String(err)}`));
     await this.trash.purgeExpired().catch((err) => this.log.error(`lixeira de contatos: ${String(err)}`));
     await this.names.dispatch().catch((err) => this.log.error(`nomes do WhatsApp: ${String(err)}`));

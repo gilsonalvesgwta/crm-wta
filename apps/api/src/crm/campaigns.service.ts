@@ -14,7 +14,7 @@ import { IgFlowEngine } from './ig-flows.engine.js';
 import { graphSchema, nextNode, triggerOf } from '../domain/flows.js';
 import { Params, SUCCESS_TAGS } from './sql.js';
 import { cleanFirstName, cleanName, nameProblem } from '../domain/names.js';
-import { VoiceService } from './voice.service.js';
+import { SILENT_REASON, VoiceService } from './voice.service.js';
 import { buildVoiceReport } from '../domain/voice-report.js';
 import { PROVIDER_FIELDS, VoiceError, type VoiceProviderKind } from '../infra/voice.js';
 
@@ -36,7 +36,9 @@ const STATS = (alias: string) => `(
     'read', count(*) filter (where m.status = 'read'),
     'answered', count(*) filter (where r.call_status = 'answered'),
     'pressed', count(*) filter (where coalesce(r.call_digits, '') <> ''),
-    'noAnswer', count(*) filter (where r.call_status in ('no_answer', 'busy', 'failed', 'canceled')),
+    'noAnswer', count(*) filter (where r.call_status in ('no_answer', 'busy')),
+    'callFailed', count(*) filter (where r.call_status in ('failed', 'canceled')),
+    'callPending', count(*) filter (where r.status = 'sent' and r.call_status is not null and r.call_ended_at is null),
     'machine', count(*) filter (where r.call_status = 'machine'),
     'replied', count(*) filter (where r.sent_at is not null and exists (
       select 1 from messages i where i.contact_id = r.contact_id and i.channel = ${alias}.channel and i.direction = 'in' and i.created_at > r.sent_at)))
@@ -495,8 +497,10 @@ export class CampaignsService {
                 count(*) filter (where coalesce(r.call_digits, '') <> '')::int as pressed,
                 count(*) filter (where r.call_extras->>'whatsapp' = 'sent')::int as "whatsappSent",
                 count(*) filter (where r.call_extras->>'sms' = 'sent')::int as "smsSent",
+                count(*) filter (where r.call_extras->>'whatsapp' in ('queued', 'sending'))::int as "whatsappQueued",
+                count(*) filter (where r.call_status = 'failed' and r.reason = $2)::int as silent,
                 coalesce(array_agg(r.call_seconds) filter (where r.call_status = 'answered' and r.call_seconds is not null), '{}') as durations
-           from campaign_recipients r where r.campaign_id = $1`, [id])).rows[0]!;
+           from campaign_recipients r where r.campaign_id = $1`, [id, SILENT_REASON])).rows[0]!;
       const keys = (await q.query<{ key: string; count: number }>(
         `select left(call_digits, 1) as key, count(*)::int as count from campaign_recipients
           where campaign_id = $1 and coalesce(call_digits, '') <> '' group by 1`, [id])).rows;
@@ -507,6 +511,17 @@ export class CampaignsService {
       : await this.voice.messageSeconds(ctx.tenantId, data.k).catch(() => ({ seconds: null, estimated: false }));
     const { durations, ...counts } = data.c as Record<string, unknown> & { durations: number[] };
     return buildVoiceReport(counts as never, durations, data.keys, { messageSeconds: msg.seconds, messageEstimated: msg.estimated, earlySeconds: o.early });
+  }
+
+  /** Volta a conferir na operadora as ligações que ficaram sem resultado. */
+  async voiceRecheck(actor: Actor, id: string, sendExtras: boolean) {
+    const ctx = tenantCtx(actor);
+    const k = await this.db.app(ctx, async (q) => (await q.query<{ channel: Channel }>('select channel from campaigns where id = $1', [id])).rows[0]);
+    if (!k) throw Problem.notFound('Campanha não encontrada.');
+    if (k.channel !== 'voice') throw Problem.badRequest('Só para campanhas de voz.', [{ field: 'id', message: 'Esta campanha não é de ligação.' }]);
+    const r = await this.voice.recheck(ctx.tenantId, id, sendExtras);
+    await this.db.app(ctx, (q) => audit(q, actor, 'campaign.voice_recheck', 'campaign', id, { ...r, sendExtras }));
+    return r;
   }
 
   /** Quem ainda vai receber e tem um nome que não parece nome (para corrigir antes de retomar). */

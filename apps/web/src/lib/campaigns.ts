@@ -16,7 +16,7 @@ export type CampaignStatus = 'draft' | 'scheduled' | 'sending' | 'paused' | 'don
 export type CampaignStats = {
   total: number; pending: number; sent: number; failed: number; skipped: number; delivered: number; read: number; replied: number;
   /** Voz: atenderam, apertaram tecla, não atenderam (inclui ocupado/falha) e caixa postal. */
-  answered?: number; pressed?: number; noAnswer?: number; machine?: number;
+  answered?: number; pressed?: number; noAnswer?: number; machine?: number; callFailed?: number; callPending?: number;
 };
 
 /** Canal da campanha: WhatsApp, e-mail ou ligação (voz). */
@@ -135,7 +135,7 @@ export const emptyAudience = (): Audience => ({
 /** Relatório da campanha de voz. */
 export type VoiceReport = {
   total: number; called: number; inProgress: number; answered: number; machine: number; noAnswer: number; busy: number; failed: number;
-  notCalled: number; pressed: number; whatsappSent: number; smsSent: number;
+  notCalled: number; pressed: number; whatsappSent: number; smsSent: number; silent: number; whatsappQueued: number;
   messageSeconds: number | null; messageEstimated: boolean; earlySeconds: number; withSeconds: number;
   listenedAll: number | null; hungUpEarly: number; avgSeconds: number | null; medianSeconds: number | null;
   retention: { second: number; count: number }[]; buckets: { label: string; count: number }[]; keys: { key: string; count: number }[];

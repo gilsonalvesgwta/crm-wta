@@ -126,6 +126,13 @@ export class CampaignsController {
     return this.svc.voiceReport(a, id(i), { early: f.early, messageSeconds: f.duration ?? null });
   }
 
+  /** Volta a conferir na operadora as ligações que ficaram sem resultado. */
+  @Require('campaigns:edit')
+  @Post(':id/voice-recheck')
+  voiceRecheck(@CurrentActor() a: Actor, @Param('id') i: string, @Body() b: unknown) {
+    return this.svc.voiceRecheck(a, id(i), parse(z.object({ sendExtras: z.boolean().default(false) }), b ?? {}).sendExtras);
+  }
+
   /** Quem ainda vai receber e tem nome estranho no cadastro. */
   @Require('campaigns:view')
   @Get(':id/odd-names')
