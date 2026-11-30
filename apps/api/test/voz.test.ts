@@ -125,6 +125,8 @@ async function login(email: string, mfa: boolean): Promise<Browser> {
 
 const run = () => app.get(DispatcherService).runOnce();
 /** Esquece a lista de ligações da Velip guardada (consulta de novo na próxima rodada). */
+/** Caminho da "URL de retorno" da conta Velip (cadastrada no painel dela). */
+const velipAccountPath = async (providerId: string) => new URL((await admin.get('/api/v1/voice/providers')).body.items.find((x: { id: string }) => x.id === providerId).accountUrl as string).pathname;
 const freshVelip = () => (app.get(VoiceService) as unknown as { velipLists: Map<string, unknown> }).velipLists.clear();
 async function drain(campaignId: string) {
   for (let i = 0; i < 20; i++) {
@@ -507,13 +509,13 @@ describe('Velip', () => {
     assert.equal(a.body.amd, a.body.content, 'caixa postal: detector ligado com o mesmo áudio');
     assert.equal(a.body.bkddd, 1);
     assert.match(String(a.body.repeat), /^3\|30\|20:00\|\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
-    assert.match(String(a.body.rurl), /\/velip$/);
+    assert.equal(a.body.rurl, undefined, 'retorno pelas URLs do painel da Velip, sem rurl na requisição');
     const rs = await recipients(c.body.id);
     const ra = rs.find((x) => x.contact_id === ana)!;
     assert.equal(a.body.ctid, ra.id.replace(/-/g, '').slice(0, 15), 'a Velip guarda 15 caracteres do ctid');
 
     // Fim da ligação em JSON: atendeu, apertou 1, gravação.
-    const done = await app.inject({ method: 'POST', url: new URL(String(a.body.rurl)).pathname, headers: { 'content-type': 'application/json' },
+    const done = await app.inject({ method: 'POST', url: await velipAccountPath(velip), headers: { 'content-type': 'application/json' },
       payload: JSON.stringify({ cd_id: 'db_x', cd_status: 'OK', dur: '15', resp_1: '1', ctid: ra.id, cdr_url: 'https://storage.example.com/rec.mp3' }) });
     assert.equal(done.statusCode, 200);
     const ra2 = (await recipients(c.body.id)).find((x) => x.contact_id === ana)!;
@@ -580,11 +582,12 @@ describe('Velip', () => {
     assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/start`, {})).status, 200);
     assert.equal(await drain(c.body.id), 'done');
     const calls = carrier.hits.slice(before).filter((h) => h.path === '/api/v2/MakeTTSCall.php');
+    assert.equal(calls.length, 2);
     const rs = await recipients(c.body.id);
     const ra = rs.find((x) => x.contact_id === ana)!;
     const rb = rs.find((x) => x.contact_id === bia)!;
-    const url = new URL(String(calls[0]!.body.rurl)).pathname.replace(/\/[0-9a-f-]{36}\/velip$/, '');
-    const post = (rid: string, body: Record<string, string>) => app.inject({ method: 'POST', url: `${url}/${rid}/velip`, headers: { 'content-type': 'application/json' }, payload: JSON.stringify(body) });
+    const url = await velipAccountPath(velip);
+    const post = (_rid: string, body: Record<string, string>) => app.inject({ method: 'POST', url, headers: { 'content-type': 'application/json' }, payload: JSON.stringify(body) });
     const smsBefore = carrier.hits.filter((h) => h.path === '/api/v2/MakeSMS.php').length;
 
     // Primeira tentativa não atendida: fica aguardando a próxima, sem SMS.

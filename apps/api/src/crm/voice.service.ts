@@ -473,7 +473,8 @@ export class VoiceService {
         if (found.rows.length !== 1) return ok;
         rid = found.rows[0]!.id;
       } else if (key?.startsWith('t')) {
-        return ok; // retorno de ligação de teste pela URL da conta: o teste usa o endereço próprio
+        // Ligação de teste (ctid "t…"): basta saber que é teste desta operadora.
+        rid = 't-00000000-0000-4000-8000-000000000000';
       } else if (ev.ref) {
         const found = await this.db.app(ctx, (q) => q.query<{ id: string }>(
           `select r.id from campaign_recipients r join campaigns k on k.id = r.campaign_id where r.call_ref = $1 and k.voice_provider_id = $2 limit 1`, [ev.ref, providerId]));

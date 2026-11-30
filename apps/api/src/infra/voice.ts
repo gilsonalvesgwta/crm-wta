@@ -189,8 +189,11 @@ export function velipPick(calls: Record<string, unknown>[]): CallEvent | null {
 async function velipCall(acc: VoiceAccount, q: CallRequest, o: VoiceOptions): Promise<{ ref: string | null }> {
   const x = q.extras ?? {};
   const ctid = velipCtid(q.reference);
+  // Retorno: pelas URLs cadastradas no painel da Velip (Integrações › Retornos webhook). O suporte da Velip
+  // orienta não mandar também o rurl na requisição; só manda se a conta pedir (config.perCallReturn = "1").
   const body: Record<string, unknown> = {
-    dest: digitsOf(q.to), ctid, rurl: `${q.callbackBase}/velip`, ringtime: q.ringSeconds, httpdup: 0,
+    dest: digitsOf(q.to), ctid, ringtime: q.ringSeconds, httpdup: 0,
+    ...(acc.config.perCallReturn === '1' ? { rurl: `${q.callbackBase}/velip` } : {}),
   };
   if (x.tts?.text) {
     body.text = x.tts.text;
