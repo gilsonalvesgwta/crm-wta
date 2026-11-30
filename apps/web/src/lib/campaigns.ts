@@ -61,7 +61,7 @@ export const CALL_STATUS: Record<CallStatus, { label: string; tone: 'ok' | 'warn
 export type Campaign = {
   id: string; name: string; description: string | null; channel: CampaignChannel; status: CampaignStatus; audience: Partial<Audience>;
   accountId: string | null; account: { id: string; name: string; kind: string; address: string | null; status: string } | null;
-  subject: string | null; body: string | null; perMinute: number; windowStart: string | null; windowEnd: string | null; optOutHint: boolean;
+  subject: string | null; body: string | null; bodyVariants?: string[]; perMinute: number; windowStart: string | null; windowEnd: string | null; optOutHint: boolean;
   windowDays?: number[]; maxPerHour?: number | null; maxPerDay?: number | null; pauseAt?: string | null;
   /** Etiqueta posta em quem recebeu com sucesso. */
   successTagId?: string | null; successTag?: { id: string; name: string; color: string } | null;
@@ -117,7 +117,14 @@ export const CAMPAIGN_VARIABLES: { key: string; label: string }[] = [
   { key: 'primeiro_nome', label: 'Primeiro nome' },
   { key: 'empresa', label: 'Nome da sua empresa' },
   { key: 'responsavel', label: 'Responsável pelo contato' },
+  { key: 'saudacao', label: 'Bom dia, Boa tarde ou Boa noite (pela hora do envio)' },
 ];
+
+/** Cumprimento pela hora (igual ao do servidor: 5h–12h, 12h–18h, 18h–5h). */
+export function greetingNow(d = new Date()): string {
+  const h = d.getHours();
+  return h >= 5 && h < 12 ? 'Bom dia' : h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite';
+}
 
 export const emptyAudience = (): Audience => ({
   tagIds: [], tagMode: 'any', excludeTagIds: [], ownerIds: [], teamIds: [], deals: [], excludeDeals: [], pipelineId: null, stageId: null, sources: [], contactIds: [],

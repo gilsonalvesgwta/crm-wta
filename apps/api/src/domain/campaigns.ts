@@ -97,6 +97,9 @@ export const campaignBody = z.object({
   accountId: uuid.nullable().optional(),
   subject: z.string().trim().max(998).nullable().optional().transform((v) => v || null),
   body: z.string().max(20000, { message: 'Texto longo demais.' }).nullable().optional().transform((v) => (v && v.trim() ? v : null)),
+  /** Até duas versões extras da mensagem (cada contato recebe uma, sorteada). */
+  bodyVariants: z.array(z.string().max(20000, { message: 'Texto longo demais.' })).max(2).optional()
+    .transform((v) => (v ?? []).map((x) => x.trim()).filter(Boolean)),
   perMinute: z.number().int().min(1, { message: 'Mínimo 1 por minuto.' }).max(120, { message: 'Máximo 120 por minuto.' }).default(10),
   windowStart: time.nullable().optional(),
   windowEnd: time.nullable().optional(),

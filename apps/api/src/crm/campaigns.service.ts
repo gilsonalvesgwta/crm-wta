@@ -4,7 +4,7 @@ import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
 import { OPT_OUT_HINT, type Audience, type CampaignInput, type DealGroup, type VoiceSettings } from '../domain/campaigns.js';
-import { render } from '../domain/automations.js';
+import { greeting, render } from '../domain/automations.js';
 import { templateVariables } from '../domain/meta.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
@@ -45,7 +45,7 @@ const COLUMNS = `
   k.id, k.name, k.description, k.channel, k.status, k.audience, k.channel_account_id as "accountId",
   (select json_build_object('id', a.id, 'name', a.name, 'kind', a.kind, 'address', a.address, 'status', a.status)
      from channel_accounts a where a.id = k.channel_account_id) as account,
-  k.subject, k.body, k.per_minute as "perMinute", to_char(k.window_start, 'HH24:MI') as "windowStart",
+  k.subject, k.body, k.body_variants as "bodyVariants", k.per_minute as "perMinute", to_char(k.window_start, 'HH24:MI') as "windowStart",
   to_char(k.window_end, 'HH24:MI') as "windowEnd", k.window_days as "windowDays", k.max_per_hour as "maxPerHour", k.max_per_day as "maxPerDay",
   k.pause_at as "pauseAt", k.success_tag_id as "successTagId",
   (select json_build_object('id', g.id, 'name', g.name, 'color', g.color) from tags g where g.id = k.success_tag_id) as "successTag", k.opt_out_hint as "optOutHint", k.scheduled_at as "scheduledAt",
@@ -221,7 +221,9 @@ export class CampaignsService {
     return [b.name, b.description, b.channel, JSON.stringify(b.audience), b.accountId ?? null, b.channel === 'email' ? b.subject : null,
       b.body, b.perMinute, b.windowStart ?? null, b.windowEnd ?? null, b.optOutHint, flow ? null : b.templateId ?? null, JSON.stringify(flow ? [] : b.templateParams), flow,
       [...new Set(b.windowDays ?? [])].sort(), b.maxPerHour ?? null, b.maxPerDay ?? null, b.pauseAt ?? null, b.successTagId ?? null,
-      voice ? b.voiceProviderId ?? null : null, voice ? b.audioFileId ?? null : null, JSON.stringify(voice ? b.voice : {})];
+      voice ? b.voiceProviderId ?? null : null, voice ? b.audioFileId ?? null : null, JSON.stringify(voice ? b.voice : {}),
+      // Versões extras só para texto livre (não para modelo do WhatsApp oficial, fluxo ou ligação).
+      !voice && !flow && !b.templateId ? (b.bodyVariants ?? []).slice(0, 2) : []];
   }
 
   /** Fluxo de campanha: do mesmo número de WhatsApp e com gatilho "campanha" (transmissão). */
@@ -272,8 +274,8 @@ export class CampaignsService {
       const r = await q.query<{ id: string }>(
         `insert into campaigns (tenant_id, name, description, channel, audience, channel_account_id, subject, body, per_minute,
                                 window_start, window_end, opt_out_hint, template_id, template_params, flow_id,
-                                window_days, max_per_hour, max_per_day, pause_at, success_tag_id, voice_provider_id, file_id, voice, created_by)
-         values (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23) returning id`,
+                                window_days, max_per_hour, max_per_day, pause_at, success_tag_id, voice_provider_id, file_id, voice, body_variants, created_by)
+         values (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24) returning id`,
         [...this.values(b), actor.membershipId]);
       return this.row(q, r.rows[0]!.id);
     });
@@ -299,7 +301,7 @@ export class CampaignsService {
         `update campaigns set name = $2, description = $3, channel = $4, audience = $5, channel_account_id = $6, subject = $7, body = $8,
                 per_minute = $9, window_start = $10, window_end = $11, opt_out_hint = $12, template_id = $13, template_params = $14, flow_id = $15,
                 window_days = $16, max_per_hour = $17, max_per_day = $18, pause_at = $19, success_tag_id = $20,
-                voice_provider_id = $21, file_id = $22, voice = $23 where id = $1`, [id, ...this.values(b)]);
+                voice_provider_id = $21, file_id = $22, voice = $23, body_variants = $24 where id = $1`, [id, ...this.values(b)]);
       let queue: { added: number; removed: number } | null = null;
       if (prepared) queue = await this.resyncQueue(q, id, b.audience as Audience, b.channel as Channel);
       await audit(q, actor, 'campaign.updated', 'campaign', id, { status: cur.status, ...(queue ?? {}) });
@@ -387,7 +389,7 @@ export class CampaignsService {
          select tenant_id, left(name || ' (cópia)', 120), description, channel, audience, channel_account_id, subject, body, per_minute,
                 window_start, window_end, opt_out_hint, window_days, max_per_hour, max_per_day, success_tag_id, $2 from campaigns where id = $1 returning id`, [id, actor.membershipId]);
       await q.query(`update campaigns k set template_id = o.template_id, template_params = o.template_params, flow_id = o.flow_id,
-                            voice_provider_id = o.voice_provider_id, file_id = o.file_id, voice = o.voice from campaigns o where k.id = $1 and o.id = $2`,
+                            voice_provider_id = o.voice_provider_id, file_id = o.file_id, voice = o.voice, body_variants = o.body_variants from campaigns o where k.id = $1 and o.id = $2`,
         [r.rows[0]!.id, id]);
       return this.row(q, r.rows[0]!.id);
     });
@@ -597,10 +599,10 @@ export class CampaignsService {
     const ctx = { tenantId, userId: null };
     const k = await this.db.app(ctx, async (q) => {
       const c = (await q.query<{ status: string; channel: Channel; audience: Audience; channel_account_id: string | null; subject: string | null;
-        body: string | null; per_minute: number; prepared_at: Date | null; opt_out_hint: boolean; tenant_name: string;
+        body: string | null; body_variants: string[]; per_minute: number; prepared_at: Date | null; opt_out_hint: boolean; tenant_name: string;
         template_id: string | null; template_params: string[]; flow_id: string | null; account_kind: string | null;
         max_per_hour: number | null; max_per_day: number | null; pause_at: Date | null; timezone: string; success_tag_id: string | null }>(
-        `select k.status, k.channel, k.audience, k.channel_account_id, k.subject, k.body, k.per_minute, k.prepared_at, k.opt_out_hint,
+        `select k.status, k.channel, k.audience, k.channel_account_id, k.subject, k.body, k.body_variants, k.per_minute, k.prepared_at, k.opt_out_hint,
                 k.template_id, k.template_params, k.flow_id, t.name as tenant_name, k.max_per_hour, k.max_per_day, k.pause_at, t.timezone, k.success_tag_id,
                 (select a.kind from channel_accounts a where a.id = k.channel_account_id) as account_kind
            from campaigns k join tenants t on t.id = k.tenant_id where k.id = $1`, [campaignId])).rows[0];
@@ -695,8 +697,13 @@ export class CampaignsService {
         continue;
       }
       // Nome que não parece nome ("sem nome", números, frase) fica vazio: a mensagem usa a alternativa de {{primeiro_nome|cliente}}.
-      const vars = { nome: cleanName(r.name), primeiro_nome: cleanFirstName(r.first_name, r.name), empresa: k.tenant_name, responsavel: r.owner_name };
-      const text = k.template_id ? null : render(k.body ?? '', vars) + (k.channel === 'whatsapp' && k.opt_out_hint ? OPT_OUT_HINT : '');
+      const vars = { nome: cleanName(r.name), primeiro_nome: cleanFirstName(r.first_name, r.name), empresa: k.tenant_name, responsavel: r.owner_name,
+        saudacao: greeting(k.timezone), cumprimento: greeting(k.timezone) };
+      // Versões da mensagem: cada contato recebe uma, sorteada (menos cara de envio em massa).
+      const versions = [k.body ?? '', ...(k.template_id ? [] : (k.body_variants ?? []).filter(Boolean))];
+      const variant = versions.length > 1 ? Math.floor(Math.random() * versions.length) : 0;
+      if (versions.length > 1) await this.db.app(ctx, (q) => q.query('update campaign_recipients set variant = $2 where id = $1', [r.id, variant]));
+      const text = k.template_id ? null : render(versions[variant]!, vars) + (k.channel === 'whatsapp' && k.opt_out_hint ? OPT_OUT_HINT : '');
       try {
         const m = k.flow_id
           // Campanha com fluxo: o fluxo manda a primeira mensagem (modelo no oficial; texto com opções no QR code) e segue com a resposta.

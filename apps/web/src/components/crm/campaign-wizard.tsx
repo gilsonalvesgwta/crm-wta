@@ -2,12 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Check, Mail, MessageCircle, Phone, Send, CalendarClock, Save } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Mail, MessageCircle, Phone, Send, CalendarClock, Save, Sparkles } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { phone } from '@/lib/crm';
 import { dateTime } from '@/lib/admin-types';
 import { channelOfKind, fillTemplate, renderTemplate, templateVariables, type QuickReply, type SendAccount, type WaTemplate } from '@/lib/messages';
-import { CAMPAIGN_VARIABLES, EXTRA_WHEN, emptyAudience, emptyVoice, type Audience, type AudiencePreview, type Campaign, type CampaignChannel, type VoiceSettings } from '@/lib/campaigns';
+import { CAMPAIGN_VARIABLES, EXTRA_WHEN, emptyAudience, emptyVoice, greetingNow, type Audience, type AudiencePreview, type Campaign, type CampaignChannel, type VoiceSettings } from '@/lib/campaigns';
 import type { VoiceProvider } from '@/lib/voice';
 import { FLOW_STATUS, type FlowItem } from '@/lib/instagram';
 import { useSession } from '@/components/shell/session';
@@ -37,6 +37,8 @@ type Draft = {
   successTagId: string;
   /** Voz: operadora, áudio e opções da ligação. */
   voiceProviderId: string; audioFileId: string; voice: VoiceSettings;
+  /** Três versões da mensagem (a original e duas da IA, revisadas), sorteadas por contato. */
+  useVariants: boolean; variants: [string, string]; variantsOk: boolean;
 };
 
 export type CampaignPreset = { flowId?: string | null; broadcast?: boolean };
@@ -52,6 +54,7 @@ function fromCampaign(c: Campaign | null, preset?: CampaignPreset): Draft {
     useFlow: !!c?.flowId || (!c && !!(preset?.flowId || preset?.broadcast)), flowId: c?.flowId ?? (!c ? preset?.flowId ?? '' : ''),
     successTagId: c?.successTagId ?? '',
     voiceProviderId: c?.voiceProviderId ?? '', audioFileId: c?.audioFileId ?? '', voice: { ...emptyVoice(), ...(c?.voice ?? {}) },
+    useVariants: !!c?.bodyVariants?.length, variants: [c?.bodyVariants?.[0] ?? '', c?.bodyVariants?.[1] ?? ''], variantsOk: !!c?.bodyVariants?.length,
     pace: {
       windowDays: c?.windowDays ?? [], maxPerHour: c?.maxPerHour ? String(c.maxPerHour) : '', maxPerDay: c?.maxPerDay ? String(c.maxPerDay) : '',
       pauseAt: c?.pauseAt ? toLocalInput(new Date(c.pauseAt)) : '',
@@ -96,6 +99,10 @@ function problems(d: Draft, step: number, preview: AudiencePreview | null, cloud
     else if (cloud) {
       if (d.templateParams.slice(0, templateVariables(cloud.body)).filter((v) => v.trim()).length < templateVariables(cloud.body)) e.templateParams = 'Preencha todas as variáveis do modelo.';
     } else if (!d.body.trim()) e.body = 'Escreva a mensagem.';
+    else if (d.useVariants && d.channel !== 'voice') {
+      if (!d.variants[0].trim() || !d.variants[1].trim()) e.variants = 'Gere (ou escreva) as duas versões, ou desligue a opção.';
+      else if (!d.variantsOk) e.variants = 'Revise as versões e marque que aprova.';
+    }
   }
   if (step === 3 && !paused && d.when === 'later' && (!d.scheduledAt || new Date(d.scheduledAt).getTime() < Date.now())) e.scheduledAt = 'Escolha uma data e hora futuras.';
   if (step === 3 && d.useWindow && (!d.windowStart || !d.windowEnd)) e.windowEnd = 'Informe o início e o fim.';
@@ -194,6 +201,7 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
     return {
       name: d.name, description: d.description || null, channel: d.channel, audience: d.audience, accountId: d.accountId || null,
       subject: d.channel === 'email' ? d.subject || null : null, body: d.body || null, perMinute: d.perMinute,
+      bodyVariants: d.useVariants && d.channel !== 'voice' ? d.variants.map((v) => v.trim()).filter(Boolean) : [],
       windowStart: d.useWindow ? d.windowStart : null, windowEnd: d.useWindow ? d.windowEnd : null, optOutHint: d.optOutHint,
       templateId: isCloud && !d.useFlow && d.templateId ? d.templateId : null, templateParams: isCloud && !d.useFlow ? d.templateParams : [],
       flowId: flowMode && d.flowId ? d.flowId : null,
@@ -269,7 +277,23 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
 
   const fieldErr = (k: string) => (showErrors ? errs[k] : undefined) ?? err?.fieldError(k);
   const tenantName = me.tenants.find((t) => t.id === me.tenantId)?.name ?? 'sua empresa';
-  const sample = renderTemplate(d.body, { nome: 'Maria Souza', primeiro_nome: 'Maria', empresa: tenantName, responsavel: me.user.name });
+  const sampleVars = { nome: 'Maria Souza', primeiro_nome: 'Maria', empresa: tenantName, responsavel: me.user.name, saudacao: greetingNow(), cumprimento: greetingNow() };
+  const sample = renderTemplate(d.body, sampleVars);
+  const [genBusy, setGenBusy] = useState(false);
+  const [genMsg, setGenMsg] = useState<{ tone: 'error' | 'warning' | 'success'; text: string } | null>(null);
+  async function generate() {
+    setGenBusy(true);
+    setGenMsg(null);
+    try {
+      const r = await api<{ variants: string[]; warnings: string[] }>('POST', '/api/v1/campaigns/variants', { body: d.body });
+      set({ variants: [r.variants[0] ?? '', r.variants[1] ?? ''], variantsOk: false });
+      setGenMsg(r.warnings.length ? { tone: 'warning', text: r.warnings.join(' ') } : { tone: 'success', text: 'Versões geradas. Leia, ajuste se precisar e aprove.' });
+    } catch (e) {
+      setGenMsg({ tone: 'error', text: e instanceof ApiError ? (e.errors[0]?.message ?? e.title) : 'Não foi possível gerar as versões.' });
+    } finally {
+      setGenBusy(false);
+    }
+  }
   const account = accounts.find((a) => a.id === d.accountId);
 
   return (
@@ -508,12 +532,45 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
               ))}
               <span className="basis-full">Nome vazio ou estranho no cadastro (“sem nome”, números, frase) fica em branco; para outra palavra use {'{{primeiro_nome|cliente}}'}.</span>
             </div>
+            {!isCloud && !flowMode && d.channel !== 'voice' ? (
+              <fieldset className="flex flex-col gap-3 rounded-[8px] border border-line p-3">
+                <label className="flex items-start gap-2.5 text-sm">
+                  <input type="checkbox" className="mt-0.5 size-4 accent-[var(--primary)]" checked={d.useVariants}
+                    onChange={(e) => set({ useVariants: e.target.checked, variantsOk: false })} />
+                  <span>
+                    <span className="font-medium">Enviar 3 versões diferentes da mensagem</span>
+                    <span className="block text-[13px] text-muted">A IA da empresa escreve mais 2 versões com o mesmo conteúdo e outras palavras. Cada contato recebe uma delas, sorteada: as mensagens não ficam todas iguais, o que diminui o risco de bloqueio do WhatsApp.</span>
+                  </span>
+                </label>
+                {d.useVariants ? (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button type="button" variant="secondary" loading={genBusy} disabled={d.body.trim().length < 10} onClick={() => void generate()}>
+                        <Sparkles size={16} aria-hidden />{d.variants[0] || d.variants[1] ? 'Gerar de novo' : 'Gerar as 2 versões com a IA'}
+                      </Button>
+                      <span className="text-[13px] text-muted">Usa a chave da OpenAI de Configurações › Integrações.</span>
+                    </div>
+                    {genMsg ? <Alert tone={genMsg.tone}>{genMsg.text}</Alert> : null}
+                    {[0, 1].map((i) => (
+                      <Textarea key={i} whatsapp={d.channel === 'whatsapp'} label={`Versão ${i + 2}`} value={d.variants[i]!} rows={6}
+                        onChange={(e) => { const v: [string, string] = [...d.variants]; v[i] = e.target.value; set({ variants: v, variantsOk: false }); }} />
+                    ))}
+                    <label className="flex items-start gap-2.5 text-sm">
+                      <input type="checkbox" className="mt-0.5 size-4 accent-[var(--primary)]" checked={d.variantsOk}
+                        disabled={!d.variants[0].trim() || !d.variants[1].trim()} onChange={(e) => set({ variantsOk: e.target.checked })} />
+                      Li as 3 versões e aprovo o envio delas
+                    </label>
+                    {fieldErr('variants') ? <p className="text-[13px] text-bad">{fieldErr('variants')}</p> : null}
+                  </>
+                ) : null}
+              </fieldset>
+            ) : null}
             {chosen ? (
               <div className="rounded-[10px] bg-bg p-3">
                 <p className="mb-1.5 text-[13px] font-medium">Como chega (exemplo para Maria Souza)</p>
                 <div className="ml-auto max-w-[min(480px,90%)] whitespace-pre-wrap rounded-[10px] bg-accent-soft px-3 py-2 text-sm">
                   {chosen.header ? <p className="font-semibold">{chosen.header}</p> : null}
-                  {fillTemplate(chosen.body, d.templateParams.map((v) => renderTemplate(v, { nome: 'Maria Souza', primeiro_nome: 'Maria', empresa: tenantName, responsavel: me.user.name })))}
+                  {fillTemplate(chosen.body, d.templateParams.map((v) => renderTemplate(v, sampleVars)))}
                   {chosen.footer ? <p className="text-[12px] text-muted">{chosen.footer}</p> : null}
                 </div>
               </div>
@@ -523,7 +580,7 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
                 <span className="text-[13px] font-medium">Como chega (exemplo para Maria Souza)</span>
                 <div className="rounded-[10px] bg-bg p-3">
                   <div className="ml-auto max-w-[min(480px,90%)] whitespace-pre-wrap break-words rounded-[10px] bg-accent-soft px-3 py-2 text-sm">
-                    {d.channel === 'email' && d.subject ? <p className="mb-1 font-semibold">{renderTemplate(d.subject, { nome: 'Maria Souza', primeiro_nome: 'Maria', empresa: tenantName, responsavel: me.user.name })}</p> : null}
+                    {d.channel === 'email' && d.subject ? <p className="mb-1 font-semibold">{renderTemplate(d.subject, sampleVars)}</p> : null}
                     {sample}
                     {d.channel === 'whatsapp' && d.optOutHint ? <span className="text-muted">{'\n\n'}Para não receber mais mensagens, responda SAIR.</span> : null}
                     {d.channel === 'email' ? <span className="mt-2 block text-[12px] text-muted">Para não receber mais estes e-mails, clique aqui.</span> : null}

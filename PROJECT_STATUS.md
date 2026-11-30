@@ -10,6 +10,11 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Cumprimento automático e 3 versões da mensagem nas campanhas (30 nov 2026)
+
+- Variável `{{saudacao}}` (também `{{cumprimento}}`): "Bom dia" (5h–12h), "Boa tarde" (12h–18h) ou "Boa noite", pela hora do envio no fuso da empresa; vale também nos fluxos.
+- Opção "Enviar 3 versões diferentes da mensagem": a IA da empresa (chave OpenAI em Integrações) escreve 2 versões com o mesmo conteúdo e as mesmas variáveis; as versões são editáveis e precisam ser aprovadas antes de salvar. Cada contato recebe uma versão sorteada (`campaign_recipients.variant`). Migração 0036 (só acrescenta).
+
 ### Nomes do WhatsApp (30 nov 2026)
 
 - Contato novo do WhatsApp nasce com o nome do perfil; sem nome (número, "sem nome", "Cliente", emoji) busca o nome na Evolution só no início de uma conversa (primeira mensagem ou depois de 12 horas sem conversa).

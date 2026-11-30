@@ -480,3 +480,32 @@ describe('editar a campanha inteira com ela pausada', () => {
     assert.equal(await drain(c.body.id), 'done');
   });
 });
+
+describe('cumprimento automático e 3 versões da mensagem', () => {
+  test('{{saudacao}} vira Bom dia/Boa tarde/Boa noite; cada contato recebe uma das 3 versões', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 12; i++) ids.push(await contact({ firstName: `Versao${i}`, phones: [{ number: `+55 31 95555-${String(3000 + i)}` }] }));
+    const base = { name: 'Versões', channel: 'whatsapp', accountId: wa, perMinute: 600, audience: { contactIds: ids }, optOutHint: false, body: '{{saudacao}}, {{primeiro_nome}}! Versão A.' };
+    const many = await admin.post('/api/v1/campaigns', { ...base, bodyVariants: ['{{saudacao}}! Oi {{primeiro_nome}}, versão B.', 'Olá {{primeiro_nome}}, {{saudacao}}. Versão C.', 'quarta'] });
+    assert.equal(many.status, 422, 'no máximo 2 versões extras');
+    const ok = await admin.post('/api/v1/campaigns', { ...base, bodyVariants: ['{{saudacao}}! Oi {{primeiro_nome}}, versão B.', 'Olá {{primeiro_nome}}, {{saudacao}}. Versão C.'] });
+    assert.equal(ok.status, 201, JSON.stringify(ok.body));
+    assert.equal(ok.body.bodyVariants.length, 2);
+    assert.equal((await admin.post(`/api/v1/campaigns/${ok.body.id}/start`, {})).status, 200);
+    assert.equal(await drain(ok.body.id), 'done');
+    const texts = (await f.admin.query<{ body: string }>('select body from messages where campaign_id = $1', [ok.body.id])).rows.map((r) => r.body);
+    assert.equal(texts.length, 12);
+    for (const t of texts) {
+      assert.match(t, /(Bom dia|Boa tarde|Boa noite)/, t);
+      assert.ok(!t.includes('{{'), t);
+      assert.match(t, /Versao\d+/, t);
+    }
+    const variants = new Set((await f.admin.query<{ variant: number }>('select variant from campaign_recipients where campaign_id = $1', [ok.body.id])).rows.map((r) => r.variant));
+    assert.ok(!variants.has(null as unknown as number), 'versão registrada para cada contato');
+    assert.ok(variants.size >= 2, `sorteio usou mais de uma versão: ${[...variants].join(',')}`);
+    // Duplicar leva as versões junto.
+    const dup = await admin.post(`/api/v1/campaigns/${ok.body.id}/duplicate`);
+    assert.equal(dup.body.bodyVariants.length, 2);
+    assert.equal((await admin.del(`/api/v1/campaigns/${dup.body.id}`)).status, 204);
+  });
+});

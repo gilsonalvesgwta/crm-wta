@@ -45,6 +45,12 @@ class FakeOpenAi {
           res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ text: 'Cliente quer carta de 300 mil, retorno na sexta.' }));
           return;
         }
+        if (req.method === 'POST' && req.url === '/v1/chat/completions') {
+          // Versões da mensagem da campanha: devolve duas, com as mesmas variáveis.
+          const content = JSON.stringify({ versoes: ['Oi {{primeiro_nome|cliente}}, {{saudacao}}! Hoje tem consórcio em promoção.', '{{saudacao}}, {{primeiro_nome|cliente}}. A promoção de consórcio é só hoje!'] });
+          res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { content } }] }));
+          return;
+        }
         res.writeHead(404).end();
       });
     });
@@ -162,6 +168,19 @@ describe('Transcrição das notas de áudio', () => {
     const row = await f.admin.query('select openai_key from transcription_settings where tenant_id = $1', [f.tenantA]);
     assert.ok(!row.rows[0].openai_key.toString('latin1').includes('sk-teste'), 'o banco guarda a chave cifrada');
     assert.equal((await adminB.get('/api/v1/integrations/transcription')).body.provider, 'local', 'outra empresa não é afetada');
+  });
+
+  test('campanha: 2 versões da mensagem pela IA da empresa, com as mesmas variáveis', async () => {
+    const body = '{{saudacao}}, {{primeiro_nome|cliente}}! Promoção de consórcio só hoje.';
+    const r = await admin.post('/api/v1/campaigns/variants', { body });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.variants.length, 2);
+    assert.deepEqual(r.body.warnings, []);
+    const call = openai.calls.at(-1)!;
+    assert.equal(call.path, '/v1/chat/completions');
+    assert.ok(call.body.includes('Promo'), 'manda o texto para a IA');
+    assert.equal((await adminB.post('/api/v1/campaigns/variants', { body })).status, 422, 'sem chave da OpenAI na empresa');
+    assert.equal((await admin.post('/api/v1/campaigns/variants', { body: 'oi' })).status, 422);
   });
 
   test('pela OpenAI: transcrever de novo uma nota antiga usa a chave da empresa', async () => {
