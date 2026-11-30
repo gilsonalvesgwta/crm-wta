@@ -4,7 +4,7 @@ import { occurrences, toZoned, validateRecurrence } from '../src/domain/recurren
 import { domainOf, normalizeEmail, normalizePhone, validBirthday } from '../src/domain/contact-data.js';
 import { applyCustomFields, type FieldDef } from '../src/domain/custom-fields.js';
 import { buildVoiceReport } from '../src/domain/voice-report.js';
-import { retryUntil, ttsSeconds } from '../src/crm/voice.service.js';
+import { byResultText, resultKind, retryUntil, ttsSeconds } from '../src/crm/voice.service.js';
 import { decodeCsv, parseCsvText, suggestMapping } from '../src/crm/import-export.service.js';
 
 const far = new Date('2100-01-01T00:00:00Z');
@@ -166,5 +166,19 @@ describe('Velip: ctid e resultado', () => {
     assert.equal(parseEvent('velip', 'velip', { cd_status: 'NA', dur: '0' }).status, 'no_answer');
     assert.equal(parseEvent('velip', 'velip', { cd_status: 'IK', cd_amdasw: 'MA', dur: '0' }).status, 'failed');
     assert.equal(velipPick([{ cd_status: 'NA', dur: '0' }, { cd_status: 'OK', cd_amdasw: 'ND', dur: '56' }])!.seconds, 56);
+  });
+});
+
+describe('WhatsApp pelo resultado da ligação', () => {
+  test('escolhe a mensagem pelo resultado final', () => {
+    assert.equal(resultKind('answered'), 'answered');
+    assert.equal(resultKind('machine'), 'machine');
+    assert.equal(resultKind('no_answer'), 'missed');
+    assert.equal(resultKind('busy'), 'missed');
+    assert.equal(resultKind('failed'), null, 'número inexistente: nenhuma');
+    const w = { text: 'A', machineText: 'B', missedText: '' };
+    assert.equal(byResultText(w, 'answered'), 'A');
+    assert.equal(byResultText(w, 'machine'), 'B');
+    assert.equal(byResultText(w, 'missed'), '', 'em branco: não manda');
   });
 });

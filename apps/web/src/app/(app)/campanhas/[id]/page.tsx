@@ -183,7 +183,14 @@ function CampaignView({ id }: { id: string }) {
             <dt className="text-muted">Áudio</dt><dd>{c.audio?.name ?? '—'}</dd>
             <dt className="text-muted">Teclas</dt>
             <dd>{c.voice?.digits && Object.keys(c.voice.keys ?? {}).length ? Object.entries(c.voice.keys ?? {}).sort().map(([k, v]) => `${k}: ${v.label || 'sem descrição'}`).join(' · ') : 'Só toca o áudio'}</dd>
-            <dt className="text-muted">WhatsApp junto</dt><dd>{c.voice?.whatsapp ? `${EXTRA_WHEN[c.voice.whatsapp.when]}: ${c.voice.whatsapp.text}` : 'Não'}</dd>
+            <dt className="text-muted">WhatsApp</dt>
+            <dd>{!c.voice?.whatsapp ? 'Não' : c.voice.whatsapp.when === 'by_result' ? (
+              <span className="flex flex-col gap-1">
+                <span>Atendeu: {c.voice.whatsapp.text || '—'}</span>
+                <span>Caixa postal: {c.voice.whatsapp.machineText || '—'}</span>
+                <span>Não atendeu: {c.voice.whatsapp.missedText || '—'}</span>
+              </span>
+            ) : `${EXTRA_WHEN[c.voice.whatsapp.when]}: ${c.voice.whatsapp.text}`}</dd>
             <dt className="text-muted">SMS junto</dt><dd>{c.voice?.sms ? `${EXTRA_WHEN[c.voice.sms.when]}: ${c.voice.sms.text}` : 'Não'}</dd>
           </dl>
         </Panel>
@@ -355,6 +362,9 @@ function ContentDialog({ campaign: c, odd, onClose, onSaved }: { campaign: Campa
   const [subject, setSubject] = useState(c.subject ?? '');
   const [params, setParams] = useState<string[]>(c.templateParams ?? []);
   const [wa, setWa] = useState(c.voice?.whatsapp?.text ?? '');
+  const [waMachine, setWaMachine] = useState(c.voice?.whatsapp?.machineText ?? '');
+  const [waMissed, setWaMissed] = useState(c.voice?.whatsapp?.missedText ?? '');
+  const byResult = c.voice?.whatsapp?.when === 'by_result';
   const [sms, setSms] = useState(c.voice?.sms?.text ?? '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
@@ -363,7 +373,7 @@ function ContentDialog({ campaign: c, odd, onClose, onSaved }: { campaign: Campa
     setBusy(true);
     setErr(null);
     try {
-      const payload = voice ? { ...(c.voice?.whatsapp ? { whatsappText: wa } : {}), ...(c.voice?.sms ? { smsText: sms } : {}) }
+      const payload = voice ? { ...(c.voice?.whatsapp ? { whatsappText: wa } : {}), ...(byResult ? { whatsappMachineText: waMachine, whatsappMissedText: waMissed } : {}), ...(c.voice?.sms ? { smsText: sms } : {}) }
         : c.templateId ? { templateParams: params } : { body, subject: c.channel === 'email' ? subject : null };
       onSaved(await api<Campaign>('PATCH', `/api/v1/campaigns/${c.id}/content`, payload));
     } catch (e) {
@@ -395,7 +405,13 @@ function ContentDialog({ campaign: c, odd, onClose, onSaved }: { campaign: Campa
         {err ? <Alert tone="error">{err.errors[0]?.message ?? err.title}</Alert> : null}
         {voice ? (
           <>
-            {c.voice?.whatsapp ? <><Textarea whatsapp label="Mensagem do WhatsApp" rows={5} value={wa} onChange={(e) => setWa(e.target.value)} error={err?.fieldError('whatsappText')} />{vars(wa, setWa)}{preview(wa)}</> : null}
+            {c.voice?.whatsapp && byResult ? (
+              <>
+                <Textarea whatsapp label="WhatsApp para quem atendeu" rows={3} value={wa} onChange={(e) => setWa(e.target.value)} error={err?.fieldError('whatsappText')} />{vars(wa, setWa)}
+                <Textarea whatsapp label="WhatsApp para quem caiu na caixa postal" rows={3} value={waMachine} onChange={(e) => setWaMachine(e.target.value)} />{vars(waMachine, setWaMachine)}
+                <Textarea whatsapp label="WhatsApp para quem não atendeu nenhuma tentativa" rows={3} value={waMissed} onChange={(e) => setWaMissed(e.target.value)} />{vars(waMissed, setWaMissed)}
+              </>
+            ) : c.voice?.whatsapp ? <><Textarea whatsapp label="Mensagem do WhatsApp" rows={5} value={wa} onChange={(e) => setWa(e.target.value)} error={err?.fieldError('whatsappText')} />{vars(wa, setWa)}{preview(wa)}</> : null}
             {c.voice?.sms ? <><Textarea label="Texto do SMS" rows={3} maxLength={612} value={sms} onChange={(e) => setSms(e.target.value)} error={err?.fieldError('smsText')} />{vars(sms, setSms)}{preview(sms)}</> : null}
             {!c.voice?.whatsapp && !c.voice?.sms ? <p className="text-[13px] text-muted">Esta campanha de voz só toca o áudio: não há texto para editar.</p> : null}
           </>
@@ -540,6 +556,9 @@ function VoiceReportPanel({ campaign: c, version, onChanged }: { campaign: Campa
                 <table className="w-full text-[13px]"><tbody>
                   {r.keys.map((k) => <tr key={k.key} className="border-t border-line"><td className="py-1">Tecla {k.key}{c.voice?.keys?.[k.key]?.label ? ` · ${c.voice.keys[k.key]!.label}` : ''}</td><td className="py-1 text-right tabular-nums">{k.count}</td></tr>)}
                   {c.voice?.whatsapp ? <tr className="border-t border-line"><td className="py-1">WhatsApp enviado</td><td className="py-1 text-right tabular-nums">{r.whatsappSent}</td></tr> : null}
+                  {c.voice?.whatsapp?.when === 'by_result' ? ([['Para quem atendeu', r.waAnswered], ['Para caixa postal', r.waMachine], ['Para quem não atendeu', r.waMissed]] as const).map(([l, n]) => (
+                    <tr key={l} className="border-t border-line"><td className="py-1 pl-3 text-muted">{l}</td><td className="py-1 text-right tabular-nums">{n ?? 0}</td></tr>
+                  )) : null}
                   {c.voice?.whatsapp && r.whatsappQueued ? <tr className="border-t border-line"><td className="py-1" title="Sai um a cada 10 segundos, dentro do horário da campanha">WhatsApp na fila</td><td className="py-1 text-right tabular-nums">{r.whatsappQueued}</td></tr> : null}
                   {c.voice?.sms ? <tr className="border-t border-line"><td className="py-1">SMS enviado</td><td className="py-1 text-right tabular-nums">{r.smsSent}</td></tr> : null}
                   {!r.keys.length && !c.voice?.whatsapp && !c.voice?.sms ? <tr><td className="py-1 text-muted">Nenhuma tecla apertada.</td></tr> : null}
