@@ -286,14 +286,15 @@ async function call(url: string, r: Req, o: VoiceOptions): Promise<{ status: num
   } catch (e) {
     throw new VoiceError(e instanceof Error && e.name === 'TimeoutError' ? 'A operadora demorou demais para responder.' : 'Não foi possível falar com a operadora.');
   }
-  const text = (await res.text()).slice(0, 20_000);
+  // A resposta inteira é lida (a lista de ligações da Velip passa de 1 MB); só o texto guardado para erros é cortado.
+  const raw = (await res.text()).slice(0, 20_000_000);
   let parsed: unknown = null;
   try {
-    parsed = text ? JSON.parse(text) : null;
+    parsed = raw ? JSON.parse(raw) : null;
   } catch {
     parsed = null;
   }
-  return { status: res.status, body: parsed, text };
+  return { status: res.status, body: parsed, text: raw.slice(0, 20_000) };
 }
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : typeof v === 'number' ? String(v) : undefined);
