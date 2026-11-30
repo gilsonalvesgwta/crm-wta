@@ -432,3 +432,51 @@ describe('corrigir a mensagem com a campanha pausada e nome estranho no cadastro
     assert.equal((await marketing.patch(`/api/v1/campaigns/${c.body.id}/content`, { body: 'x' })).status, 409, 'terminada não muda');
   });
 });
+
+describe('editar a campanha inteira com ela pausada', () => {
+  test('público, mensagem e ritmo mudam; a fila segue o público novo; quem já recebeu não muda; o canal fica', async () => {
+    await f.admin.query(`update campaigns set status = 'canceled' where tenant_id = $1 and status in ('sending', 'scheduled', 'paused')`, [f.tenantA]);
+    const t1 = (await admin.post('/api/v1/tags', { name: 'Edição antes' })).body.id;
+    const t2 = (await admin.post('/api/v1/tags', { name: 'Edição depois' })).body.id;
+    const add = async (name: string, phone: string, tags: string[]) => {
+      const id = await contact({ firstName: name, phones: [{ number: phone }] });
+      for (const t of tags) await f.admin.query('insert into contact_tags (tenant_id, contact_id, tag_id) values ($1, $2, $3)', [f.tenantA, id, t]);
+      return id;
+    };
+    const a = await add('Ed A', '+55 11 96666-2001', [t1]);
+    const b = await add('Ed B', '+55 11 96666-2002', [t1]);
+    const cc = await add('Ed C', '+55 11 96666-2003', [t1, t2]);
+    const d = await add('Ed D', '+55 11 96666-2004', [t2]);
+    const base = { name: 'Edição', channel: 'whatsapp', accountId: wa, body: 'Primeiro texto', perMinute: 1 };
+    const c = await marketing.post('/api/v1/campaigns', { ...base, audience: { tagIds: [t1] } });
+    assert.equal(c.status, 201, JSON.stringify(c.body));
+    assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/start`, {})).status, 200);
+    for (let i = 0; i < 5; i++) {
+      await run();
+      if ((await f.admin.query("select 1 from campaign_recipients where campaign_id = $1 and status = 'sent'", [c.body.id])).rowCount) break;
+      await f.admin.query('update campaigns set next_at = now() where id = $1', [c.body.id]);
+    }
+    assert.equal((await marketing.patch(`/api/v1/campaigns/${c.body.id}`, { ...base, audience: { tagIds: [t2] } })).status, 409, 'enviando: pause antes');
+    assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/pause`, {})).status, 200);
+    const status = async () => Object.fromEntries((await f.admin.query<{ contact_id: string; status: string }>(
+      'select contact_id, status from campaign_recipients where campaign_id = $1', [c.body.id])).rows.map((r) => [r.contact_id, r.status]));
+    const before = await status();
+    const sent = Object.entries(before).filter(([, s]) => s === 'sent').map(([id]) => id);
+    assert.ok(sent.length >= 1, JSON.stringify(before));
+    assert.equal((await marketing.patch(`/api/v1/campaigns/${c.body.id}`, { ...base, channel: 'email', accountId: null, subject: 'x', audience: { tagIds: [t2] } })).status, 422, 'canal não muda');
+    const e = await marketing.patch(`/api/v1/campaigns/${c.body.id}`, { ...base, body: 'Texto novo', perMinute: 120, audience: { tagIds: [t2] } });
+    assert.equal(e.status, 200, JSON.stringify(e.body));
+    assert.deepEqual([e.body.status, e.body.body, e.body.perMinute], ['paused', 'Texto novo', 120]);
+    const after = await status();
+    assert.equal(after[d], 'pending', 'quem entrou no público vai para a fila');
+    for (const id of [a, b]) assert.equal(after[id], sent.includes(id) ? 'sent' : 'skipped', 'quem saiu não recebe; quem já recebeu não muda');
+    assert.equal(after[cc], sent.includes(cc) ? 'sent' : 'pending');
+    assert.equal(e.body.queue.added, 1);
+    // Voltar ao público antigo devolve à fila quem tinha saído.
+    const back = await marketing.patch(`/api/v1/campaigns/${c.body.id}`, { ...base, body: 'Texto novo', perMinute: 120, audience: { tagIds: [t1, t2] } });
+    assert.equal(back.status, 200);
+    for (const id of [a, b]) assert.equal((await status())[id], sent.includes(id) ? 'sent' : 'pending');
+    assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/resume`, {})).status, 200);
+    assert.equal(await drain(c.body.id), 'done');
+  });
+});

@@ -97,7 +97,7 @@ function problems(d: Draft, step: number, preview: AudiencePreview | null, cloud
       if (d.templateParams.slice(0, templateVariables(cloud.body)).filter((v) => v.trim()).length < templateVariables(cloud.body)) e.templateParams = 'Preencha todas as variáveis do modelo.';
     } else if (!d.body.trim()) e.body = 'Escreva a mensagem.';
   }
-  if (step === 3 && d.when === 'later' && (!d.scheduledAt || new Date(d.scheduledAt).getTime() < Date.now())) e.scheduledAt = 'Escolha uma data e hora futuras.';
+  if (step === 3 && initial?.status !== 'paused' && d.when === 'later' && (!d.scheduledAt || new Date(d.scheduledAt).getTime() < Date.now())) e.scheduledAt = 'Escolha uma data e hora futuras.';
   if (step === 3 && d.useWindow && (!d.windowStart || !d.windowEnd)) e.windowEnd = 'Informe o início e o fim.';
   return e;
 }
@@ -112,6 +112,8 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
   const [id, setId] = useState<string | null>(initial?.id ?? null);
   const [step, setStep] = useState(0);
   const [done, setDone] = useState<number>(initial ? 3 : 0);
+  /** Campanha pausada: dá para mudar tudo (menos o canal); a fila acompanha o público novo. */
+  const paused = initial?.status === 'paused';
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<ApiError | null>(null);
@@ -238,6 +240,20 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
     setBusy(start ? 'start' : 'save');
     const cid = await save();
     if (!cid) { setBusy(null); return; }
+    if (paused) {
+      // Pausada: salva e, se pedido, retoma de onde parou.
+      if (start) {
+        try {
+          await api('POST', `/api/v1/campaigns/${cid}/resume`);
+        } catch (e) {
+          setErr(e instanceof ApiError ? e : new ApiError(0, 'error', 'Salvo, mas não foi possível retomar.'));
+          setBusy(null);
+          return;
+        }
+      }
+      window.location.href = `/campanhas/${cid}?${start ? 'retomada' : 'editada'}=1`;
+      return;
+    }
     if (start) {
       try {
         await api('POST', `/api/v1/campaigns/${cid}/start`, { scheduledAt: d.when === 'later' ? new Date(d.scheduledAt).toISOString() : null });
@@ -298,7 +314,8 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
             <Field label="Nome *" value={d.name} onChange={(e) => set({ name: e.target.value })} placeholder="Ex.: Campanha Black Friday 2026" error={fieldErr('name')} maxLength={120} />
             <Textarea label="Descrição" value={d.description} onChange={(e) => set({ description: e.target.value })} rows={4}
               placeholder="Descreva brevemente o objetivo desta campanha…" hint="Opcional" maxLength={1000} />
-            <Select label="Tipo de Campanha *" value={d.channel} onChange={(e) => set({ channel: e.target.value as CampaignChannel, accountId: '' })} error={fieldErr('channel')} className="max-w-xs">
+            {paused ? <Alert tone="info">Campanha pausada: dá para mudar o público, a mensagem, a conta, o ritmo e o resto. Quem já recebeu não muda; quem saiu do público deixa de receber e quem entrou vai para a fila. O canal não muda (para outro canal, duplique a campanha).</Alert> : null}
+            <Select label="Tipo de Campanha *" value={d.channel} disabled={paused} onChange={(e) => set({ channel: e.target.value as CampaignChannel, accountId: '' })} error={fieldErr('channel')} className="max-w-xs">
               <option value="">Selecione o tipo</option>
               <option value="whatsapp">WhatsApp</option>
               <option value="email">E-mail</option>
@@ -554,7 +571,7 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
               </label>
             ) : isVoice ? <p className="text-[13px] text-muted">Ligações seguem o horário escolhido acima (recomendado: dias úteis, das 9h às 20h). Ofereça uma tecla de descadastro para quem não quer mais receber.</p>
               : <p className="text-[13px] text-muted">Os e-mails saem com o link para a pessoa sair da lista, como pede a LGPD.</p>}
-            <fieldset className="flex flex-col gap-2">
+            {paused ? null : <fieldset className="flex flex-col gap-2">
               <legend className="mb-1.5 text-[13px] font-medium">Quando enviar</legend>
               <label className="flex min-h-11 items-center gap-2 text-sm">
                 <input type="radio" name="quando" checked={d.when === 'now'} onChange={() => set({ when: 'now' })} className="size-[18px] accent-[var(--primary)]" />Assim que aprovar
@@ -563,7 +580,7 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
                 <input type="radio" name="quando" checked={d.when === 'later'} onChange={() => set({ when: 'later' })} className="size-[18px] accent-[var(--primary)]" />Agendar
               </label>
               {d.when === 'later' ? <Field label="Data e hora" type="datetime-local" value={d.scheduledAt} onChange={(e) => set({ scheduledAt: e.target.value })} error={fieldErr('scheduledAt')} className="max-w-xs" /> : null}
-            </fieldset>
+            </fieldset>}
           </>
         ) : null}
 
@@ -585,7 +602,7 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
             ) : null}
             <dt className={`text-muted ${isVoice ? 'hidden' : ''}`}>Mensagem</dt><dd className={`whitespace-pre-wrap ${isVoice ? 'hidden' : ''}`}>{chosenFlow ? `Fluxo ${chosenFlow.name}` : chosen ? `Modelo ${chosen.name}: ${fillTemplate(chosen.body, d.templateParams)}` : d.body}</dd>
             <dt className="text-muted">Ritmo</dt><dd>{d.perMinute} por minuto{d.useWindow ? `, das ${d.windowStart} às ${d.windowEnd}` : ''}</dd>
-            <dt className="text-muted">Quando</dt><dd>{d.when === 'later' && d.scheduledAt ? dateTime.format(new Date(d.scheduledAt)) : 'Assim que aprovar'}</dd>
+            <dt className="text-muted">Quando</dt><dd>{paused ? 'Pausada: continua de onde parou ao retomar' : d.when === 'later' && d.scheduledAt ? dateTime.format(new Date(d.scheduledAt)) : 'Assim que aprovar'}</dd>
           </dl>
         ) : null}
         {step === 4 && !approve ? <Alert tone="info">Quem aprova campanhas (administrador ou gestor) inicia o envio. Salve e avise essa pessoa.</Alert> : null}
@@ -597,8 +614,9 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
           <Button onClick={() => void next()} loading={busy === 'next'}>Continuar<ArrowRight size={16} aria-hidden /></Button>
         ) : (
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" loading={busy === 'save'} onClick={() => void finish(false)}><Save size={16} aria-hidden />Salvar rascunho</Button>
-            {approve ? (
+            <Button variant="secondary" loading={busy === 'save'} onClick={() => void finish(false)}><Save size={16} aria-hidden />{paused ? 'Salvar alterações' : 'Salvar rascunho'}</Button>
+            {paused && approve ? <Button loading={busy === 'start'} onClick={() => void finish(true)}><Send size={16} aria-hidden />Salvar e retomar</Button> : null}
+            {approve && !paused ? (
               <Button loading={busy === 'start'} onClick={() => void finish(true)}>
                 {d.when === 'later' ? <><CalendarClock size={16} aria-hidden />Agendar envio</> : <><Send size={16} aria-hidden />Enviar agora</>}
               </Button>

@@ -282,7 +282,13 @@ export class CampaignsService {
   async update(actor: Actor, id: string, b: CampaignInput) {
     return this.db.app(tenantCtx(actor), async (q) => {
       const cur = await this.row(q, id);
-      if (cur.status !== 'draft' && cur.status !== 'scheduled') throw Problem.conflict('Só dá para editar a campanha antes de o envio começar.');
+      if (cur.status === 'sending') throw Problem.conflict('Pause a campanha para editar.');
+      if (cur.status !== 'draft' && cur.status !== 'scheduled' && cur.status !== 'paused') throw Problem.conflict('A campanha já terminou.');
+      const prepared = (await q.query<{ prepared_at: Date | null }>('select prepared_at from campaigns where id = $1 for update', [id])).rows[0]!.prepared_at;
+      // Depois que o envio começou, o canal não muda (a fila já tem telefones ou e-mails): para outro canal, duplique.
+      if (prepared && b.channel !== cur.channel) {
+        throw Problem.badRequest('O canal não muda depois que o envio começou.', [{ field: 'channel', message: 'Para usar outro canal, duplique a campanha.' }]);
+      }
       await this.checkAccount(q, b.channel, b.accountId);
       await this.checkVoice(q, b);
       await this.checkFlow(q, b);
@@ -294,9 +300,40 @@ export class CampaignsService {
                 per_minute = $9, window_start = $10, window_end = $11, opt_out_hint = $12, template_id = $13, template_params = $14, flow_id = $15,
                 window_days = $16, max_per_hour = $17, max_per_day = $18, pause_at = $19, success_tag_id = $20,
                 voice_provider_id = $21, file_id = $22, voice = $23 where id = $1`, [id, ...this.values(b)]);
-      return this.row(q, id);
+      let queue: { added: number; removed: number } | null = null;
+      if (prepared) queue = await this.resyncQueue(q, id, b.audience as Audience, b.channel as Channel);
+      await audit(q, actor, 'campaign.updated', 'campaign', id, { status: cur.status, ...(queue ?? {}) });
+      return { ...(await this.row(q, id)), queue };
     });
   }
+
+  /**
+   * Campanha pausada com o público mudado: quem ainda não recebeu e saiu do
+   * público fica de fora; quem entrou vai para a fila. Quem já recebeu não muda.
+   */
+  private async resyncQueue(q: Q, id: string, au: Audience, channel: Channel): Promise<{ added: number; removed: number }> {
+    const a = { ...au, tagIds: au.tagIds ?? [], excludeTagIds: au.excludeTagIds ?? [], ownerIds: au.ownerIds ?? [],
+      teamIds: au.teamIds ?? [], sources: au.sources ?? [], contactIds: au.contactIds ?? [], consentOnly: !!au.consentOnly };
+    // Público de agora (os elegíveis), montado de novo em cada passo.
+    const run = (sql: (aud: string, cid: string) => string) => {
+      const p = new Params();
+      const aud = `select a.id as contact_id, a.address from (${audienceSql(p, a, channel)}) a where ${eligibleSql(p, a.consentOnly, channel)}`;
+      const cid = p.add(id);
+      return q.query(sql(aud, cid), p.values);
+    };
+    const removed = (await run((aud, cid) =>
+      `update campaign_recipients r set status = 'skipped', reason = 'Saiu do público ao editar a campanha.'
+        where r.campaign_id = ${cid} and r.status = 'pending' and r.contact_id not in (select contact_id from (${aud}) x)`)).rowCount ?? 0;
+    // Voltou ao público depois de ter saído numa edição anterior: volta para a fila.
+    const back = (await run((aud, cid) =>
+      `update campaign_recipients r set status = 'pending', reason = null, address = t.address from (${aud}) t
+        where r.campaign_id = ${cid} and r.contact_id = t.contact_id and r.status = 'skipped' and r.reason = 'Saiu do público ao editar a campanha.'`)).rowCount ?? 0;
+    const added = (await run((aud, cid) =>
+      `insert into campaign_recipients (tenant_id, campaign_id, contact_id, address)
+       select app.tenant_id(), ${cid}, t.contact_id, t.address from (${aud}) t on conflict (campaign_id, contact_id) do nothing`)).rowCount ?? 0;
+    return { added: added + back, removed };
+  }
+
 
   /**
    * Ritmo e limites a qualquer momento (também durante o envio): por minuto,
