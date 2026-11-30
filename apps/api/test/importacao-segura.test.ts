@@ -295,6 +295,24 @@ describe('Campos obrigatórios ao marcar ganho', () => {
     assert.equal((await admin.put('/api/v1/pipelines/won-requirements', { requiredFields: [] })).status, 200);
   });
 
+  test('"não sei agora" fecha sem o aniversário e cria a tarefa; opção repetida (acento/maiúscula) não entra', async () => {
+    const pl = await admin.post('/api/v1/pipelines', { name: 'Aniversário depois' });
+    const won = (pl.body.stages as { id: string; kind: string }[]).find((s) => s.kind === 'won')!;
+    assert.equal((await admin.put('/api/v1/pipelines/won-requirements', { requiredFields: ['contact_birthday'] })).status, 200);
+    const cli = await contact({ firstName: 'Sem', lastName: 'Data' });
+    const d = await admin.post('/api/v1/deals', { pipelineId: pl.body.id, title: 'Sem data', contactId: cli });
+    assert.equal((await admin.post(`/api/v1/deals/${d.body.id}/move`, { stageId: won.id })).status, 422);
+    const ok = await admin.post(`/api/v1/deals/${d.body.id}/move`, { stageId: won.id, fields: { birthdayLater: true } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    const t = await f.admin.query<{ title: string }>("select title from activities where deal_id = $1 and type = 'task'", [d.body.id]);
+    assert.deepEqual(t.rows.map((r) => r.title), ['Atualizar o aniversário de Sem Data']);
+    assert.equal((await admin.put('/api/v1/pipelines/won-requirements', { requiredFields: [] })).status, 200);
+    const fld = await admin.post('/api/v1/custom-fields', { entity: 'deal', key: 'adm_teste', label: 'Adm teste', type: 'select', options: [{ value: 'porto', label: 'Porto Seguro' }] });
+    const dup = await admin.patch(`/api/v1/custom-fields/${fld.body.id}`, { options: [{ value: 'porto', label: 'Porto Seguro' }, { value: 'porto_2', label: 'porto  SEGURO' }] });
+    assert.equal(dup.status, 422);
+    assert.match(dup.body.errors[0].message, /já existe como "Porto Seguro"/);
+  });
+
   test('campo de texto vira lista de opções (os textos já gravados viram opções)', async () => {
     const fld = await admin.post('/api/v1/custom-fields', { entity: 'deal', key: 'objetivo', label: 'Objetivo da compra', type: 'text' });
     assert.equal(fld.status, 201);
@@ -308,6 +326,13 @@ describe('Campos obrigatórios ao marcar ganho', () => {
     const more = await admin.patch(`/api/v1/custom-fields/${fld.body.id}`, { options: [...conv.body.options, { value: 'investimento', label: 'Investimento' }] });
     assert.equal(more.body.options.length, 2);
     assert.equal((await admin.patch(`/api/v1/custom-fields/${fld.body.id}`, { type: 'select' })).status, 200, 'já é lista: nada muda');
+    // Sem nenhum texto gravado: vira lista vazia, para cadastrar as opções depois.
+    const empty = await admin.post('/api/v1/custom-fields', { entity: 'deal', key: 'adm_vazia', label: 'Administradora', type: 'text' });
+    const ev = await admin.patch(`/api/v1/custom-fields/${empty.body.id}`, { type: 'select' });
+    assert.equal(ev.status, 200, JSON.stringify(ev.body));
+    assert.deepEqual([ev.body.type, ev.body.options], ['select', []]);
+    const add = await admin.patch(`/api/v1/custom-fields/${empty.body.id}`, { options: [{ value: 'yamaha', label: 'Yamaha' }] });
+    assert.equal(add.status, 200, JSON.stringify(add.body));
     const num = await admin.post('/api/v1/custom-fields', { entity: 'deal', key: 'parcelas', label: 'Parcelas', type: 'number' });
     assert.equal((await admin.patch(`/api/v1/custom-fields/${num.body.id}`, { type: 'select' })).status, 422);
   });

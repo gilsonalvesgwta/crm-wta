@@ -62,7 +62,7 @@ const CARD = `
          < now() - make_interval(days => coalesce(s.rotting_days, (select pl.stale_days from pipelines pl where pl.id = d.pipeline_id)))) as rotting,
   floor(extract(epoch from now() - greatest(d.stage_entered_at, coalesce(d.last_activity_at, d.stage_entered_at))) / 86400)::int as "idleDays"`;
 
-type StageFields = { valueCents?: number; custom?: Record<string, unknown>; contactBirthday?: { day: number; month: number; year?: number | null } };
+type StageFields = { valueCents?: number; custom?: Record<string, unknown>; contactBirthday?: { day: number; month: number; year?: number | null }; birthdayLater?: boolean };
 type MoveInput = { stageId: string; pipelineId?: string; reasonId?: string | null; note?: string | null; closedAt?: string | null; fields?: StageFields };
 
 type DealRow = {
@@ -461,7 +461,8 @@ export class DealsService {
         throw err;
       }
       if (input.fields) await this.applyStageFields(q, actor, id, cur, input.fields);
-      const missing = opts.ignoreRequirements ? [] : await this.missingFor(q, id, to.id, { closedAt: input.closedAt });
+      const missing = opts.ignoreRequirements ? [] : (await this.missingFor(q, id, to.id, { closedAt: input.closedAt }))
+        .filter((m) => !(input.fields?.birthdayLater && m.field === 'contactBirthday'));
       if (missing.length) {
         throw new Problem(422, `A etapa "${to.name}" exige campos que faltam.`, 'stage-requirements', undefined, missing);
       }
@@ -489,6 +490,15 @@ export class DealsService {
       if (!validBirthday(b.day, b.month, b.year ?? null)) throw Problem.badRequest('Data inválida.', [{ field: 'contactBirthday', message: 'Aniversário inválido.' }]);
       await q.query('update contacts set birth_day = $2, birth_month = $3, birth_year = $4 where id = $1', [cur.contact_id, b.day, b.month, b.year ?? null]);
       await timeline(q, actor, 'contact.updated', { contactId: cur.contact_id, dealId: id }, { fields: ['birthday'] });
+    } else if (f.birthdayLater && cur.contact_id) {
+      // Fechou sem o aniversário: fica uma tarefa para completar o cadastro.
+      const c = (await q.query<{ name: string; birth_day: number | null }>('select name, birth_day from contacts where id = $1', [cur.contact_id])).rows[0];
+      if (c && !c.birth_day) {
+        await q.query(
+          `insert into activities (tenant_id, type, title, description, starts_at, all_day, owner_membership_id, contact_id, deal_id)
+           values (app.tenant_id(), 'task', $1, $2, (current_date + 3)::timestamptz, true, $3, $4, $5)`,
+          [`Atualizar o aniversário de ${c.name}`.slice(0, 200), 'Negócio fechado sem a data de aniversário do cliente.', actor.membershipId, cur.contact_id, id]);
+      }
     }
   }
 
