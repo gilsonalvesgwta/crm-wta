@@ -19,6 +19,12 @@ import { memberJson } from './fields.js';
 import { FilesService } from './files.service.js';
 import { RecordsService } from './records.service.js';
 
+/** Nome de perfil que serve para o contato: não vazio, não "sem nome"/"Cliente", com letras (nome de empresa vale). */
+function usableName(raw: string): boolean {
+  const why = nameProblem(raw);
+  return why !== 'vazio' && why !== 'sem nome' && why !== 'sem letras' && !/^[+\d\s().-]+$/.test(raw.trim());
+}
+
 export type SendInput = {
   accountId: string; to?: string | null; text?: string | null; subject?: string | null;
   /** WhatsApp oficial: modelo aprovado e os valores de {{1}}, {{2}}… */
@@ -562,7 +568,7 @@ export class MessagesService {
     this.nameLookups.set(key, Date.now());
     if (this.nameLookups.size > 5000) this.nameLookups.delete(this.nameLookups.keys().next().value!);
     const name = await this.evo.profileName(instance, toEvolutionNumber(e164)).catch(() => null);
-    if (!name || nameProblem(name)) return null;
+    if (!name || !usableName(name)) return null;
     return this.db.app(ctx, async (q) => {
       const changed = await enrichContact(q, c, { name });
       if (!changed.length) return null;
@@ -617,7 +623,7 @@ export class MessagesService {
       let contactId = await this.contactByPhone(q, ev.e164);
       let created = false;
       // Nome do perfil do WhatsApp (só o da pessoa, não o nosso), limpo e dividido em nome e sobrenome.
-      const profile = !ev.fromMe && ev.pushName && !nameProblem(ev.pushName) ? splitName(cleanName(ev.pushName)) : null;
+      const profile = !ev.fromMe && ev.pushName && usableName(ev.pushName) ? splitName(cleanName(ev.pushName) || ev.pushName.trim()) : null;
       if (!contactId) {
         contactId = (await q.query<{ id: string }>('insert into contacts (tenant_id, first_name, last_name) values (app.tenant_id(), $1, $2) returning id',
           [profile?.first ?? ev.e164.slice(0, 100), profile?.last ?? null])).rows[0]!.id;
