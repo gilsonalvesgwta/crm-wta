@@ -162,6 +162,9 @@ describe('Velip: ctid e resultado', () => {
     assert.equal(velipPick([{ cd_status: 'NOANSWER' }, { cd_status: 'OK', dur: '9' }, { cd_status: 'BUSY' }])!.seconds, 9);
     assert.equal(velipPick([{ cd_status: 'NOANSWER', date: '2026-11-30', time_dial: '10:00:00' }, { cd_status: 'BUSY', date: '2026-11-30', time_dial: '10:30:00' }])!.status, 'busy');
     assert.equal(velipPick([]), null);
+    // Retorno real da conta (30/11): cd_amdasw "MACHINE" / "HUMAN".
+    assert.equal(parseEvent('velip', 'velip', { cd_called_status: 'OK', cd_time_sec: 60, cd_amdasw: 'MACHINE', ctid: 'd75c9d02659d43e' }).status, 'machine');
+    assert.equal(parseEvent('velip', 'velip', { cd_called_status: 'OK', cd_time_sec: 59, cd_amdasw: 'HUMAN' }).status, 'answered');
     // Como a consulta real devolve: NA (não atendeu), IK (número inexistente), OK com duração.
     assert.equal(parseEvent('velip', 'velip', { cd_status: 'NA', dur: '0' }).status, 'no_answer');
     assert.equal(parseEvent('velip', 'velip', { cd_status: 'IK', cd_amdasw: 'MA', dur: '0' }).status, 'failed');

@@ -563,7 +563,8 @@ export function parseEvent(provider: VoiceProviderKind, kind: string, raw: unkno
     const st = (str(x.cd_status) ?? str(x.status) ?? '').toUpperCase();
     const called = (str(x.cd_called_status) ?? '').toUpperCase();
     const seconds = num(x.dur ?? x.cd_time_sec ?? x.cd_dur);
-    const machine = (str(x.cd_amdasw) ?? '').toUpperCase() === 'MA';
+    // Caixa postal: "MA" na consulta (GetCallStatus) e "MACHINE" no retorno da conta; "HM"/"HUMAN" é pessoa.
+    const machine = ['MA', 'MACHINE'].includes((str(x.cd_amdasw) ?? '').toUpperCase());
     let status: CallStatus | undefined;
     if (st === 'OK' || (!st && called === 'OK')) status = machine ? 'machine' : 'answered';
     else if (st === 'NOANSWER' || st === 'CANCEL' || st === 'NAE' || st === 'NA' || (!st && called === 'NA')) status = 'no_answer';
