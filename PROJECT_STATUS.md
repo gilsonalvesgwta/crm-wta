@@ -14,6 +14,7 @@ Atualizado em 9 de novembro de 2026.
 
 - Problema na primeira campanha real: com novas tentativas (`repeat`) a Velip não devolve o `cd_id`, guarda só 15 caracteres do `ctid` e não chamou o endereço de retorno; o CRM encerrava as ligações como falha depois do prazo, sem "atendeu" e sem o WhatsApp de quem atendeu.
 - Correção: `ctid` de 15 caracteres; ligação achada pelo começo do identificador (retorno da conta e consulta); consulta da lista de ligações da Velip (`GetCallStatus` por data, uma vez a cada 5 minutos por conta, tentativas agrupadas por `ctid`: vale a atendida); leitura do formato do manual (`cd_called_status`, `cd_time_sec`, `cd_resp1`); "Buscar os resultados na operadora" no relatório reabre as encerradas sem aviso (WhatsApp/SMS atrasado só se marcado).
+- A consulta da Velip devolve o `ctid` com 30 caracteres (a tela mostra 15): a ligação é achada pelos 13 primeiros dígitos do identificador.
 - Cartões da campanha de voz: "Não atenderam" (não atendeu/ocupado), "Aguardando resultado" e "Falha na ligação" separados.
 - WhatsApp de depois da ligação (atendeu, não atendeu, tecla) vai para uma fila: no máximo um a cada 10 segundos por WhatsApp e só dentro do horário da campanha (migração 0038, só acrescenta). "Junto da ligação" segue no ritmo das ligações.
 - Recomendado: "URL de retorno" e "URL atendimento" da Velip com o endereço da conta mostrado em Configurações › Canais › Ligações.

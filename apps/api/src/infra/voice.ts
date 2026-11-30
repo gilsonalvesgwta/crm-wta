@@ -141,9 +141,16 @@ export function ctidKey(ctid: string): string | null {
   return /^t?[0-9a-f]{12,32}$/.test(k) ? k : null;
 }
 
-/** Chaves possíveis de um destinatário na Velip: o ctid novo (15 dígitos) e o antigo (15 caracteres com hífens). */
+/**
+ * Quantos dígitos do identificador comparar: a Velip devolve o ctid cortado
+ * (15 ou 30 caracteres, conforme a tela ou a consulta), então a ligação é achada
+ * pelos 13 primeiros dígitos, que existem em todas as formas.
+ */
+export const CTID_MATCH = 13;
+
+/** Chave de um destinatário para achar a ligação na Velip. */
 export function recipientCtidKeys(id: string): string[] {
-  return [...new Set([id.replace(/-/g, '').slice(0, 15), id.slice(0, 15).replace(/-/g, '')])];
+  return [id.replace(/-/g, '').slice(0, CTID_MATCH)];
 }
 
 /** Data de hoje (ou de N dias atrás) em Brasília, "AAAA-MM-DD". */
@@ -195,6 +202,9 @@ async function velipCall(acc: VoiceAccount, q: CallRequest, o: VoiceOptions): Pr
     throw new VoiceError('Campanha sem áudio nem texto falado.');
   }
   if (acc.config.callerId) body.callerid = digitsOf(acc.config.callerId);
+  // Caixa postal: a Velip liga o detector quando recebe o áudio para a secretária eletrônica (amd);
+  // usamos o mesmo áudio, para o recado ficar gravado, e o resultado vem como "caixa postal".
+  if (q.machineDetection && q.providerAudioId && !x.tts?.text) body.amd = q.providerAudioId;
   if (x.transfer?.to) {
     // Transferência: com tecla (type 2 + dtmfconf) ou direto ao atender (type 3).
     body.dest2 = x.transfer.to.replace(/[^\dA-Za-z]/g, '');

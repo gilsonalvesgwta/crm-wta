@@ -148,7 +148,9 @@ describe('Velip: ctid e resultado', () => {
     const id = 'dd5b3ea9-66cf-45dc-b752-ff44ef1688a4';
     assert.equal(velipCtid(id), 'dd5b3ea966cf45d');
     assert.equal(velipCtid(`t-${id}`), 'tdd5b3ea966cf45');
-    assert.deepEqual(recipientCtidKeys(id), ['dd5b3ea966cf45d', 'dd5b3ea966cf4']);
+    assert.deepEqual(recipientCtidKeys(id), ['dd5b3ea966cf4']);
+    // A consulta da Velip devolve o ctid com 30 caracteres; a tela, com 15: os dois começam igual.
+    assert.equal(ctidKey('dd5b3ea9-66cf-45dc-b752-ff44ef')!.slice(0, 13), 'dd5b3ea966cf4');
     assert.equal(ctidKey('dd5b3ea9-66cf-4'), 'dd5b3ea966cf4');
     assert.equal(ctidKey('qualquer'), null);
     // Retorno no formato do manual.
@@ -160,5 +162,9 @@ describe('Velip: ctid e resultado', () => {
     assert.equal(velipPick([{ cd_status: 'NOANSWER' }, { cd_status: 'OK', dur: '9' }, { cd_status: 'BUSY' }])!.seconds, 9);
     assert.equal(velipPick([{ cd_status: 'NOANSWER', date: '2026-11-30', time_dial: '10:00:00' }, { cd_status: 'BUSY', date: '2026-11-30', time_dial: '10:30:00' }])!.status, 'busy');
     assert.equal(velipPick([]), null);
+    // Como a consulta real devolve: NA (não atendeu), IK (número inexistente), OK com duração.
+    assert.equal(parseEvent('velip', 'velip', { cd_status: 'NA', dur: '0' }).status, 'no_answer');
+    assert.equal(parseEvent('velip', 'velip', { cd_status: 'IK', cd_amdasw: 'MA', dur: '0' }).status, 'failed');
+    assert.equal(velipPick([{ cd_status: 'NA', dur: '0' }, { cd_status: 'OK', cd_amdasw: 'ND', dur: '56' }])!.seconds, 56);
   });
 });
