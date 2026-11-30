@@ -61,7 +61,7 @@ export function VoicePanel() {
                     <details className="mt-1 text-[13px]">
                       <summary className="cursor-pointer text-muted">Configurar os retornos na Velip (recomendado)</summary>
                       <div className="mt-1.5 flex flex-col gap-1.5 rounded-[8px] bg-surface-2 p-2.5">
-                        <p>Para o resultado de cada ligação chegar na hora (atendeu, tempo, tecla), cole este endereço no painel da Velip em <strong>Integrações › Retornos webhook</strong>, nos campos <strong>URL de retorno</strong> e <strong>URL atendimento</strong> (formato JSON, método POST). Sem isso, o CRM busca os resultados na Velip a cada poucos minutos.</p>
+                        <p>Para o resultado de cada ligação chegar na hora (atendeu, tempo, tecla), cole este endereço no painel da Velip em <strong>Integrações › Retornos webhook</strong>, nos campos <strong>URL de retorno</strong> e <strong>URL atendimento</strong> (formato JSON, método POST). O CRM não manda outro endereço na ligação, como orienta a Velip. Sem isso, o CRM busca os resultados na Velip a cada poucos minutos.</p>
                         <code className="break-all rounded bg-surface px-2 py-1 text-[12px]">{p.accountUrl}</code>
                         <Button variant="ghost" className="self-start" onClick={() => void navigator.clipboard?.writeText(p.accountUrl!).catch(() => undefined)}>Copiar endereço</Button>
                         <p className="text-muted">Se a Velip pedir, cadastre o IP do servidor do CRM em <strong>Integrações › IPs autorizados</strong> (a consulta da lista de ligações vem dele).</p>

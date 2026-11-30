@@ -17,6 +17,7 @@ Atualizado em 9 de novembro de 2026.
 - A consulta da Velip devolve o `ctid` com 30 caracteres (a tela mostra 15): a ligação é achada pelos 13 primeiros dígitos do identificador.
 - A resposta das operadoras era cortada em 20 mil caracteres; a lista de ligações da Velip (centenas de ligações, mais de 150 mil caracteres) virava lista vazia. Agora a resposta é lida inteira.
 - "Buscar os resultados na operadora" também corrige ligações encerradas como não atendidas quando a Velip registrou uma tentativa atendida (fica sempre disponível nas campanhas da Velip); a página da campanha de voz se atualiza sozinha enquanto há ligações aguardando resultado.
+- Orientação do suporte da Velip (30/11): com as URLs cadastradas no painel, não mandar o `rurl` na requisição. O CRM deixou de mandar (só manda se a conta tiver `perCallReturn = 1`); o retorno chega pela URL da conta e a ligação de teste também é reconhecida por ela.
 - Cartões da campanha de voz: "Não atenderam" (não atendeu/ocupado), "Aguardando resultado" e "Falha na ligação" separados.
 - WhatsApp de depois da ligação (atendeu, não atendeu, tecla) vai para uma fila: no máximo um a cada 10 segundos por WhatsApp e só dentro do horário da campanha (migração 0038, só acrescenta). "Junto da ligação" segue no ritmo das ligações.
 - Recomendado: "URL de retorno" e "URL atendimento" da Velip com o endereço da conta mostrado em Configurações › Canais › Ligações.
