@@ -99,3 +99,7 @@ export function pageOf(page: number, pageSize: number): { limit: number; offset:
 export function likeEscape(s: string): string {
   return s.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
+
+/** Etiquetas de quem recebeu a campanha: a lista nova ou, nas campanhas antigas, a única etiqueta. */
+export const SUCCESS_TAGS = (k: string) =>
+  `(case when cardinality(${k}.success_tag_ids) > 0 then ${k}.success_tag_ids else array_remove(array[${k}.success_tag_id], null) end)`;

@@ -18,6 +18,8 @@ export const audience = z.object({
   /** any: tem alguma das etiquetas; all: tem todas. */
   tagMode: z.enum(['any', 'all']).default('any'),
   excludeTagIds: ids,
+  /** any: tira quem tem alguma das etiquetas; all: tira só quem tem todas. */
+  excludeTagMode: z.enum(['any', 'all']).default('any'),
   /** Inclui quem tem negócio em algum destes funis/etapas. */
   deals: z.array(dealGroup).max(10).default([]),
   /** Tira quem tem negócio em algum destes funis/etapas. */
@@ -31,7 +33,7 @@ export const audience = z.object({
   createdFrom: day,
   createdTo: day,
   consentOnly: z.boolean().default(false),
-}).default({ tagIds: [], tagMode: 'any', excludeTagIds: [], deals: [], excludeDeals: [], ownerIds: [], teamIds: [], sources: [], contactIds: [], consentOnly: false });
+}).default({ tagIds: [], tagMode: 'any', excludeTagIds: [], excludeTagMode: 'any', deals: [], excludeDeals: [], ownerIds: [], teamIds: [], sources: [], contactIds: [], consentOnly: false });
 export type Audience = z.infer<typeof audience>;
 
 /** O que acontece quando a pessoa aperta uma tecla na ligação. */
@@ -118,6 +120,8 @@ export const campaignBody = z.object({
   pauseAt: z.string().datetime({ offset: true, message: 'Data e hora inválidas.' }).nullable().optional(),
   /** Etiqueta posta em quem recebeu com sucesso. */
   successTagId: uuid.nullable().optional(),
+  /** Várias etiquetas para quem recebeu/atendeu (substitui successTagId). */
+  successTagIds: z.array(uuid).max(10).optional(),
   /** Voz: operadora escolhida, áudio (da biblioteca) e opções. */
   voiceProviderId: uuid.nullable().optional(),
   audioFileId: uuid.nullable().optional(),
@@ -144,7 +148,7 @@ export const paceBody = z.object({
 }).refine((v) => !!v.windowStart === !!v.windowEnd, { message: 'Informe o início e o fim da janela.', path: ['windowEnd'] });
 
 /** Etiqueta de quem recebeu com sucesso (vale também para quem já recebeu). */
-export const successTagBody = z.object({ tagId: uuid.nullable() });
+export const successTagBody = z.object({ tagId: uuid.nullable().optional(), tagIds: z.array(uuid).max(10).optional() });
 
 /** Corrigir o texto com a campanha pausada ou agendada. */
 export const contentBody = z.object({

@@ -115,6 +115,17 @@ export class CampaignsController {
     return this.svc.setContent(a, id(i), parse(contentBody, b));
   }
 
+  /** Relatório da campanha de voz (atenderam, ouviram até o final, desligaram cedo, teclas). */
+  @Require('campaigns:view')
+  @Get(':id/voice-report')
+  voiceReport(@CurrentActor() a: Actor, @Param('id') i: string, @Query() q: unknown) {
+    const f = parse(z.object({
+      early: z.coerce.number().int().min(1).max(120).default(5),
+      duration: z.coerce.number().int().min(1).max(600).optional(),
+    }), q ?? {});
+    return this.svc.voiceReport(a, id(i), { early: f.early, messageSeconds: f.duration ?? null });
+  }
+
   /** Quem ainda vai receber e tem nome estranho no cadastro. */
   @Require('campaigns:view')
   @Get(':id/odd-names')
@@ -126,7 +137,8 @@ export class CampaignsController {
   @Require('campaigns:edit')
   @Patch(':id/success-tag')
   successTag(@CurrentActor() a: Actor, @Param('id') i: string, @Body() b: unknown) {
-    return this.svc.setSuccessTag(a, id(i), parse(successTagBody, b).tagId);
+    const v = parse(successTagBody, b);
+    return this.svc.setSuccessTag(a, id(i), v.tagIds ?? (v.tagId ? [v.tagId] : []));
   }
 
   /** Ritmo e limites a qualquer momento (também durante o envio). */

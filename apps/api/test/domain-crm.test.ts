@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { occurrences, toZoned, validateRecurrence } from '../src/domain/recurrence.js';
 import { domainOf, normalizeEmail, normalizePhone, validBirthday } from '../src/domain/contact-data.js';
 import { applyCustomFields, type FieldDef } from '../src/domain/custom-fields.js';
+import { buildVoiceReport } from '../src/domain/voice-report.js';
+import { retryUntil, ttsSeconds } from '../src/crm/voice.service.js';
 import { decodeCsv, parseCsvText, suggestMapping } from '../src/crm/import-export.service.js';
 
 const far = new Date('2100-01-01T00:00:00Z');
@@ -109,5 +111,33 @@ describe('CSV', () => {
     assert.deepEqual(suggestMapping(['Nome', 'E-mail', 'Celular', 'CPF', 'Plano'], 'contacts', [{ key: 'plano', label: 'Plano' }]),
       { Nome: 'fullName', 'E-mail': 'email', Celular: 'phone', CPF: 'taxId', Plano: 'custom.plano' });
     assert.deepEqual(suggestMapping(['Empresa', 'CNPJ'], 'organizations', []), { Empresa: 'name', CNPJ: 'taxId' });
+  });
+});
+
+describe('relatório de voz', () => {
+  const counts = { total: 10, called: 8, inProgress: 0, answered: 5, machine: 1, noAnswer: 2, busy: 0, failed: 0, notCalled: 2, pressed: 1, whatsappSent: 0, smsSent: 2 };
+  test('ouviram até o final, desligaram cedo, retenção e faixas', () => {
+    const r = buildVoiceReport(counts, [2, 4, 15, 29, 30], [{ key: '1', count: 1 }], { messageSeconds: 30, messageEstimated: false, earlySeconds: 5 });
+    assert.equal(r.listenedAll, 2, 'tolerância de 1 s');
+    assert.equal(r.hungUpEarly, 2);
+    assert.equal(r.withSeconds, 5);
+    assert.equal(r.medianSeconds, 15);
+    assert.equal(r.avgSeconds, 16);
+    assert.deepEqual(r.retention[0], { second: 0, count: 5 });
+    assert.deepEqual(r.retention.at(-1), { second: 30, count: 2 });
+    assert.equal(r.buckets.find((b) => b.label === 'Até 5 s')!.count, 2);
+    assert.equal(r.buckets.find((b) => b.label === '30 a 60 s')!.count, 1);
+  });
+  test('sem duração da mensagem: não calcula "até o final"', () => {
+    const r = buildVoiceReport(counts, [], [], { messageSeconds: null, messageEstimated: false, earlySeconds: 5 });
+    assert.equal(r.listenedAll, null);
+    assert.deepEqual(r.retention, []);
+    assert.equal(r.avgSeconds, null);
+  });
+  test('prazo das novas tentativas e duração do texto falado', () => {
+    const sent = new Date('2026-11-30T12:00:00Z');
+    assert.equal(retryUntil({ retries: { times: 2, everyMinutes: 30 } } as never, sent)!.toISOString(), '2026-11-30T13:10:00.000Z');
+    assert.equal(retryUntil({ retries: null } as never, sent), null);
+    assert.equal(ttsSeconds('a'.repeat(140)), 11);
   });
 });

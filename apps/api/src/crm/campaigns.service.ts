@@ -12,9 +12,10 @@ import { memberJson } from './fields.js';
 import { MessagesService } from './messages.service.js';
 import { IgFlowEngine } from './ig-flows.engine.js';
 import { graphSchema, nextNode, triggerOf } from '../domain/flows.js';
-import { Params } from './sql.js';
+import { Params, SUCCESS_TAGS } from './sql.js';
 import { cleanFirstName, cleanName, nameProblem } from '../domain/names.js';
 import { VoiceService } from './voice.service.js';
+import { buildVoiceReport } from '../domain/voice-report.js';
 import { PROVIDER_FIELDS, VoiceError, type VoiceProviderKind } from '../infra/voice.js';
 
 type Channel = 'whatsapp' | 'email' | 'voice';
@@ -41,6 +42,11 @@ const STATS = (alias: string) => `(
       select 1 from messages i where i.contact_id = r.contact_id and i.channel = ${alias}.channel and i.direction = 'in' and i.created_at > r.sent_at)))
   from campaign_recipients r left join messages m on m.id = r.message_id where r.campaign_id = ${alias}.id)`;
 
+/** Lista de etiquetas pedida (a nova, ou a única do formato antigo), sem repetir. */
+function successList(b: { successTagIds?: string[]; successTagId?: string | null }): string[] {
+  return [...new Set(b.successTagIds ?? (b.successTagId ? [b.successTagId] : []))].slice(0, 10);
+}
+
 const COLUMNS = `
   k.id, k.name, k.description, k.channel, k.status, k.audience, k.channel_account_id as "accountId",
   (select json_build_object('id', a.id, 'name', a.name, 'kind', a.kind, 'address', a.address, 'status', a.status)
@@ -48,7 +54,10 @@ const COLUMNS = `
   k.subject, k.body, k.body_variants as "bodyVariants", k.per_minute as "perMinute", to_char(k.window_start, 'HH24:MI') as "windowStart",
   to_char(k.window_end, 'HH24:MI') as "windowEnd", k.window_days as "windowDays", k.max_per_hour as "maxPerHour", k.max_per_day as "maxPerDay",
   k.pause_at as "pauseAt", k.success_tag_id as "successTagId",
-  (select json_build_object('id', g.id, 'name', g.name, 'color', g.color) from tags g where g.id = k.success_tag_id) as "successTag", k.opt_out_hint as "optOutHint", k.scheduled_at as "scheduledAt",
+  (select json_build_object('id', g.id, 'name', g.name, 'color', g.color) from tags g where g.id = k.success_tag_id) as "successTag",
+  (select coalesce(array_agg(g.id order by array_position(${SUCCESS_TAGS('k')}, g.id)), '{}') from tags g where g.id = any(${SUCCESS_TAGS('k')})) as "successTagIds",
+  (select coalesce(json_agg(json_build_object('id', g.id, 'name', g.name, 'color', g.color) order by array_position(${SUCCESS_TAGS('k')}, g.id)), '[]')
+     from tags g where g.id = any(${SUCCESS_TAGS('k')})) as "successTags", k.opt_out_hint as "optOutHint", k.scheduled_at as "scheduledAt",
   k.started_at as "startedAt", k.finished_at as "finishedAt", k.last_error as "lastError",
   ${memberJson('k.created_by')} as "createdBy", ${memberJson('k.started_by')} as "startedBy",
   k.created_at as "createdAt", k.updated_at as "updatedAt", ${STATS('k')} as stats,
@@ -73,7 +82,11 @@ function audienceSql(p: Params, a: Audience, channel: Channel): string {
       ? `(select count(distinct ct.tag_id) from contact_tags ct where ct.contact_id = c.id and ct.tag_id = any(${p.add(a.tagIds)}::uuid[])) = ${p.add(new Set(a.tagIds).size)}`
       : `exists (select 1 from contact_tags ct where ct.contact_id = c.id and ct.tag_id = any(${p.add(a.tagIds)}::uuid[]))`);
   }
-  if (a.excludeTagIds.length) conds.push(`not exists (select 1 from contact_tags ct where ct.contact_id = c.id and ct.tag_id = any(${p.add(a.excludeTagIds)}::uuid[]))`);
+  if (a.excludeTagIds.length) {
+    conds.push((a.excludeTagMode ?? 'any') === 'all'
+      ? `(select count(distinct ct.tag_id) from contact_tags ct where ct.contact_id = c.id and ct.tag_id = any(${p.add(a.excludeTagIds)}::uuid[])) < ${p.add(new Set(a.excludeTagIds).size)}`
+      : `not exists (select 1 from contact_tags ct where ct.contact_id = c.id and ct.tag_id = any(${p.add(a.excludeTagIds)}::uuid[]))`);
+  }
   if (a.ownerIds.length) conds.push(`c.owner_membership_id = any(${p.add(a.ownerIds)}::uuid[])`);
   if (a.teamIds.length) conds.push(`c.team_id = any(${p.add(a.teamIds)}::uuid[])`);
   // Negócios: inclui quem tem negócio em algum dos grupos (funil + etapas + situação) e tira quem tem em algum dos excluídos.
@@ -220,10 +233,10 @@ export class CampaignsService {
     const voice = b.channel === 'voice';
     return [b.name, b.description, b.channel, JSON.stringify(b.audience), b.accountId ?? null, b.channel === 'email' ? b.subject : null,
       b.body, b.perMinute, b.windowStart ?? null, b.windowEnd ?? null, b.optOutHint, flow ? null : b.templateId ?? null, JSON.stringify(flow ? [] : b.templateParams), flow,
-      [...new Set(b.windowDays ?? [])].sort(), b.maxPerHour ?? null, b.maxPerDay ?? null, b.pauseAt ?? null, b.successTagId ?? null,
+      [...new Set(b.windowDays ?? [])].sort(), b.maxPerHour ?? null, b.maxPerDay ?? null, b.pauseAt ?? null, successList(b)[0] ?? null,
       voice ? b.voiceProviderId ?? null : null, voice ? b.audioFileId ?? null : null, JSON.stringify(voice ? b.voice : {}),
       // Versões extras só para texto livre (não para modelo do WhatsApp oficial, fluxo ou ligação).
-      !voice && !flow && !b.templateId ? (b.bodyVariants ?? []).slice(0, 2) : []];
+      !voice && !flow && !b.templateId ? (b.bodyVariants ?? []).slice(0, 2) : [], successList(b)];
   }
 
   /** Fluxo de campanha: do mesmo número de WhatsApp e com gatilho "campanha" (transmissão). */
@@ -263,19 +276,23 @@ export class CampaignsService {
     }
   }
 
+  private async checkSuccessTags(q: Q, tags: string[]) {
+    if (!tags.length) return;
+    const n = (await q.query<{ n: number }>('select count(*)::int as n from tags where id = any($1::uuid[])', [tags])).rows[0]!.n;
+    if (n !== tags.length) throw Problem.badRequest('Etiqueta inválida.', [{ field: 'successTagIds', message: 'Escolha etiquetas da empresa.' }]);
+  }
+
   async create(actor: Actor, b: CampaignInput) {
     return this.db.app(tenantCtx(actor), async (q) => {
       await this.checkAccount(q, b.channel, b.accountId);
       await this.checkVoice(q, b);
       await this.checkFlow(q, b);
-      if (b.successTagId && !(await q.query('select 1 from tags where id = $1', [b.successTagId])).rowCount) {
-        throw Problem.badRequest('Etiqueta inválida.', [{ field: 'successTagId', message: 'Escolha uma etiqueta da empresa.' }]);
-      }
+      await this.checkSuccessTags(q, successList(b));
       const r = await q.query<{ id: string }>(
         `insert into campaigns (tenant_id, name, description, channel, audience, channel_account_id, subject, body, per_minute,
                                 window_start, window_end, opt_out_hint, template_id, template_params, flow_id,
-                                window_days, max_per_hour, max_per_day, pause_at, success_tag_id, voice_provider_id, file_id, voice, body_variants, created_by)
-         values (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24) returning id`,
+                                window_days, max_per_hour, max_per_day, pause_at, success_tag_id, voice_provider_id, file_id, voice, body_variants, success_tag_ids, created_by)
+         values (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25) returning id`,
         [...this.values(b), actor.membershipId]);
       return this.row(q, r.rows[0]!.id);
     });
@@ -294,14 +311,12 @@ export class CampaignsService {
       await this.checkAccount(q, b.channel, b.accountId);
       await this.checkVoice(q, b);
       await this.checkFlow(q, b);
-      if (b.successTagId && !(await q.query('select 1 from tags where id = $1', [b.successTagId])).rowCount) {
-        throw Problem.badRequest('Etiqueta inválida.', [{ field: 'successTagId', message: 'Escolha uma etiqueta da empresa.' }]);
-      }
+      await this.checkSuccessTags(q, successList(b));
       await q.query(
         `update campaigns set name = $2, description = $3, channel = $4, audience = $5, channel_account_id = $6, subject = $7, body = $8,
                 per_minute = $9, window_start = $10, window_end = $11, opt_out_hint = $12, template_id = $13, template_params = $14, flow_id = $15,
                 window_days = $16, max_per_hour = $17, max_per_day = $18, pause_at = $19, success_tag_id = $20,
-                voice_provider_id = $21, file_id = $22, voice = $23, body_variants = $24 where id = $1`, [id, ...this.values(b)]);
+                voice_provider_id = $21, file_id = $22, voice = $23, body_variants = $24, success_tag_ids = $25 where id = $1`, [id, ...this.values(b)]);
       let queue: { added: number; removed: number } | null = null;
       if (prepared) queue = await this.resyncQueue(q, id, b.audience as Audience, b.channel as Channel);
       await audit(q, actor, 'campaign.updated', 'campaign', id, { status: cur.status, ...(queue ?? {}) });
@@ -360,22 +375,24 @@ export class CampaignsService {
    * Etiqueta de quem recebeu com sucesso: muda a qualquer momento e já marca
    * quem recebeu até agora (os próximos envios com sucesso também ganham).
    */
-  async setSuccessTag(actor: Actor, id: string, tagId: string | null) {
+  async setSuccessTag(actor: Actor, id: string, tagIds: string[]) {
+    const tags = [...new Set(tagIds)].slice(0, 10);
     return this.db.app(tenantCtx(actor), async (q) => {
       await this.row(q, id);
-      if (tagId && !(await q.query('select 1 from tags where id = $1', [tagId])).rowCount) {
-        throw Problem.badRequest('Etiqueta inválida.', [{ field: 'tagId', message: 'Escolha uma etiqueta da empresa.' }]);
-      }
-      await q.query('update campaigns set success_tag_id = $2 where id = $1', [id, tagId]);
+      await this.checkSuccessTags(q, tags);
+      await q.query('update campaigns set success_tag_id = $2, success_tag_ids = $3 where id = $1', [id, tags[0] ?? null, tags]);
       let tagged = 0;
-      if (tagId) {
+      if (tags.length) {
+        // Conta os contatos (não cada etiqueta) que ganharam alguma etiqueta nova.
         tagged = (await q.query(
-          `insert into contact_tags (tenant_id, contact_id, tag_id)
-           select app.tenant_id(), r.contact_id, $2 from campaign_recipients r
-            where r.campaign_id = $1 and r.status = 'sent' and (r.call_status is null or r.call_status = 'answered')
-           on conflict do nothing`, [id, tagId])).rowCount ?? 0;
+          `with ins as (
+             insert into contact_tags (tenant_id, contact_id, tag_id)
+             select app.tenant_id(), r.contact_id, g.id from campaign_recipients r cross join tags g
+              where r.campaign_id = $1 and r.status = 'sent' and (r.call_status is null or r.call_status = 'answered') and g.id = any($2::uuid[])
+             on conflict do nothing returning contact_id)
+           select distinct contact_id from ins`, [id, tags])).rowCount ?? 0;
       }
-      await audit(q, actor, 'campaign.success_tag', 'campaign', id, { tagId, tagged });
+      await audit(q, actor, 'campaign.success_tag', 'campaign', id, { tagIds: tags, tagged });
       return { ...(await this.row(q, id)), tagged };
     });
   }
@@ -385,9 +402,9 @@ export class CampaignsService {
       await this.row(q, id);
       const r = await q.query<{ id: string }>(
         `insert into campaigns (tenant_id, name, description, channel, audience, channel_account_id, subject, body, per_minute,
-                                window_start, window_end, opt_out_hint, window_days, max_per_hour, max_per_day, success_tag_id, created_by)
+                                window_start, window_end, opt_out_hint, window_days, max_per_hour, max_per_day, success_tag_id, success_tag_ids, created_by)
          select tenant_id, left(name || ' (cópia)', 120), description, channel, audience, channel_account_id, subject, body, per_minute,
-                window_start, window_end, opt_out_hint, window_days, max_per_hour, max_per_day, success_tag_id, $2 from campaigns where id = $1 returning id`, [id, actor.membershipId]);
+                window_start, window_end, opt_out_hint, window_days, max_per_hour, max_per_day, success_tag_id, success_tag_ids, $2 from campaigns where id = $1 returning id`, [id, actor.membershipId]);
       await q.query(`update campaigns k set template_id = o.template_id, template_params = o.template_params, flow_id = o.flow_id,
                             voice_provider_id = o.voice_provider_id, file_id = o.file_id, voice = o.voice, body_variants = o.body_variants from campaigns o where k.id = $1 and o.id = $2`,
         [r.rows[0]!.id, id]);
@@ -452,6 +469,44 @@ export class CampaignsService {
       await audit(q, actor, 'campaign.content', 'campaign', id, { status: k.status });
       return this.row(q, id);
     });
+  }
+
+  /**
+   * Relatório da campanha de voz: quantos atenderam, ouviram até o final,
+   * desligaram nos primeiros segundos, teclas, e o WhatsApp/SMS enviados.
+   */
+  async voiceReport(actor: Actor, id: string, o: { early: number; messageSeconds: number | null }) {
+    const ctx = tenantCtx(actor);
+    const data = await this.db.app(ctx, async (q) => {
+      const k = (await q.query<{ channel: Channel; voice: VoiceSettings | null; file_id: string | null; voice_provider_id: string | null }>(
+        'select channel, voice, file_id, voice_provider_id from campaigns where id = $1', [id])).rows[0];
+      if (!k) throw Problem.notFound('Campanha não encontrada.');
+      if (k.channel !== 'voice') throw Problem.badRequest('Relatório só para campanhas de voz.', [{ field: 'id', message: 'Esta campanha não é de ligação.' }]);
+      const c = (await q.query<Record<string, number>>(
+        `select count(*)::int as total,
+                count(*) filter (where r.status = 'sent')::int as called,
+                count(*) filter (where r.status = 'sent' and r.call_ended_at is null)::int as "inProgress",
+                count(*) filter (where r.call_status = 'answered')::int as answered,
+                count(*) filter (where r.call_status = 'machine')::int as machine,
+                count(*) filter (where r.call_status = 'no_answer' and r.call_ended_at is not null)::int as "noAnswer",
+                count(*) filter (where r.call_status = 'busy' and r.call_ended_at is not null)::int as busy,
+                count(*) filter (where r.call_status in ('failed', 'canceled') and r.call_ended_at is not null)::int as failed,
+                count(*) filter (where r.status in ('failed', 'skipped'))::int as "notCalled",
+                count(*) filter (where coalesce(r.call_digits, '') <> '')::int as pressed,
+                count(*) filter (where r.call_extras->>'whatsapp' = 'sent')::int as "whatsappSent",
+                count(*) filter (where r.call_extras->>'sms' = 'sent')::int as "smsSent",
+                coalesce(array_agg(r.call_seconds) filter (where r.call_status = 'answered' and r.call_seconds is not null), '{}') as durations
+           from campaign_recipients r where r.campaign_id = $1`, [id])).rows[0]!;
+      const keys = (await q.query<{ key: string; count: number }>(
+        `select left(call_digits, 1) as key, count(*)::int as count from campaign_recipients
+          where campaign_id = $1 and coalesce(call_digits, '') <> '' group by 1`, [id])).rows;
+      return { k, c, keys };
+    });
+    const msg = o.messageSeconds
+      ? { seconds: o.messageSeconds, estimated: false }
+      : await this.voice.messageSeconds(ctx.tenantId, data.k).catch(() => ({ seconds: null, estimated: false }));
+    const { durations, ...counts } = data.c as Record<string, unknown> & { durations: number[] };
+    return buildVoiceReport(counts as never, durations, data.keys, { messageSeconds: msg.seconds, messageEstimated: msg.estimated, earlySeconds: o.early });
   }
 
   /** Quem ainda vai receber e tem um nome que não parece nome (para corrigir antes de retomar). */
@@ -601,9 +656,9 @@ export class CampaignsService {
       const c = (await q.query<{ status: string; channel: Channel; audience: Audience; channel_account_id: string | null; subject: string | null;
         body: string | null; body_variants: string[]; per_minute: number; prepared_at: Date | null; opt_out_hint: boolean; tenant_name: string;
         template_id: string | null; template_params: string[]; flow_id: string | null; account_kind: string | null;
-        max_per_hour: number | null; max_per_day: number | null; pause_at: Date | null; timezone: string; success_tag_id: string | null }>(
+        max_per_hour: number | null; max_per_day: number | null; pause_at: Date | null; timezone: string; success_tag_id: string | null; success_tags: string[] }>(
         `select k.status, k.channel, k.audience, k.channel_account_id, k.subject, k.body, k.body_variants, k.per_minute, k.prepared_at, k.opt_out_hint,
-                k.template_id, k.template_params, k.flow_id, t.name as tenant_name, k.max_per_hour, k.max_per_day, k.pause_at, t.timezone, k.success_tag_id,
+                k.template_id, k.template_params, k.flow_id, t.name as tenant_name, k.max_per_hour, k.max_per_day, k.pause_at, t.timezone, k.success_tag_id, ${SUCCESS_TAGS('k')} as success_tags,
                 (select a.kind from channel_accounts a where a.id = k.channel_account_id) as account_kind
            from campaigns k join tenants t on t.id = k.tenant_id where k.id = $1`, [campaignId])).rows[0];
       if (!c || c.status !== 'sending') return null;
@@ -717,8 +772,8 @@ export class CampaignsService {
             `update campaign_recipients set status = $2, reason = $3, message_id = $4, sent_at = case when $2 = 'sent' then now() end where id = $1`,
             [r.id, m.status === 'failed' ? 'failed' : 'sent', m.status === 'failed' ? m.error : null, m.id]);
           // Etiqueta de quem recebeu com sucesso (para filtrar depois).
-          if (m.status !== 'failed' && k.success_tag_id) {
-            await q.query('insert into contact_tags (tenant_id, contact_id, tag_id) values (app.tenant_id(), $1, $2) on conflict do nothing', [r.contact_id, k.success_tag_id]);
+          if (m.status !== 'failed' && k.success_tags?.length) {
+            await q.query('insert into contact_tags (tenant_id, contact_id, tag_id) select app.tenant_id(), $1, g.id from tags g where g.id = any($2::uuid[]) on conflict do nothing', [r.contact_id, k.success_tags]);
           }
         });
         if (m.status !== 'failed') sent++;
