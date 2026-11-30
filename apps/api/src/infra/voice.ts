@@ -125,10 +125,65 @@ function velipNow(): string {
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
 }
 
+/**
+ * Identificador da ligação na Velip (ctid): ela guarda só 15 caracteres, então
+ * mandamos os 15 primeiros dígitos do nosso identificador, sem os hífens
+ * (ligação de teste: "t" + 14 dígitos).
+ */
+export function velipCtid(reference: string): string {
+  const t = /^t-(.+)$/.exec(reference);
+  return t ? `t${t[1]!.replace(/-/g, '').slice(0, 14)}` : reference.replace(/-/g, '').slice(0, 15);
+}
+
+/** Dígitos do ctid que voltou da Velip (sem hífens), para achar a ligação pelo começo do nosso identificador. */
+export function ctidKey(ctid: string): string | null {
+  const k = ctid.trim().toLowerCase().replace(/-/g, '');
+  return /^t?[0-9a-f]{12,32}$/.test(k) ? k : null;
+}
+
+/** Chaves possíveis de um destinatário na Velip: o ctid novo (15 dígitos) e o antigo (15 caracteres com hífens). */
+export function recipientCtidKeys(id: string): string[] {
+  return [...new Set([id.replace(/-/g, '').slice(0, 15), id.slice(0, 15).replace(/-/g, '')])];
+}
+
+/** Data de hoje (ou de N dias atrás) em Brasília, "AAAA-MM-DD". */
+export function brDate(daysAgo = 0, now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(new Date(now.getTime() - daysAgo * 86_400_000));
+}
+
+/** Ligações da conta Velip num período (até 10 páginas de 5.000), para conferir o resultado de várias de uma vez. */
+export async function velipCallList(acc: VoiceAccount, from: string, to: string, o: VoiceOptions): Promise<Record<string, unknown>[]> {
+  const out: Record<string, unknown>[] = [];
+  let last: unknown;
+  for (let page = 0; page < 10; page++) {
+    const b = await velip(acc, 'GetCallStatus', { date_start: from, date_end: to, maxreg: 5000, ...(last ? { last_id: last } : {}) }, o);
+    if (Array.isArray(b.calls)) out.push(...b.calls.map((c: unknown) => obj(c)));
+    const pg = obj(obj(b.return).pagination);
+    if (!pg.has_more || !pg.next_id) break;
+    last = pg.next_id;
+  }
+  return out;
+}
+
+/**
+ * Resultado de uma ligação a partir das tentativas que a Velip registrou com o
+ * mesmo ctid: vale a atendida (se houver); senão, a última tentativa.
+ */
+export function velipPick(calls: Record<string, unknown>[]): CallEvent | null {
+  if (!calls.length) return null;
+  const evs = calls.map((c) => ({ c, ev: parseEvent('velip', 'velip', c) }));
+  const answered = evs.find((x) => x.ev.status === 'answered') ?? evs.find((x) => x.ev.status === 'machine');
+  if (answered) return answered.ev;
+  const when = (c: Record<string, unknown>) => `${str(c.date) ?? str(c.cd_date) ?? ''} ${str(c.time_dial) ?? str(c.cd_time) ?? ''} ${String(c.cd_id ?? '').padStart(20, '0')}`;
+  return evs.sort((a, b) => when(a.c).localeCompare(when(b.c))).at(-1)!.ev;
+}
+
 async function velipCall(acc: VoiceAccount, q: CallRequest, o: VoiceOptions): Promise<{ ref: string | null }> {
   const x = q.extras ?? {};
+  const ctid = velipCtid(q.reference);
   const body: Record<string, unknown> = {
-    dest: digitsOf(q.to), ctid: q.reference, rurl: `${q.callbackBase}/velip`, ringtime: q.ringSeconds, httpdup: 0,
+    dest: digitsOf(q.to), ctid, rurl: `${q.callbackBase}/velip`, ringtime: q.ringSeconds, httpdup: 0,
   };
   if (x.tts?.text) {
     body.text = x.tts.text;
@@ -158,7 +213,8 @@ async function velipCall(acc: VoiceAccount, q: CallRequest, o: VoiceOptions): Pr
   if (x.retries) body.repeat = `${x.retries.times + 1}|${x.retries.everyMinutes}|20:00|${velipNow()}`;
   if (x.dddHours) body.bkddd = 1;
   const b = await velip(acc, 'MakeTTSCall', body, o);
-  return { ref: str(obj(b.return).cd_id) ?? null };
+  // Com novas tentativas (repeat) a Velip não devolve o cd_id: a ligação é achada depois pelo ctid.
+  return { ref: str(obj(b.return).cd_id) ?? `ctid:${ctid}` };
 }
 
 export const ZENVIA_DEFAULT_BASE = 'https://api2.totalvoice.com.br';
@@ -489,17 +545,20 @@ export function parseEvent(provider: VoiceProviderKind, kind: string, raw: unkno
     if (ev === 'callstart') return { ref, reference, status: 'answered' };
     if (ev === 'digit' || ev === 'dtmf') return { ref, reference, digits: dtmf(x.digit ?? x.dtmf ?? x.value ?? x.resp ?? x.resp_1) };
     if (ev === 'recstart' || ev === 'recend') return { ref, reference };
+    // Consulta (GetCallStatus): cd_status OK/NOANSWER/BUSY...; retorno de fim de ligação: cd_called_status OK/NA/EK/CK/BK/IK.
     const st = (str(x.cd_status) ?? str(x.status) ?? '').toUpperCase();
+    const called = (str(x.cd_called_status) ?? '').toUpperCase();
     const seconds = num(x.dur ?? x.cd_time_sec ?? x.cd_dur);
     const machine = (str(x.cd_amdasw) ?? '').toUpperCase() === 'MA';
     let status: CallStatus | undefined;
-    if (st === 'OK') status = machine ? 'machine' : 'answered';
-    else if (st === 'NOANSWER' || st === 'CANCEL' || st === 'NAE') status = 'no_answer';
+    if (st === 'OK' || (!st && called === 'OK')) status = machine ? 'machine' : 'answered';
+    else if (st === 'NOANSWER' || st === 'CANCEL' || st === 'NAE' || st === 'NA' || (!st && called === 'NA')) status = 'no_answer';
     else if (st === 'BUSY') status = 'busy';
     else if (st === 'SK') status = 'canceled';
     else if (st) status = 'failed';
+    else if (called) status = 'failed'; // EK/IK número errado ou inexistente; CK/BK bloqueio
     const rec = str(x.cdr_url);
-    return { ref, reference, status, final: !!status, seconds, digits: dtmf(x.resp_1 ?? x.cd_resp_1), ...(rec && /^https?:\/\//.test(rec) ? { recordingUrl: rec } : {}) };
+    return { ref, reference, status, final: !!status, seconds, digits: dtmf(x.resp_1 ?? x.cd_resp_1 ?? x.cd_resp1), ...(rec && /^https?:\/\//.test(rec) ? { recordingUrl: rec } : {}) };
   }
   // API própria (http): { status, digits, duration }.
   const st = str(b.status) as CallStatus | undefined;
@@ -510,9 +569,8 @@ export function parseEvent(provider: VoiceProviderKind, kind: string, raw: unkno
 /** Zenvia: pergunta o resultado de uma ligação. */
 export async function pollCall(acc: VoiceAccount, ref: string, o: VoiceOptions): Promise<CallEvent | null> {
   if (acc.provider === 'velip') {
-    const b = await velip(acc, 'GetCallStatus', { cd_id: ref }, o).catch(() => null);
-    const c = b && Array.isArray(b.calls) ? b.calls[0] : null;
-    return c ? parseEvent('velip', 'velip', c) : null;
+    const b = await velip(acc, 'GetCallStatus', ref.startsWith('ctid:') ? { ctid: ref.slice(5) } : { cd_id: ref }, o).catch(() => null);
+    return b && Array.isArray(b.calls) ? velipPick(b.calls.map((c: unknown) => obj(c))) : null;
   }
   if (acc.provider !== 'zenvia') return null;
   const r = await call(`${(acc.config.apiBase || ZENVIA_DEFAULT_BASE).replace(/\/+$/, '')}/audio/${encodeURIComponent(ref)}`,

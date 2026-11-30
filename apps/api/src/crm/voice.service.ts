@@ -15,7 +15,7 @@ import { Problem } from '../http/problem.js';
 import { AudioError, convertForPhone } from '../infra/audio.js';
 import { Db, type Q } from '../infra/db.js';
 import {
-  HANGUP_XML, PROVIDER_FIELDS, VoiceError, answerXml, checkAccount, parseEvent, placeCall, pollCall, sendSms, velipAudios, velipUploadAudio, velipVoices,
+  HANGUP_XML, PROVIDER_FIELDS, VoiceError, answerXml, checkAccount, ctidKey, parseEvent, placeCall, pollCall, recipientCtidKeys, sendSms, velipAudios, velipCallList, velipPick, brDate, velipUploadAudio, velipVoices,
   type CallEvent, type CallStatus, type VoiceAccount, type VoiceOptions, type VoiceProviderKind,
 } from '../infra/voice.js';
 import { memberJson } from './fields.js';
@@ -54,6 +54,9 @@ export function retryUntil(v: VoiceSettings | null | undefined, sentAt: Date | n
 export function ttsSeconds(text: string): number {
   return Math.max(1, Math.round(text.replace(/<NOME>/gi, 'Fulano').replace(/\s+/g, ' ').trim().length / 14) + 1);
 }
+
+/** Motivo gravado quando a operadora não informa o resultado da ligação. */
+export const SILENT_REASON = 'A operadora não avisou o resultado da ligação.';
 
 @Injectable()
 export class VoiceService {
@@ -455,8 +458,19 @@ export class VoiceService {
 
     // Endereço único da conta (ex.: "URL atendimento" da Velip): a ligação vem pelo nosso identificador (ctid) ou pelo da operadora.
     if (rid === 'conta') {
+      const key = ev.reference ? ctidKey(ev.reference) : null;
       if (ev.reference && (TEST_RID.test(ev.reference) || UUID.test(ev.reference))) rid = ev.reference;
-      else if (ev.ref) {
+      else if (key && !key.startsWith('t')) {
+        // A Velip guarda só 15 caracteres do ctid: acha a ligação pelo começo do identificador.
+        const found = await this.db.app(ctx, (q) => q.query<{ id: string }>(
+          `select r.id from campaign_recipients r join campaigns k on k.id = r.campaign_id
+            where k.voice_provider_id = $2 and r.call_status is not null and replace(r.id::text, '-', '') like $1 || '%'
+            order by r.sent_at desc limit 2`, [key, providerId]));
+        if (found.rows.length !== 1) return ok;
+        rid = found.rows[0]!.id;
+      } else if (key?.startsWith('t')) {
+        return ok; // retorno de ligação de teste pela URL da conta: o teste usa o endereço próprio
+      } else if (ev.ref) {
         const found = await this.db.app(ctx, (q) => q.query<{ id: string }>(
           `select r.id from campaign_recipients r join campaigns k on k.id = r.campaign_id where r.call_ref = $1 and k.voice_provider_id = $2 limit 1`, [ev.ref, providerId]));
         if (!found.rows[0]) return ok;
@@ -552,10 +566,38 @@ export class VoiceService {
    * que ficaram 30 minutos sem aviso (endereço do CRM fora do ar, por exemplo);
    * na central própria, 5 minutos sem aviso é ligação não atendida.
    */
-  async poll(): Promise<number> {
+  /** Lista de ligações da Velip por conta (uma consulta a cada 5 minutos, no máximo), agrupada pelo ctid. */
+  private readonly velipLists = new Map<string, { at: number; from: string; calls: Map<string, Record<string, unknown>[]> }>();
+
+  private async velipList(acc: VoiceAccount & { id: string }, oldest: Date | null, force = false): Promise<Map<string, Record<string, unknown>[]> | null> {
+    const days = oldest ? Math.min(7, Math.max(0, Math.ceil((Date.now() - oldest.getTime()) / 86_400_000))) : 0;
+    const from = brDate(days);
+    const cached = this.velipLists.get(acc.id);
+    if (!force && cached && cached.from <= from && Date.now() - cached.at < 5 * 60_000) return cached.calls;
+    try {
+      const calls = new Map<string, Record<string, unknown>[]>();
+      for (const c of await velipCallList(acc, from, brDate(0), this.opts)) {
+        const k = typeof c.ctid === 'string' || typeof c.ctid === 'number' ? ctidKey(String(c.ctid)) : null;
+        if (k) calls.set(k, [...(calls.get(k) ?? []), c]);
+      }
+      this.velipLists.set(acc.id, { at: Date.now(), from, calls });
+      return calls;
+    } catch (err) {
+      this.log.warn(`lista de ligações da Velip: ${String(err instanceof Error ? err.message : err)}`);
+      return null;
+    }
+  }
+
+  async poll(force = false): Promise<number> {
     const due = await this.db.dispatch(async (q) =>
       (await q.query<{ tenant_id: string; recipient_id: string }>('select tenant_id, recipient_id from app.voice_pending_calls(100)')).rows);
+    return this.check(due, force, true);
+  }
+
+  /** Confere o resultado das ligações na operadora; com "timeout", encerra as que passaram do prazo sem aviso. */
+  private async check(due: { tenant_id: string; recipient_id: string }[], force: boolean, timeout: boolean): Promise<number> {
     let n = 0;
+    const items: { d: (typeof due)[number]; rec: Recipient; acc: VoiceAccount & { id: string }; sent: { call_ref: string | null; age: number; sent_at: Date | null } }[] = [];
     for (const d of due) {
       try {
         const ctx = { tenantId: d.tenant_id, userId: null };
@@ -566,19 +608,46 @@ export class VoiceService {
             `select call_ref, extract(epoch from now() - sent_at)::int as age, sent_at from campaign_recipients where id = $1`, [rec.id])).rows[0]!;
           return { rec, sent, acc: await this.account(q, d.tenant_id, rec.voice_provider_id) };
         });
-        if (!x) continue;
+        if (x) items.push({ d, ...x });
+      } catch (err) {
+        this.log.error(`ligação ${d.recipient_id}: ${String(err)}`);
+      }
+    }
+    // Velip: uma consulta da lista de ligações por conta, em vez de uma por ligação (limites da Velip).
+    const lists = new Map<string, Map<string, Record<string, unknown>[]> | null>();
+    for (const x of items) {
+      if (x.acc.provider !== 'velip' || lists.has(x.acc.id)) continue;
+      const oldest = items.filter((y) => y.acc.id === x.acc.id).reduce<Date | null>((m, y) => (y.sent.sent_at && (!m || y.sent.sent_at < m) ? y.sent.sent_at : m), null);
+      lists.set(x.acc.id, await this.velipList(x.acc, oldest, force));
+    }
+    for (const x of items) {
+      const d = x.d;
+      try {
+        const ctx = { tenantId: d.tenant_id, userId: null };
         let ev: CallEvent | null = null;
-        if (x.sent.call_ref) ev = await pollCall(x.acc, x.sent.call_ref, this.opts).catch(() => null);
+        if (x.acc.provider === 'velip') {
+          const list = lists.get(x.acc.id);
+          if (list) {
+            const calls = recipientCtidKeys(x.rec.id).flatMap((k) => list.get(k) ?? []);
+            ev = velipPick(calls);
+          } else if (x.sent.call_ref) {
+            ev = await pollCall(x.acc, x.sent.call_ref, this.opts).catch(() => null);
+          }
+          // Com novas tentativas, a próxima consulta desta ligação fica para daqui a 10 minutos.
+          if (!ev?.final && x.rec.voice?.retries) {
+            await this.db.app(ctx, (q) => q.query(`update campaign_recipients set call_checked_at = now() + interval '8 minutes' where id = $1`, [x.rec.id]));
+          }
+        } else if (x.sent.call_ref) ev = await pollCall(x.acc, x.sent.call_ref, this.opts).catch(() => null);
         // Central própria só avisa ligação atendida: sem aviso em 5 minutos, não atendeu.
         const sip = x.acc.provider === 'sip';
         // Com novas tentativas, espera a última acabar (mais 10 minutos de folga).
         const until = retryUntil(x.rec.voice, x.sent.sent_at);
         const limit = Math.max((sip ? 5 : 30) * 60, until ? Math.ceil((until.getTime() - (x.sent.sent_at?.getTime() ?? Date.now())) / 1000) + 600 : 0);
-        if (!ev?.final && x.sent.age > limit) {
+        if (timeout && !ev?.final && x.sent.age > limit) {
           const known = x.rec.call_status && ['answered', 'machine', 'no_answer', 'busy'].includes(x.rec.call_status) ? x.rec.call_status as CallStatus : null;
           ev = { status: known ?? (sip ? 'no_answer' : 'failed'), final: true };
           if (ev.status === 'failed') {
-            await this.db.app(ctx, (q) => q.query(`update campaign_recipients set reason = 'A operadora não avisou o resultado da ligação.' where id = $1`, [x.rec.id]));
+            await this.db.app(ctx, (q) => q.query('update campaign_recipients set reason = $2 where id = $1', [x.rec.id, SILENT_REASON]));
           }
         }
         if (ev && (ev.final || ev.digits)) {
@@ -590,5 +659,20 @@ export class VoiceService {
       }
     }
     return n;
+  }
+
+  /**
+   * Ligações encerradas por falta de aviso da operadora voltam a ser
+   * conferidas (a Velip informa o resultado pela lista de ligações).
+   * Sem "sendExtras", o WhatsApp/SMS de depois da ligação não sai para elas.
+   */
+  async recheck(tenantId: string, campaignId: string, sendExtras: boolean): Promise<{ reopened: number; updated: number }> {
+    const ids = await this.db.app({ tenantId, userId: null }, async (q) => (await q.query<{ id: string }>(
+      `update campaign_recipients set call_ended_at = null, call_status = 'queued', reason = null, call_checked_at = now(),
+              call_extras = case when $2 then call_extras else '{"whatsapp": "skipped", "sms": "skipped"}'::jsonb || call_extras end
+        where campaign_id = $1 and status = 'sent' and call_status = 'failed' and reason = $3 returning id`,
+      [campaignId, sendExtras, SILENT_REASON])).rows.map((r) => r.id));
+    const updated = ids.length ? await this.check(ids.map((id) => ({ tenant_id: tenantId, recipient_id: id })), true, false) : 0;
+    return { reopened: ids.length, updated };
   }
 }

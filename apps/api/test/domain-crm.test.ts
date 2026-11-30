@@ -115,7 +115,7 @@ describe('CSV', () => {
 });
 
 describe('relatório de voz', () => {
-  const counts = { total: 10, called: 8, inProgress: 0, answered: 5, machine: 1, noAnswer: 2, busy: 0, failed: 0, notCalled: 2, pressed: 1, whatsappSent: 0, smsSent: 2 };
+  const counts = { total: 10, called: 8, inProgress: 0, answered: 5, machine: 1, noAnswer: 2, busy: 0, failed: 0, notCalled: 2, pressed: 1, whatsappSent: 0, smsSent: 2, silent: 0 };
   test('ouviram até o final, desligaram cedo, retenção e faixas', () => {
     const r = buildVoiceReport(counts, [2, 4, 15, 29, 30], [{ key: '1', count: 1 }], { messageSeconds: 30, messageEstimated: false, earlySeconds: 5 });
     assert.equal(r.listenedAll, 2, 'tolerância de 1 s');
@@ -139,5 +139,26 @@ describe('relatório de voz', () => {
     assert.equal(retryUntil({ retries: { times: 2, everyMinutes: 30 } } as never, sent)!.toISOString(), '2026-11-30T13:10:00.000Z');
     assert.equal(retryUntil({ retries: null } as never, sent), null);
     assert.equal(ttsSeconds('a'.repeat(140)), 11);
+  });
+});
+
+describe('Velip: ctid e resultado', () => {
+  test('ctid de 15 caracteres e as chaves para achar a ligação', async () => {
+    const { velipCtid, ctidKey, recipientCtidKeys, velipPick, parseEvent } = await import('../src/infra/voice.js');
+    const id = 'dd5b3ea9-66cf-45dc-b752-ff44ef1688a4';
+    assert.equal(velipCtid(id), 'dd5b3ea966cf45d');
+    assert.equal(velipCtid(`t-${id}`), 'tdd5b3ea966cf45');
+    assert.deepEqual(recipientCtidKeys(id), ['dd5b3ea966cf45d', 'dd5b3ea966cf4']);
+    assert.equal(ctidKey('dd5b3ea9-66cf-4'), 'dd5b3ea966cf4');
+    assert.equal(ctidKey('qualquer'), null);
+    // Retorno no formato do manual.
+    assert.deepEqual(parseEvent('velip', 'velip', { cd_called_status: 'OK', cd_time_sec: 96, cd_resp1: '2', ctid: 'x' }).status, 'answered');
+    assert.equal(parseEvent('velip', 'velip', { cd_called_status: 'NA', cd_time_sec: 0 }).status, 'no_answer');
+    assert.equal(parseEvent('velip', 'velip', { cd_called_status: 'EK' }).status, 'failed');
+    assert.equal(parseEvent('velip', 'velip', { cd_called_status: 'OK', cd_time_sec: '40', cd_resp1: '1' }).digits, '1');
+    // Várias tentativas: vale a atendida; sem atendida, a última.
+    assert.equal(velipPick([{ cd_status: 'NOANSWER' }, { cd_status: 'OK', dur: '9' }, { cd_status: 'BUSY' }])!.seconds, 9);
+    assert.equal(velipPick([{ cd_status: 'NOANSWER', date: '2026-11-30', time_dial: '10:00:00' }, { cd_status: 'BUSY', date: '2026-11-30', time_dial: '10:30:00' }])!.status, 'busy');
+    assert.equal(velipPick([]), null);
   });
 });
