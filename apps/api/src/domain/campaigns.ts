@@ -46,8 +46,11 @@ const keyAction = z.object({
   notifyOwner: z.boolean().default(false),
 });
 export type KeyAction = z.infer<typeof keyAction>;
-/** Quando o WhatsApp ou o SMS sai: junto da ligação, se atendeu, se não atendeu ou ao apertar uma tecla marcada. */
-const extraWhen = z.enum(['with_call', 'answered', 'not_answered', 'key']);
+/**
+ * Quando o WhatsApp ou o SMS sai: junto da ligação, se atendeu, se não atendeu, ao apertar uma tecla marcada
+ * ou (só WhatsApp) pelo resultado: uma mensagem para quem atendeu, outra para caixa postal e outra para quem não atendeu.
+ */
+const extraWhen = z.enum(['with_call', 'answered', 'not_answered', 'key', 'by_result']);
 export type ExtraWhen = z.infer<typeof extraWhen>;
 
 /** Campanha de voz: teclas, tempo chamando, caixa postal, WhatsApp e SMS junto. */
@@ -55,15 +58,23 @@ export const voiceSettings = z.object({
   digits: z.boolean().default(false),
   keys: z.record(z.string().regex(/^[0-9]$/, { message: 'Use as teclas de 0 a 9.' }), keyAction).default({}),
   ringSeconds: z.number().int().min(10, { message: 'Mínimo 10 segundos.' }).max(60, { message: 'Máximo 60 segundos.' }).default(30),
-  machineDetection: z.boolean().default(false),
+  machineDetection: z.boolean().default(true),
   whatsapp: z.object({
     accountId: uuid,
-    text: z.string().trim().min(1, { message: 'Escreva a mensagem do WhatsApp.' }).max(4000),
+    /** Mensagem (pelo resultado: a de quem atendeu; pode ficar vazia). */
+    text: z.string().trim().max(4000).default(''),
     when: extraWhen.default('with_call'),
+    /** Pelo resultado: caixa postal e quem não atendeu nenhuma tentativa (cada uma pode ficar vazia). */
+    machineText: z.string().trim().max(4000).default(''),
+    missedText: z.string().trim().max(4000).default(''),
+  }).superRefine((w, ctx) => {
+    if (w.when === 'by_result') {
+      if (!w.text && !w.machineText && !w.missedText) ctx.addIssue({ code: 'custom', path: ['text'], message: 'Escreva ao menos uma das mensagens do WhatsApp.' });
+    } else if (!w.text) ctx.addIssue({ code: 'custom', path: ['text'], message: 'Escreva a mensagem do WhatsApp.' });
   }).nullable().default(null),
   sms: z.object({
     text: z.string().trim().min(1, { message: 'Escreva o SMS.' }).max(612, { message: 'SMS de até 612 caracteres.' }),
-    when: extraWhen.default('not_answered'),
+    when: extraWhen.refine((w) => w !== 'by_result', { message: 'Escolha quando o SMS sai.' }).default('not_answered'),
   }).nullable().default(null),
   // ---- Recursos da Velip ----
   /** Texto falado por voz sintética, em vez do áudio gravado ("<NOME>" vira o primeiro nome do contato). */
@@ -86,7 +97,7 @@ export const voiceSettings = z.object({
   }).nullable().default(null),
   /** Só ligar no horário permitido para o DDD do número. */
   dddHours: z.boolean().default(false),
-}).default({ digits: false, keys: {}, ringSeconds: 30, machineDetection: false, whatsapp: null, sms: null, tts: null, providerAudioId: null, transfer: null, retries: null, dddHours: false });
+}).default({ digits: false, keys: {}, ringSeconds: 30, machineDetection: true, whatsapp: null, sms: null, tts: null, providerAudioId: null, transfer: null, retries: null, dddHours: false });
 export type VoiceSettings = z.infer<typeof voiceSettings>;
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Use HH:MM.' });
@@ -157,4 +168,6 @@ export const contentBody = z.object({
   templateParams: z.array(z.string().trim().max(1000)).max(20).optional(),
   whatsappText: z.string().trim().max(4000).nullable().optional(),
   smsText: z.string().trim().max(612, { message: 'SMS de até 612 caracteres.' }).nullable().optional(),
+  whatsappMachineText: z.string().trim().max(4000).nullable().optional(),
+  whatsappMissedText: z.string().trim().max(4000).nullable().optional(),
 });

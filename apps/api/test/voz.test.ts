@@ -714,6 +714,43 @@ describe('Velip', () => {
     assert.equal(again.call_seconds, 41);
   });
 
+  test('WhatsApp pelo resultado: uma mensagem para quem atendeu, outra para caixa postal; caixa postal marcada por padrão', async () => {
+    const base = { name: 'Velip resultado', channel: 'voice', audience: { contactIds: [ana, bia] }, perMinute: 60, voiceProviderId: velip, audioFileId: fileId };
+    assert.equal((await marketing.post('/api/v1/campaigns', { ...base, voice: { whatsapp: { accountId: wa, when: 'by_result', text: '', machineText: '', missedText: '' } } })).status, 422, 'ao menos uma mensagem');
+    assert.equal((await marketing.post('/api/v1/campaigns', { ...base, voice: { sms: { text: 'x', when: 'by_result' } } })).status, 422, 'SMS não tem "pelo resultado"');
+    const c = await marketing.post('/api/v1/campaigns', { ...base, voice: { whatsapp: { accountId: wa, when: 'by_result',
+      text: 'Obrigado por atender, {{primeiro_nome}}!', machineText: 'Deixamos um recado na sua caixa postal, {{primeiro_nome}}.', missedText: 'Tentamos falar com você.' } } });
+    assert.equal(c.status, 201, JSON.stringify(c.body));
+    assert.equal(c.body.voice.machineDetection, true, 'identificar caixa postal vem marcado');
+    const before = carrier.hits.length;
+    assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/start`, {})).status, 200);
+    assert.equal(await drain(c.body.id), 'done');
+    const call = carrier.hits.slice(before).find((h) => h.path === '/api/v2/MakeTTSCall.php')!;
+    assert.ok(call.body.amd, 'detector de caixa postal ligado');
+    const rs = await recipients(c.body.id);
+    const ra = rs.find((x) => x.contact_id === ana)!;
+    const rb = rs.find((x) => x.contact_id === bia)!;
+    const url = await velipAccountPath(velip);
+    const post = (body: Record<string, string>) => app.inject({ method: 'POST', url, headers: { 'content-type': 'application/json' }, payload: JSON.stringify(body) });
+    assert.equal((await post({ cd_id: 'r1', cd_status: 'OK', cd_amdasw: 'HM', dur: '40', ctid: ra.id })).statusCode, 200);
+    assert.equal((await post({ cd_id: 'r2', cd_status: 'OK', cd_amdasw: 'MA', dur: '30', ctid: rb.id })).statusCode, 200);
+    let now = await recipients(c.body.id);
+    assert.equal(now.find((x) => x.contact_id === bia)!.call_status, 'machine');
+    assert.equal(now.find((x) => x.contact_id === ana)!.call_extras.whatsapp_kind, 'answered');
+    assert.equal(now.find((x) => x.contact_id === bia)!.call_extras.whatsapp_kind, 'machine');
+    // A fila manda um por vez (10 s por WhatsApp); a primeira já sai.
+    await f.admin.query(`update campaign_recipients set call_extras = call_extras || '{"whatsapp": "skipped"}' where campaign_id <> $1 and call_extras->>'whatsapp' = 'queued'`, [c.body.id]);
+    (app.get(VoiceService) as unknown as { waLast: Map<string, number> }).waLast.clear();
+    const sentBefore = evo.sent.length;
+    await run();
+    const sent = evo.sent.slice(sentBefore).map((m) => JSON.stringify(m.body));
+    assert.equal(sent.length, 1, 'um por vez');
+    assert.ok(/Obrigado por atender, Ana!|Deixamos um recado na sua caixa postal, Bia\./.test(sent[0]!), sent[0]);
+    now = await recipients(c.body.id);
+    assert.equal(now.filter((x) => x.call_extras.whatsapp === 'sent').length, 1);
+    assert.equal(now.filter((x) => x.call_extras.whatsapp === 'queued').length, 1);
+  });
+
   test('recursos da Velip com outra operadora: avisa que não dá', async () => {
     const other = (await f.admin.query<{ id: string }>(`select id from voice_providers where provider = 'twilio' and tenant_id = $1 limit 1`, [f.tenantA])).rows[0]!.id;
     const r = await marketing.post('/api/v1/campaigns', {

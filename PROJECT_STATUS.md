@@ -10,6 +10,11 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Voz: WhatsApp pelo resultado da ligação (30 nov 2026)
+
+- "Identificar caixa postal" vem marcado nas campanhas novas de voz.
+- WhatsApp "Pelo resultado": até 3 mensagens (cada uma opcional): quem atendeu, quem caiu na caixa postal e quem não atendeu nenhuma tentativa (só depois da última). Número inexistente/falha não recebe. Cada contato recebe uma só, pela fila (uma a cada 10 s, no horário da campanha). Caixa postal encerra na hora (o recado ficou gravado). Relatório conta as enviadas de cada tipo. Editável com a campanha pausada.
+
 ### Velip: resultados das ligações e WhatsApp de quem atendeu (30 nov 2026)
 
 - Problema na primeira campanha real: com novas tentativas (`repeat`) a Velip não devolve o `cd_id`, guarda só 15 caracteres do `ctid` e não chamou o endereço de retorno; o CRM encerrava as ligações como falha depois do prazo, sem "atendeu" e sem o WhatsApp de quem atendeu.

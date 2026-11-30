@@ -55,6 +55,18 @@ export function ttsSeconds(text: string): number {
   return Math.max(1, Math.round(text.replace(/<NOME>/gi, 'Fulano').replace(/\s+/g, ' ').trim().length / 14) + 1);
 }
 
+export type ResultKind = 'answered' | 'machine' | 'missed';
+
+/** Resultado final da ligação para escolher a mensagem: atendeu, caixa postal ou não atendeu (falha: nenhuma). */
+export function resultKind(status: CallStatus): ResultKind | null {
+  return status === 'answered' ? 'answered' : status === 'machine' ? 'machine' : status === 'no_answer' || status === 'busy' ? 'missed' : null;
+}
+
+/** Texto do WhatsApp pelo resultado (vazio: não manda). */
+export function byResultText(w: { text: string; machineText?: string; missedText?: string }, kind: ResultKind): string {
+  return (kind === 'answered' ? w.text : kind === 'machine' ? w.machineText : w.missedText)?.trim() ?? '';
+}
+
 /** Motivo gravado quando a operadora não informa o resultado da ligação. */
 export const SILENT_REASON = 'A operadora não avisou o resultado da ligação.';
 
@@ -407,13 +419,20 @@ export class VoiceService {
   }
 
   /** Manda o WhatsApp e o SMS cuja condição bate (cada um uma vez por destinatário). */
-  private async extras(tenantId: string, rec: Recipient, acc: VoiceAccount, match: (w: ExtraWhen) => boolean, key?: KeyAction) {
+  private async extras(tenantId: string, rec: Recipient, acc: VoiceAccount, match: (w: ExtraWhen) => boolean, key?: KeyAction, result?: CallStatus) {
     const v = rec.voice ?? ({} as VoiceSettings);
     const vars = { nome: cleanName(rec.name), primeiro_nome: cleanFirstName(rec.first_name, rec.name), empresa: rec.tenant_name, responsavel: rec.owner_name };
     const done: Record<string, string> = {};
     const fresh = (await this.db.app({ tenantId, userId: null }, (q) => q.query<{ call_extras: Record<string, string> }>(
       'select call_extras from campaign_recipients where id = $1', [rec.id]))).rows[0]?.call_extras ?? {};
-    if (v.whatsapp && !fresh.whatsapp && (v.whatsapp.when === 'key' ? !!key?.whatsapp : match(v.whatsapp.when)) && v.whatsapp.when !== 'with_call') {
+    if (v.whatsapp?.when === 'by_result') {
+      // Pelo resultado final: atendeu, caixa postal ou não atendeu nenhuma tentativa (número inexistente/falha: nada).
+      const kind = result ? resultKind(result) : null;
+      if (kind && !fresh.whatsapp && byResultText(v.whatsapp, kind)) {
+        done.whatsapp = 'queued';
+        done.whatsapp_kind = kind;
+      }
+    } else if (v.whatsapp && !fresh.whatsapp && (v.whatsapp.when === 'key' ? !!key?.whatsapp : match(v.whatsapp.when)) && v.whatsapp.when !== 'with_call') {
       // Depois da ligação (atendeu, não atendeu, tecla): vai para a fila e sai devagar.
       done.whatsapp = 'queued';
     } else if (v.whatsapp && !fresh.whatsapp && v.whatsapp.when === 'with_call' && match('with_call')) {
@@ -527,7 +546,8 @@ export class VoiceService {
       // Com novas tentativas, "não atendeu" é provisório até acabar a última tentativa:
       // o SMS/WhatsApp de "não atendeu" só sai depois, e um "atendeu" de outra tentativa ainda vale.
       const until = retryUntil(rec.voice, cur.sent_at);
-      if (finish && status !== 'answered' && until && Date.now() < until.getTime()) {
+      // Caixa postal também encerra: o recado ficou gravado.
+      if (finish && status !== 'answered' && status !== 'machine' && until && Date.now() < until.getTime()) {
         finish = false;
         await q.query(`update campaign_recipients set call_checked_at = $2 where id = $1`, [rec.id, new Date(until.getTime() - 120_000)]);
       }
@@ -546,7 +566,7 @@ export class VoiceService {
     });
     if (!r) return;
     if (r.key) await this.extras(tenantId, rec, acc, () => false, r.key);
-    if (r.finish) await this.extras(tenantId, rec, acc, (w) => (w === 'answered' ? r.status === 'answered' : w === 'not_answered' ? r.status !== 'answered' : false));
+    if (r.finish) await this.extras(tenantId, rec, acc, (w) => (w === 'answered' ? r.status === 'answered' : w === 'not_answered' ? r.status !== 'answered' : false), undefined, r.status);
   }
 
   /** Tecla apertada: etiqueta, sair da lista e avisar o responsável. */
@@ -595,7 +615,8 @@ export class VoiceService {
           return rec ? { rec, inside: !!k?.inside } : null;
         });
         const w = x?.rec.voice?.whatsapp;
-        if (!x || !w) {
+        const text = w ? (w.when === 'by_result' ? byResultText(w, (x!.rec.call_extras?.whatsapp_kind ?? '') as ResultKind) : w.text) : '';
+        if (!x || !w || !text) {
           await this.db.app(ctx, (q) => q.query(`update campaign_recipients set call_extras = call_extras || '{"whatsapp": "skipped"}' where id = $1`, [d.recipient_id]));
           continue;
         }
@@ -609,7 +630,7 @@ export class VoiceService {
         const vars = { nome: cleanName(x.rec.name), primeiro_nome: cleanFirstName(x.rec.first_name, x.rec.name), empresa: x.rec.tenant_name, responsavel: x.rec.owner_name };
         let status = 'sent';
         try {
-          const m = await this.messages.sendByCampaign(d.tenant_id, x.rec.campaign_id, x.rec.contact_id, { accountId: w.accountId, to: x.rec.address, text: render(w.text, vars) }) as { status: string };
+          const m = await this.messages.sendByCampaign(d.tenant_id, x.rec.campaign_id, x.rec.contact_id, { accountId: w.accountId, to: x.rec.address, text: render(text, vars) }) as { status: string };
           if (m.status === 'failed') status = 'failed';
         } catch (e) {
           this.log.warn(`whatsapp da campanha de voz ${x.rec.campaign_id}: ${e instanceof Problem ? e.title : String(e)}`);

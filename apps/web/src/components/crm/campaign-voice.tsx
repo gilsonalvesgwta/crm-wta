@@ -209,7 +209,7 @@ export function VoiceContent({ providers, providerId, onProvider, audioFileId, o
         <legend className="px-1 text-[13px] font-semibold">WhatsApp junto (opcional)</legend>
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={!!voice.whatsapp} disabled={!whatsapps.length && !voice.whatsapp}
-            onChange={(e) => set({ whatsapp: e.target.checked ? { accountId: whatsapps[0]?.id ?? '', text: '', when: usesKey('whatsapp') ? 'key' : 'with_call' } : null })}
+            onChange={(e) => set({ whatsapp: e.target.checked ? { accountId: whatsapps[0]?.id ?? '', text: '', machineText: '', missedText: '', when: usesKey('whatsapp') ? 'key' : 'by_result' } : null })}
             className="size-[18px] accent-[var(--primary)]" />
           Mandar uma mensagem de WhatsApp {whatsapps.length ? '' : '(nenhum WhatsApp conectado)'}
         </label>
@@ -224,9 +224,31 @@ export function VoiceContent({ providers, providerId, onProvider, audioFileId, o
                 {Object.entries(EXTRA_WHEN).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </Select>
             </div>
-            <Textarea whatsapp label="Mensagem do WhatsApp *" rows={4} maxLength={4000} value={voice.whatsapp.text} error={fieldErr('voice.whatsapp.text')}
-              onChange={(e) => set({ whatsapp: { ...voice.whatsapp!, text: e.target.value } })} placeholder="Oi {{primeiro_nome}}! Acabamos de ligar sobre a Black Friday. Veja a oferta: …" />
-            <Vars onAdd={(v) => set({ whatsapp: { ...voice.whatsapp!, text: `${voice.whatsapp!.text}{{${v}}}` } })} />
+            {voice.whatsapp.when === 'by_result' ? (
+              <>
+                <p className="text-[12px] text-muted">Cada contato recebe uma só, conforme o resultado final da ligação. Deixe em branco a que não quiser mandar. Saem devagar (uma a cada 10 segundos), dentro do horário da campanha.</p>
+                {([
+                  ['text', 'Para quem atendeu', 'Oi {{primeiro_nome}}! Obrigado por atender nossa ligação. Veja a oferta: …'],
+                  ['machineText', 'Para quem caiu na caixa postal (recebeu o recado)', 'Oi {{primeiro_nome}}! Deixamos um recado na sua caixa postal sobre a Black Friday. Veja a oferta: …'],
+                  ['missedText', 'Para quem não atendeu nenhuma tentativa', 'Oi {{primeiro_nome}}! Tentamos falar com você sobre a Black Friday. Veja a oferta: …'],
+                ] as const).map(([f, l, ph]) => (
+                  <div key={f} className="flex flex-col gap-1.5">
+                    <Textarea whatsapp label={l} rows={3} maxLength={4000} value={voice.whatsapp![f] ?? ''} placeholder={ph}
+                      error={f === 'text' ? fieldErr('voice.whatsapp.text') : undefined}
+                      onChange={(e) => set({ whatsapp: { ...voice.whatsapp!, [f]: e.target.value } })} />
+                    <Vars onAdd={(v) => set({ whatsapp: { ...voice.whatsapp!, [f]: `${voice.whatsapp![f] ?? ''}{{${v}}}` } })} />
+                  </div>
+                ))}
+                {!voice.machineDetection ? <p className="text-[12px] text-warn">Marque “Identificar caixa postal” para separar quem caiu na caixa postal; sem isso, a caixa postal conta como “atendeu”.</p> : null}
+                {voice.machineDetection && chosen?.provider === 'velip' && voice.tts ? <p className="text-[12px] text-warn">Com texto falado a Velip não identifica caixa postal: a caixa postal conta como “atendeu”. Use áudio gravado para separar.</p> : null}
+              </>
+            ) : (
+              <>
+                <Textarea whatsapp label="Mensagem do WhatsApp *" rows={4} maxLength={4000} value={voice.whatsapp.text} error={fieldErr('voice.whatsapp.text')}
+                  onChange={(e) => set({ whatsapp: { ...voice.whatsapp!, text: e.target.value } })} placeholder="Oi {{primeiro_nome}}! Acabamos de ligar sobre a Black Friday. Veja a oferta: …" />
+                <Vars onAdd={(v) => set({ whatsapp: { ...voice.whatsapp!, text: `${voice.whatsapp!.text}{{${v}}}` } })} />
+              </>
+            )}
             {voice.whatsapp.when === 'key' && !usesKey('whatsapp') ? <p className="text-[12px] text-warn">Marque “Mandar o WhatsApp” em alguma tecla.</p> : null}
           </>
         ) : null}
@@ -244,7 +266,7 @@ export function VoiceContent({ providers, providerId, onProvider, audioFileId, o
         {voice.sms ? (
           <>
             <Select className="max-w-sm" label="Quando" value={voice.sms.when} onChange={(e) => set({ sms: { ...voice.sms!, when: e.target.value as ExtraWhen } })}>
-              {Object.entries(EXTRA_WHEN).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              {Object.entries(EXTRA_WHEN).filter(([k]) => k !== 'by_result').map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </Select>
             <Textarea label="Texto do SMS *" rows={3} maxLength={612} value={voice.sms.text} error={fieldErr('voice.sms.text') ?? fieldErr('voice.sms')}
               hint={`${voice.sms.text.length} caracteres (${Math.max(1, Math.ceil(voice.sms.text.length / 153))} SMS)`}

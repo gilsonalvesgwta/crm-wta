@@ -7,6 +7,8 @@ export type VoiceCounts = {
   silent: number;
   /** WhatsApp de depois da ligação esperando a vez na fila. */
   whatsappQueued: number;
+  /** WhatsApp pelo resultado, enviados: atendeu, caixa postal, não atendeu. */
+  waAnswered?: number; waMachine?: number; waMissed?: number;
 };
 
 export type VoiceReport = VoiceCounts & {

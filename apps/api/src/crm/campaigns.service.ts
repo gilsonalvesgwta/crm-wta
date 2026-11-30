@@ -439,7 +439,8 @@ export class CampaignsService {
    * Corrige o texto com a campanha pausada, agendada ou em rascunho: quem ainda
    * está na fila recebe o texto novo (quem já recebeu não muda).
    */
-  async setContent(actor: Actor, id: string, b: { body?: string | null; subject?: string | null; templateParams?: string[]; whatsappText?: string | null; smsText?: string | null }) {
+  async setContent(actor: Actor, id: string, b: { body?: string | null; subject?: string | null; templateParams?: string[]; whatsappText?: string | null; smsText?: string | null;
+    whatsappMachineText?: string | null; whatsappMissedText?: string | null }) {
     return this.db.app(tenantCtx(actor), async (q) => {
       const k = (await q.query<{ status: string; channel: Channel; template_id: string | null; flow_id: string | null; voice: VoiceSettings }>(
         'select status, channel, template_id, flow_id, voice from campaigns where id = $1 for update', [id])).rows[0];
@@ -450,7 +451,14 @@ export class CampaignsService {
       const errors: { field: string; message: string }[] = [];
       if (k.channel === 'voice') {
         const v = { ...k.voice };
-        if (v.whatsapp && b.whatsappText !== undefined) {
+        if (v.whatsapp?.when === 'by_result') {
+          const w = { ...v.whatsapp };
+          if (b.whatsappText !== undefined) w.text = b.whatsappText?.trim() ?? '';
+          if (b.whatsappMachineText !== undefined) w.machineText = b.whatsappMachineText?.trim() ?? '';
+          if (b.whatsappMissedText !== undefined) w.missedText = b.whatsappMissedText?.trim() ?? '';
+          if (!w.text && !w.machineText && !w.missedText) errors.push({ field: 'whatsappText', message: 'Escreva ao menos uma das mensagens do WhatsApp.' });
+          else v.whatsapp = w;
+        } else if (v.whatsapp && b.whatsappText !== undefined) {
           if (!b.whatsappText?.trim()) errors.push({ field: 'whatsappText', message: 'Escreva a mensagem do WhatsApp.' });
           else v.whatsapp = { ...v.whatsapp, text: b.whatsappText };
         }
@@ -498,6 +506,9 @@ export class CampaignsService {
                 count(*) filter (where r.call_extras->>'whatsapp' = 'sent')::int as "whatsappSent",
                 count(*) filter (where r.call_extras->>'sms' = 'sent')::int as "smsSent",
                 count(*) filter (where r.call_extras->>'whatsapp' in ('queued', 'sending'))::int as "whatsappQueued",
+                count(*) filter (where r.call_extras->>'whatsapp' = 'sent' and r.call_extras->>'whatsapp_kind' = 'answered')::int as "waAnswered",
+                count(*) filter (where r.call_extras->>'whatsapp' = 'sent' and r.call_extras->>'whatsapp_kind' = 'machine')::int as "waMachine",
+                count(*) filter (where r.call_extras->>'whatsapp' = 'sent' and r.call_extras->>'whatsapp_kind' = 'missed')::int as "waMissed",
                 count(*) filter (where r.call_status = 'failed' and r.reason = $2)::int as silent,
                 coalesce(array_agg(r.call_seconds) filter (where r.call_status = 'answered' and r.call_seconds is not null), '{}') as durations
            from campaign_recipients r where r.campaign_id = $1`, [id, SILENT_REASON])).rows[0]!;

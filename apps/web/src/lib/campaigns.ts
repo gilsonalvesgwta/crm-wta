@@ -23,10 +23,10 @@ export type CampaignStats = {
 export type CampaignChannel = Channel | 'voice';
 
 export type KeyAction = { label: string; tagId?: string | null; optOut: boolean; whatsapp: boolean; sms: boolean; notifyOwner: boolean };
-export type ExtraWhen = 'with_call' | 'answered' | 'not_answered' | 'key';
+export type ExtraWhen = 'with_call' | 'answered' | 'not_answered' | 'key' | 'by_result';
 export type VoiceSettings = {
   digits: boolean; keys: Record<string, KeyAction>; ringSeconds: number; machineDetection: boolean;
-  whatsapp: { accountId: string; text: string; when: ExtraWhen } | null;
+  whatsapp: { accountId: string; text: string; when: ExtraWhen; machineText?: string; missedText?: string } | null;
   sms: { text: string; when: ExtraWhen } | null;
   /** Recursos da Velip. */
   tts: { text: string; voice: string | null } | null;
@@ -36,7 +36,7 @@ export type VoiceSettings = {
   dddHours: boolean;
 };
 export const emptyVoice = (): VoiceSettings => ({
-  digits: false, keys: {}, ringSeconds: 30, machineDetection: false, whatsapp: null, sms: null,
+  digits: false, keys: {}, ringSeconds: 30, machineDetection: true, whatsapp: null, sms: null,
   tts: null, providerAudioId: null, transfer: null, retries: null, dddHours: false,
 });
 
@@ -45,6 +45,7 @@ export const EXTRA_WHEN: Record<ExtraWhen, string> = {
   answered: 'Só se atender',
   not_answered: 'Só se não atender',
   key: 'Só se apertar uma tecla marcada',
+  by_result: 'Pelo resultado: atendeu, caixa postal ou não atendeu',
 };
 
 export type CallStatus = 'queued' | 'answered' | 'no_answer' | 'busy' | 'failed' | 'machine' | 'canceled';
@@ -135,7 +136,7 @@ export const emptyAudience = (): Audience => ({
 /** Relatório da campanha de voz. */
 export type VoiceReport = {
   total: number; called: number; inProgress: number; answered: number; machine: number; noAnswer: number; busy: number; failed: number;
-  notCalled: number; pressed: number; whatsappSent: number; smsSent: number; silent: number; whatsappQueued: number;
+  notCalled: number; pressed: number; whatsappSent: number; smsSent: number; silent: number; whatsappQueued: number; waAnswered?: number; waMachine?: number; waMissed?: number;
   messageSeconds: number | null; messageEstimated: boolean; earlySeconds: number; withSeconds: number;
   listenedAll: number | null; hungUpEarly: number; avgSeconds: number | null; medianSeconds: number | null;
   retention: { second: number; count: number }[]; buckets: { label: string; count: number }[]; keys: { key: string; count: number }[];

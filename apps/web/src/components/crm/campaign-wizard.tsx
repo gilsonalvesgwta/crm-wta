@@ -88,7 +88,9 @@ function problems(d: Draft, step: number, preview: AudiencePreview | null, cloud
     if (!d.audioFileId && !d.voice.tts && !d.voice.providerAudioId) e.audioFileId = 'Escolha ou grave o áudio da ligação.';
     if (d.voice.tts && !d.voice.tts.text.trim()) e['voice.tts.text'] = 'Escreva o texto que será falado.';
     if (d.voice.transfer && !d.voice.transfer.to.trim()) e['voice.transfer.to'] = 'Informe para onde transferir.';
-    if (d.voice.whatsapp && !d.voice.whatsapp.text.trim()) e['voice.whatsapp.text'] = 'Escreva a mensagem do WhatsApp.';
+    if (d.voice.whatsapp?.when === 'by_result') {
+      if (![d.voice.whatsapp.text, d.voice.whatsapp.machineText, d.voice.whatsapp.missedText].some((t) => t?.trim())) e['voice.whatsapp.text'] = 'Escreva ao menos uma das mensagens do WhatsApp.';
+    } else if (d.voice.whatsapp && !d.voice.whatsapp.text.trim()) e['voice.whatsapp.text'] = 'Escreva a mensagem do WhatsApp.';
     if (d.voice.whatsapp && !d.voice.whatsapp.accountId) e['voice.whatsapp.accountId'] = 'Escolha o WhatsApp.';
     if (d.voice.sms && !d.voice.sms.text.trim()) e['voice.sms.text'] = 'Escreva o SMS.';
   } else if (step === 2) {
