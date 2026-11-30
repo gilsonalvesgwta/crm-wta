@@ -699,6 +699,16 @@ describe('Velip', () => {
     rep = await marketing.get(`/api/v1/campaigns/${c.body.id}/voice-report`);
     assert.equal(rep.body.silent, 0);
     assert.equal(rep.body.answered, 1);
+    // Encerrada como "não atendeu" (só se via a última tentativa), mas a Velip tem uma tentativa atendida: corrige.
+    await f.admin.query(`update campaign_recipients set call_status = 'no_answer', call_ended_at = now(), call_seconds = null where id = $1`, [ra.id]);
+    carrier.velipAttempts[ra.id.replace(/-/g, '').slice(0, 15)] = [{ cd_status: 'OK', dur: '41', time_dial: '10:00:00' }, { cd_status: 'NA', dur: '0', time_dial: '10:30:00' }];
+    freshVelip();
+    const fixed = await marketing.post(`/api/v1/campaigns/${c.body.id}/voice-recheck`, {});
+    assert.equal(fixed.status, 201, JSON.stringify(fixed.body));
+    assert.equal(fixed.body.corrected, 1);
+    const again = (await recipients(c.body.id))[0]!;
+    assert.equal(again.call_status, 'answered');
+    assert.equal(again.call_seconds, 41);
   });
 
   test('recursos da Velip com outra operadora: avisa que não dá', async () => {

@@ -56,12 +56,13 @@ function CampaignView({ id }: { id: string }) {
     if (!waiting) { setOdd(null); return; }
     api<{ items: OddName[]; total: number }>('GET', `/api/v1/campaigns/${id}/odd-names`).then(setOdd).catch(() => setOdd(null));
   }, [waiting, id, c?.updatedAt]);
-  const live = c?.status === 'sending' || c?.status === 'scheduled';
+  // Voz: atualiza enquanto há ligações aguardando o resultado da operadora.
+  const live = c?.status === 'sending' || c?.status === 'scheduled' || (c?.channel === 'voice' && (c?.stats.callPending ?? 0) > 0);
   useEffect(() => {
     if (!live) return;
-    const t = setInterval(() => void load(), 4000);
+    const t = setInterval(() => void load(), c?.status === 'sending' || c?.status === 'scheduled' ? 4000 : 30000);
     return () => clearInterval(t);
-  }, [live, load]);
+  }, [live, load, c?.status]);
 
   if (!can('campaigns:view')) return <LoadError error={new ApiError(403, 'forbidden', '')} />;
   if (err) return <LoadError error={err} retry={load} />;
@@ -172,7 +173,7 @@ function CampaignView({ id }: { id: string }) {
         </div>
       </Panel>
 
-      {voice && s.sent > 0 ? <VoiceReportPanel campaign={c} version={processed + (s.answered ?? 0) + (s.noAnswer ?? 0)} /> : null}
+      {voice && s.sent > 0 ? <VoiceReportPanel campaign={c} version={processed + (s.answered ?? 0) + (s.noAnswer ?? 0)} onChanged={() => void load()} /> : null}
 
       <Recipients id={id} version={processed + (s.answered ?? 0) + (s.noAnswer ?? 0)} voice={voice} />
 
@@ -422,7 +423,7 @@ function ContentDialog({ campaign: c, odd, onClose, onSaved }: { campaign: Campa
 const pctOf = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '—');
 
 /** Relatório da ligação: atendimento, quanto tempo ouviram e teclas. */
-function VoiceReportPanel({ campaign: c, version }: { campaign: Campaign; version: number }) {
+function VoiceReportPanel({ campaign: c, version, onChanged }: { campaign: Campaign; version: number; onChanged?: () => void }) {
   const storeKey = `crm.voz.relatorio.${c.id}`;
   const [saved] = useState<{ early?: number; duration?: number }>(() => { try { return JSON.parse(localStorage.getItem(storeKey) ?? '{}'); } catch { return {}; } });
   const [early, setEarly] = useState(String(saved.early ?? 5));
@@ -437,8 +438,9 @@ function VoiceReportPanel({ campaign: c, version }: { campaign: Campaign; versio
     setRechecking(true);
     setRecheckMsg(null);
     try {
-      const x = await api<{ reopened: number; updated: number }>('POST', `/api/v1/campaigns/${c.id}/voice-recheck`, { sendExtras });
-      setRecheckMsg(`${x.reopened} ligação(ões) conferidas de novo; ${x.updated} com resultado da operadora agora. As que ainda estão com novas tentativas atualizam sozinhas.`);
+      const x = await api<{ reopened: number; updated: number; corrected?: number }>('POST', `/api/v1/campaigns/${c.id}/voice-recheck`, { sendExtras });
+      setRecheckMsg(`${x.reopened} ligação(ões) sem resultado conferidas de novo (${x.updated} com resultado agora)${x.corrected ? `; ${x.corrected} corrigida(s) para "atendeu"` : ''}. As que ainda estão com novas tentativas atualizam sozinhas.`);
+      onChanged?.();
       setTick((t) => t + 1);
     } catch (e) {
       setRecheckMsg(e instanceof ApiError ? e.title : 'Não foi possível buscar os resultados.');
@@ -484,10 +486,12 @@ function VoiceReportPanel({ campaign: c, version }: { campaign: Campaign; versio
             hint={durN ? 'Valor informado por você.' : r?.messageSeconds ? (r.messageEstimated ? 'Estimado pelo texto falado; ajuste se precisar.' : 'Medido pelo áudio; ajuste se precisar.') : 'Informe para calcular quem ouviu até o final.'} />
         </div>
         {err ? <Alert tone="error">{err}</Alert> : null}
-        {r?.silent ? (
-          <Alert tone="warning">
+        {r && (r.silent || c.voiceProvider?.provider === 'velip') ? (
+          <Alert tone={r.silent ? 'warning' : 'info'}>
             <div className="flex flex-col gap-2">
-              <p>{r.silent} ligação(ões) ficaram como falha porque a operadora não informou o resultado a tempo. Dá para buscar o resultado de novo na operadora.</p>
+              <p>{r.silent
+                ? `${r.silent} ligação(ões) ficaram como falha porque a operadora não informou o resultado a tempo. Dá para buscar o resultado de novo na operadora.`
+                : 'Os números não batem com o painel da operadora? Confira de novo: o CRM busca o resultado de cada ligação e corrige as que foram atendidas numa nova tentativa.'}</p>
               <label className="flex items-center gap-2 text-[13px]">
                 <input type="checkbox" checked={sendExtras} onChange={(e) => setSendExtras(e.target.checked)} />
                 Enviar agora o WhatsApp/SMS configurado para quem atendeu (ou não atendeu)
@@ -496,7 +500,7 @@ function VoiceReportPanel({ campaign: c, version }: { campaign: Campaign; versio
               <Button variant="secondary" className="self-start" loading={rechecking} onClick={() => void recheck()}>Buscar os resultados na operadora</Button>
             </div>
           </Alert>
-        ) : recheckMsg ? <Alert tone="info">{recheckMsg}</Alert> : null}
+        ) : null}
         {!r && !err ? <Loading /> : null}
         {r ? (
           <>
