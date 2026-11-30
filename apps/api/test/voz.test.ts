@@ -341,6 +341,10 @@ describe('Campanha de voz', () => {
     assert.match(key.text, /<Hangup\/>/);
     // Aviso repetido não repete nada.
     await notify((/action="([^"]+)"/.exec(answer.text)![1]!).replace(/&amp;/g, '&'), { Digits: '1' });
+    // O WhatsApp de depois da ligação sai pela fila (devagar).
+    assert.equal(evo.sent.length, sentBefore, 'ainda na fila');
+    await run();
+    await run();
     const wa = evo.sent.slice(sentBefore);
     assert.equal(wa.length, 1, 'um WhatsApp só');
     assert.match(JSON.stringify(wa[0]!.body), /Oi Ana, segue o link da oferta!/);
@@ -650,7 +654,7 @@ describe('Velip', () => {
     const a = now.find((x) => x.contact_id === ana)!;
     assert.equal(a.call_status, 'answered');
     assert.equal(a.call_seconds, 32);
-    if (wa) assert.ok(['sent', 'failed'].includes(a.call_extras.whatsapp!), 'WhatsApp para quem atendeu (enviado na hora do resultado)');
+    if (wa) assert.ok(['queued', 'sending', 'sent', 'failed'].includes(a.call_extras.whatsapp!), 'WhatsApp para quem atendeu (pela fila)');
     const b = now.find((x) => x.contact_id === bia)!;
     assert.equal(b.call_status, 'no_answer', 'ainda há tentativas: fica aguardando');
     assert.equal((await f.admin.query('select call_ended_at from campaign_recipients where id = $1', [rb.id])).rows[0].call_ended_at, null);

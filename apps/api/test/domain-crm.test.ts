@@ -115,7 +115,7 @@ describe('CSV', () => {
 });
 
 describe('relatório de voz', () => {
-  const counts = { total: 10, called: 8, inProgress: 0, answered: 5, machine: 1, noAnswer: 2, busy: 0, failed: 0, notCalled: 2, pressed: 1, whatsappSent: 0, smsSent: 2, silent: 0 };
+  const counts = { total: 10, called: 8, inProgress: 0, answered: 5, machine: 1, noAnswer: 2, busy: 0, failed: 0, notCalled: 2, pressed: 1, whatsappSent: 0, smsSent: 2, silent: 0, whatsappQueued: 0 };
   test('ouviram até o final, desligaram cedo, retenção e faixas', () => {
     const r = buildVoiceReport(counts, [2, 4, 15, 29, 30], [{ key: '1', count: 1 }], { messageSeconds: 30, messageEstimated: false, earlySeconds: 5 });
     assert.equal(r.listenedAll, 2, 'tolerância de 1 s');

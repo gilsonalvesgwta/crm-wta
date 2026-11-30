@@ -5,6 +5,8 @@ export type VoiceCounts = {
   notCalled: number; pressed: number; whatsappSent: number; smsSent: number;
   /** Encerradas porque a operadora não informou o resultado. */
   silent: number;
+  /** WhatsApp de depois da ligação esperando a vez na fila. */
+  whatsappQueued: number;
 };
 
 export type VoiceReport = VoiceCounts & {

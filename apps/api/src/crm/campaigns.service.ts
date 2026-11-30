@@ -497,6 +497,7 @@ export class CampaignsService {
                 count(*) filter (where coalesce(r.call_digits, '') <> '')::int as pressed,
                 count(*) filter (where r.call_extras->>'whatsapp' = 'sent')::int as "whatsappSent",
                 count(*) filter (where r.call_extras->>'sms' = 'sent')::int as "smsSent",
+                count(*) filter (where r.call_extras->>'whatsapp' in ('queued', 'sending'))::int as "whatsappQueued",
                 count(*) filter (where r.call_status = 'failed' and r.reason = $2)::int as silent,
                 coalesce(array_agg(r.call_seconds) filter (where r.call_status = 'answered' and r.call_seconds is not null), '{}') as durations
            from campaign_recipients r where r.campaign_id = $1`, [id, SILENT_REASON])).rows[0]!;

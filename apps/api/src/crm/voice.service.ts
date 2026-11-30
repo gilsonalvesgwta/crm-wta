@@ -413,7 +413,11 @@ export class VoiceService {
     const done: Record<string, string> = {};
     const fresh = (await this.db.app({ tenantId, userId: null }, (q) => q.query<{ call_extras: Record<string, string> }>(
       'select call_extras from campaign_recipients where id = $1', [rec.id]))).rows[0]?.call_extras ?? {};
-    if (v.whatsapp && !fresh.whatsapp && (v.whatsapp.when === 'key' ? !!key?.whatsapp : match(v.whatsapp.when))) {
+    if (v.whatsapp && !fresh.whatsapp && (v.whatsapp.when === 'key' ? !!key?.whatsapp : match(v.whatsapp.when)) && v.whatsapp.when !== 'with_call') {
+      // Depois da ligação (atendeu, não atendeu, tecla): vai para a fila e sai devagar.
+      done.whatsapp = 'queued';
+    } else if (v.whatsapp && !fresh.whatsapp && v.whatsapp.when === 'with_call' && match('with_call')) {
+      // Junto da ligação: já sai no ritmo das ligações.
       try {
         const m = await this.messages.sendByCampaign(tenantId, rec.campaign_id, rec.contact_id, { accountId: v.whatsapp.accountId, to: rec.address, text: render(v.whatsapp.text, vars) }) as { status: string };
         done.whatsapp = m.status === 'failed' ? 'failed' : 'sent';
@@ -566,6 +570,59 @@ export class VoiceService {
    * que ficaram 30 minutos sem aviso (endereço do CRM fora do ar, por exemplo);
    * na central própria, 5 minutos sem aviso é ligação não atendida.
    */
+  /** Último WhatsApp de depois da ligação enviado por cada número (ritmo da fila). */
+  private readonly waLast = new Map<string, number>();
+  static readonly WA_GAP_MS = 10_000;
+
+  /**
+   * Fila do WhatsApp de depois da ligação: no máximo um a cada 10 segundos por
+   * WhatsApp e só dentro do horário da campanha, para não disparar muitos de uma vez.
+   */
+  async sendQueuedWhatsapp(): Promise<number> {
+    const due = await this.db.dispatch(async (q) =>
+      (await q.query<{ tenant_id: string; recipient_id: string }>('select tenant_id, recipient_id from app.voice_queued_whatsapp(50)')).rows);
+    let n = 0;
+    for (const d of due) {
+      const ctx = { tenantId: d.tenant_id, userId: null };
+      try {
+        const x = await this.db.app(ctx, async (q) => {
+          const rec = await this.recipient(q, d.recipient_id);
+          const k = (await q.query<{ inside: boolean }>(
+            `select k.window_start is null or k.window_end is null
+                    or (now() at time zone t.timezone)::time between k.window_start and k.window_end as inside
+               from campaigns k join tenants t on t.id = k.tenant_id where k.id = $1`, [rec?.campaign_id])).rows[0];
+          return rec ? { rec, inside: !!k?.inside } : null;
+        });
+        const w = x?.rec.voice?.whatsapp;
+        if (!x || !w) {
+          await this.db.app(ctx, (q) => q.query(`update campaign_recipients set call_extras = call_extras || '{"whatsapp": "skipped"}' where id = $1`, [d.recipient_id]));
+          continue;
+        }
+        if (!x.inside) continue;
+        if (Date.now() - (this.waLast.get(w.accountId) ?? 0) < VoiceService.WA_GAP_MS) continue;
+        // Marca antes de enviar: nunca manda duas vezes.
+        const took = await this.db.app(ctx, (q) => q.query(
+          `update campaign_recipients set call_extras = call_extras || '{"whatsapp": "sending"}' where id = $1 and call_extras->>'whatsapp' = 'queued'`, [x.rec.id]));
+        if (!took.rowCount) continue;
+        this.waLast.set(w.accountId, Date.now());
+        const vars = { nome: cleanName(x.rec.name), primeiro_nome: cleanFirstName(x.rec.first_name, x.rec.name), empresa: x.rec.tenant_name, responsavel: x.rec.owner_name };
+        let status = 'sent';
+        try {
+          const m = await this.messages.sendByCampaign(d.tenant_id, x.rec.campaign_id, x.rec.contact_id, { accountId: w.accountId, to: x.rec.address, text: render(w.text, vars) }) as { status: string };
+          if (m.status === 'failed') status = 'failed';
+        } catch (e) {
+          this.log.warn(`whatsapp da campanha de voz ${x.rec.campaign_id}: ${e instanceof Problem ? e.title : String(e)}`);
+          status = 'failed';
+        }
+        await this.db.app(ctx, (q) => q.query('update campaign_recipients set call_extras = call_extras || $2::jsonb where id = $1', [x.rec.id, JSON.stringify({ whatsapp: status })]));
+        n++;
+      } catch (err) {
+        this.log.error(`whatsapp da ligação ${d.recipient_id}: ${String(err)}`);
+      }
+    }
+    return n;
+  }
+
   /** Lista de ligações da Velip por conta (uma consulta a cada 5 minutos, no máximo), agrupada pelo ctid. */
   private readonly velipLists = new Map<string, { at: number; from: string; calls: Map<string, Record<string, unknown>[]> }>();
 

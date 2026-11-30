@@ -536,6 +536,7 @@ function VoiceReportPanel({ campaign: c, version }: { campaign: Campaign; versio
                 <table className="w-full text-[13px]"><tbody>
                   {r.keys.map((k) => <tr key={k.key} className="border-t border-line"><td className="py-1">Tecla {k.key}{c.voice?.keys?.[k.key]?.label ? ` · ${c.voice.keys[k.key]!.label}` : ''}</td><td className="py-1 text-right tabular-nums">{k.count}</td></tr>)}
                   {c.voice?.whatsapp ? <tr className="border-t border-line"><td className="py-1">WhatsApp enviado</td><td className="py-1 text-right tabular-nums">{r.whatsappSent}</td></tr> : null}
+                  {c.voice?.whatsapp && r.whatsappQueued ? <tr className="border-t border-line"><td className="py-1" title="Sai um a cada 10 segundos, dentro do horário da campanha">WhatsApp na fila</td><td className="py-1 text-right tabular-nums">{r.whatsappQueued}</td></tr> : null}
                   {c.voice?.sms ? <tr className="border-t border-line"><td className="py-1">SMS enviado</td><td className="py-1 text-right tabular-nums">{r.smsSent}</td></tr> : null}
                   {!r.keys.length && !c.voice?.whatsapp && !c.voice?.sms ? <tr><td className="py-1 text-muted">Nenhuma tecla apertada.</td></tr> : null}
                 </tbody></table>

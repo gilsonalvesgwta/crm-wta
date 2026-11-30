@@ -135,7 +135,7 @@ export const emptyAudience = (): Audience => ({
 /** Relatório da campanha de voz. */
 export type VoiceReport = {
   total: number; called: number; inProgress: number; answered: number; machine: number; noAnswer: number; busy: number; failed: number;
-  notCalled: number; pressed: number; whatsappSent: number; smsSent: number; silent: number;
+  notCalled: number; pressed: number; whatsappSent: number; smsSent: number; silent: number; whatsappQueued: number;
   messageSeconds: number | null; messageEstimated: boolean; earlySeconds: number; withSeconds: number;
   listenedAll: number | null; hungUpEarly: number; avgSeconds: number | null; medianSeconds: number | null;
   retention: { second: number; count: number }[]; buckets: { label: string; count: number }[]; keys: { key: string; count: number }[];
