@@ -197,7 +197,9 @@ export function VoiceContent({ providers, providerId, onProvider, audioFileId, o
         </Select>
         <label className="flex min-h-11 items-center gap-2 self-end text-sm">
           <input type="checkbox" checked={voice.machineDetection} onChange={(e) => set({ machineDetection: e.target.checked })} className="size-[18px] accent-[var(--primary)]" />
-          Identificar caixa postal (algumas operadoras cobram à parte)
+          <span>Identificar caixa postal (algumas operadoras cobram à parte)
+            {chosen?.provider === 'velip' ? <span className="block text-[12px] text-muted">Na Velip, funciona com áudio gravado (não com texto falado): a caixa postal recebe o mesmo áudio e conta como “Caixa postal” no relatório.</span> : null}
+          </span>
         </label>
       </div>
 

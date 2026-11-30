@@ -202,6 +202,9 @@ async function velipCall(acc: VoiceAccount, q: CallRequest, o: VoiceOptions): Pr
     throw new VoiceError('Campanha sem áudio nem texto falado.');
   }
   if (acc.config.callerId) body.callerid = digitsOf(acc.config.callerId);
+  // Caixa postal: a Velip liga o detector quando recebe o áudio para a secretária eletrônica (amd);
+  // usamos o mesmo áudio, para o recado ficar gravado, e o resultado vem como "caixa postal".
+  if (q.machineDetection && q.providerAudioId && !x.tts?.text) body.amd = q.providerAudioId;
   if (x.transfer?.to) {
     // Transferência: com tecla (type 2 + dtmfconf) ou direto ao atender (type 3).
     body.dest2 = x.transfer.to.replace(/[^\dA-Za-z]/g, '');

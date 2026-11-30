@@ -486,7 +486,7 @@ describe('Velip', () => {
   test('campanha: o áudio vai uma vez para a Velip; teclas, novas tentativas e horário por DDD', async () => {
     const c = await marketing.post('/api/v1/campaigns', {
       name: 'Velip teclas', channel: 'voice', audience: { contactIds: [ana, bia] }, perMinute: 60, voiceProviderId: velip, audioFileId: fileId,
-      voice: { digits: true, keys: { 1: { label: 'Quero', tagId: hot }, 2: { label: 'Falar com vendedor', notifyOwner: true } }, retries: { times: 2, everyMinutes: 30 }, dddHours: true,
+      voice: { digits: true, machineDetection: true, keys: { 1: { label: 'Quero', tagId: hot }, 2: { label: 'Falar com vendedor', notifyOwner: true } }, retries: { times: 2, everyMinutes: 30 }, dddHours: true,
         sms: { text: 'Tentamos falar com você.', when: 'not_answered' } },
     });
     assert.equal(c.status, 201, JSON.stringify(c.body));
@@ -502,6 +502,7 @@ describe('Velip', () => {
     assert.equal(a.body.dtmfini, '1|2');
     assert.match(String(a.body.content), /^tf77/);
     assert.equal(a.body.callerid, '1140009999');
+    assert.equal(a.body.amd, a.body.content, 'caixa postal: detector ligado com o mesmo áudio');
     assert.equal(a.body.bkddd, 1);
     assert.match(String(a.body.repeat), /^3\|30\|20:00\|\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
     assert.match(String(a.body.rurl), /\/velip$/);
