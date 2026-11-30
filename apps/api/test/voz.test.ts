@@ -71,7 +71,8 @@ class FakeCarrier {
             if (body.date_start) {
               // Lista do período: uma ou mais tentativas por ligação feita, com o ctid de 15 caracteres.
               const ctids = [...new Set(this.hits.filter((h) => h.path === '/api/v2/MakeTTSCall.php').map((h) => String(h.body.ctid)))];
-              const calls = ctids.flatMap((c) => (this.velipAttempts[c] ?? [{ cd_status: 'BUSY', dur: '0' }]).map((a, i) => ({ cd_id: `db_${c}_${i}`, ctid: c, ...a })));
+              // Como a Velip real: o ctid volta cortado (aqui com hífens no meio, como nas ligações antigas).
+              const calls = ctids.flatMap((c) => (this.velipAttempts[c] ?? [{ cd_status: 'BUSY', dur: '0' }]).map((a, i) => ({ cd_id: `db_${c}_${i}`, ctid: `${c.slice(0, 8)}-${c.slice(8, 12)}-${c.slice(12)}`, ...a })));
               return json(200, { return: { status: 'OK', status_code: '0' }, calls });
             }
             return json(200, { return: { status: 'OK', status_code: '0' }, calls: [{ cd_id: body.cd_id, cd_status: 'BUSY', dur: '0' }] });

@@ -15,7 +15,7 @@ import { Problem } from '../http/problem.js';
 import { AudioError, convertForPhone } from '../infra/audio.js';
 import { Db, type Q } from '../infra/db.js';
 import {
-  HANGUP_XML, PROVIDER_FIELDS, VoiceError, answerXml, checkAccount, ctidKey, parseEvent, placeCall, pollCall, recipientCtidKeys, sendSms, velipAudios, velipCallList, velipPick, brDate, velipUploadAudio, velipVoices,
+  HANGUP_XML, PROVIDER_FIELDS, VoiceError, answerXml, checkAccount, CTID_MATCH, ctidKey, parseEvent, placeCall, pollCall, recipientCtidKeys, sendSms, velipAudios, velipCallList, velipPick, brDate, velipUploadAudio, velipVoices,
   type CallEvent, type CallStatus, type VoiceAccount, type VoiceOptions, type VoiceProviderKind,
 } from '../infra/voice.js';
 import { memberJson } from './fields.js';
@@ -634,7 +634,8 @@ export class VoiceService {
     try {
       const calls = new Map<string, Record<string, unknown>[]>();
       for (const c of await velipCallList(acc, from, brDate(0), this.opts)) {
-        const k = typeof c.ctid === 'string' || typeof c.ctid === 'number' ? ctidKey(String(c.ctid)) : null;
+        const full = typeof c.ctid === 'string' || typeof c.ctid === 'number' ? ctidKey(String(c.ctid)) : null;
+        const k = full && !full.startsWith('t') ? full.slice(0, CTID_MATCH) : null;
         if (k) calls.set(k, [...(calls.get(k) ?? []), c]);
       }
       this.velipLists.set(acc.id, { at: Date.now(), from, calls });
