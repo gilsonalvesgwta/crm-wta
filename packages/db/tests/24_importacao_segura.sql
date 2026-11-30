@@ -44,3 +44,17 @@ set role crm_dispatch;
 select t.ok(app.purge_contact_trash(100) >= 1, 'lixeira vencida é apagada de vez');
 reset role;
 select t.ok(not exists (select 1 from contacts where id = '00000000-0000-7000-8000-00000000ce01'), 'contato apagado depois do prazo');
+
+-- Busca de nomes do WhatsApp: uma por empresa e isolada.
+set role crm_app;
+select t.ctx(t.a(), t.ua());
+delete from whatsapp_name_jobs;
+insert into whatsapp_name_jobs (tenant_id, channel_account_id, status) select t.a(), id, 'paused' from channel_accounts limit 1;
+select t.ok((select count(*) from whatsapp_name_jobs) = 1, 'busca de nomes criada');
+select t.throws($$insert into whatsapp_name_jobs (tenant_id, channel_account_id) select t.a(), id from channel_accounts limit 1$$, '23505', 'uma busca de nomes por empresa');
+select t.throws($$update whatsapp_name_jobs set interval_s = 1$$, '23514', 'ritmo mínimo de 10 segundos');
+select t.ctx(null, null);
+reset role;
+set role crm_dispatch;
+select t.ok((select count(*) from app.whatsapp_name_due(10)) = 0, 'busca pausada não entra na vez');
+reset role;

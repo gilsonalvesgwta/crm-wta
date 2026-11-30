@@ -375,3 +375,41 @@ describe('Nome do contato novo vindo do WhatsApp', () => {
     assert.equal((await nameOf('+5511955550101'))!.first_name, 'Roberta');
   });
 });
+
+describe('Buscar nomes no WhatsApp (uma vez, devagar)', () => {
+  test('completa só os contatos sem nome, cada um uma vez; não repete a busca', async () => {
+    const mk = async (firstName: string, number: string) => {
+      const r = await admin.post('/api/v1/contacts', { firstName, phones: [{ number }] });
+      assert.equal(r.status, 201, JSON.stringify(r.body));
+      return r.body.id as string;
+    };
+    const numero = await mk('+55 11 98888-0101', '+55 11 98888-0101');
+    const semNome = await mk('sem nome', '+55 11 98888-0202');
+    const comNome = await mk('Paula', '+55 11 98888-0303');
+    evo.profiles.set('5511988880101', 'Joana Prado');
+    evo.profiles.set('5511988880303', 'Outra Pessoa');
+    const st = await admin.get('/api/v1/whatsapp-names');
+    assert.equal(st.status, 200);
+    assert.ok(st.body.eligible >= 2, JSON.stringify(st.body));
+    assert.equal(st.body.job, null);
+    const s1 = await admin.post('/api/v1/whatsapp-names', { accountId: account });
+    assert.equal(s1.status, 200, JSON.stringify(s1.body));
+    assert.equal(s1.body.job.intervalS, 20);
+    assert.equal((await admin.post('/api/v1/whatsapp-names', { accountId: account })).status, 409, 'uma vez só');
+    for (let i = 0; i < st.body.eligible + 5; i++) {
+      await f.admin.query('update whatsapp_name_jobs set next_at = now()');
+      await app.get(DispatcherService).runOnce();
+      if ((await admin.get('/api/v1/whatsapp-names')).body.job.status === 'done') break;
+    }
+    const job = (await admin.get('/api/v1/whatsapp-names')).body.job;
+    assert.equal(job.status, 'done', JSON.stringify(job));
+    assert.ok(job.updated >= 1);
+    const row = async (id: string) => (await f.admin.query<{ first_name: string; last_name: string | null; whatsapp_name_checked_at: Date | null }>(
+      'select first_name, last_name, whatsapp_name_checked_at from contacts where id = $1', [id])).rows[0]!;
+    assert.deepEqual([(await row(numero)).first_name, (await row(numero)).last_name], ['Joana', 'Prado']);
+    assert.equal((await row(semNome)).first_name, 'sem nome', 'sem nome no WhatsApp: fica como está');
+    assert.ok((await row(semNome)).whatsapp_name_checked_at, 'mas não é consultado de novo');
+    assert.deepEqual([(await row(comNome)).first_name, (await row(comNome)).whatsapp_name_checked_at], ['Paula', null], 'quem tem nome não é consultado');
+    assert.equal((await admin.post('/api/v1/whatsapp-names/pause')).status, 409);
+  });
+});
