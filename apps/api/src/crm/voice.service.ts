@@ -15,7 +15,7 @@ import { Problem } from '../http/problem.js';
 import { AudioError, convertForPhone } from '../infra/audio.js';
 import { Db, type Q } from '../infra/db.js';
 import {
-  HANGUP_XML, PROVIDER_FIELDS, VoiceError, answerXml, checkAccount, CTID_MATCH, ctidKey, parseEvent, placeCall, pollCall, recipientCtidKeys, sendSms, velipAudios, velipCallList, velipPick, brDate, velipUploadAudio, velipVoices,
+  HANGUP_XML, PROVIDER_FIELDS, VoiceError, answerXml, attemptsSince, checkAccount, CTID_MATCH, ctidKey, parseEvent, placeCall, pollCall, recipientCtidKeys, sendSms, velipAudios, velipCallList, velipPick, brDate, velipUploadAudio, velipVoices,
   type CallEvent, type CallStatus, type VoiceAccount, type VoiceOptions, type VoiceProviderKind,
 } from '../infra/voice.js';
 import { memberJson } from './fields.js';
@@ -36,6 +36,7 @@ type Recipient = {
   id: string; contact_id: string; address: string; campaign_id: string; call_status: CallStatus | null; call_digits: string | null;
   call_ended_at: Date | null; call_extras: Record<string, string>; voice: VoiceSettings; file_id: string | null; voice_provider_id: string | null;
   success_tag_id: string | null; success_tags: string[]; tenant_name: string; name: string; first_name: string | null; owner_membership_id: string | null; owner_name: string | null;
+  call_attempts: number; campaign_status: string;
 };
 
 /**
@@ -383,7 +384,7 @@ export class VoiceService {
 
   private async recipient(q: Q, rid: string): Promise<Recipient | null> {
     return (await q.query<Recipient>(
-      `select r.id, r.contact_id, r.address, r.campaign_id, r.call_status, r.call_digits, r.call_ended_at, r.call_extras,
+      `select r.id, r.contact_id, r.address, r.campaign_id, r.call_status, r.call_digits, r.call_ended_at, r.call_extras, r.call_attempts, k.status as campaign_status,
               k.voice, k.file_id, k.voice_provider_id, k.success_tag_id, ${SUCCESS_TAGS('k')} as success_tags, t.name as tenant_name, c.name, c.first_name, c.owner_membership_id,
               (select u.name from memberships m join users u on u.id = m.user_id where m.id = c.owner_membership_id) as owner_name
          from campaign_recipients r join campaigns k on k.id = r.campaign_id join tenants t on t.id = r.tenant_id join contacts c on c.id = r.contact_id
@@ -412,7 +413,10 @@ export class VoiceService {
       reference: rec.id, providerAudioId, keys: Object.keys(v.keys ?? {}).sort(),
       extras: velipMode ? { tts: v.tts ?? null, transfer: v.transfer ?? null, retries: v.retries ?? null, dddHours: !!v.dddHours, name: rec.first_name ?? rec.name } : undefined,
     }, this.opts);
-    await this.db.app(ctx, (q) => q.query(`update campaign_recipients set call_ref = $2, call_status = 'queued' where id = $1`, [rec.id, r.ref?.slice(0, 120) ?? null]));
+    // Cada tentativa é uma ligação nova: conta a tentativa e zera o resultado anterior (a tecla de antes continua valendo).
+    await this.db.app(ctx, (q) => q.query(
+      `update campaign_recipients set call_ref = $2, call_status = 'queued', call_attempts = least(call_attempts + 1, 20), call_retry_at = null,
+              call_ended_at = null, call_checked_at = null, call_seconds = null where id = $1`, [rec.id, r.ref?.slice(0, 120) ?? null]));
     // WhatsApp e SMS "junto da ligação".
     await this.extras(tenantId, rec, acc, (w) => w === 'with_call');
     return r;
@@ -543,19 +547,30 @@ export class VoiceService {
       if ((digit || cur.call_digits) && status !== 'machine') status = 'answered';
       if (cur.call_status === 'answered' && (status === 'no_answer' || status === 'failed' || status === 'canceled')) status = 'answered';
       if (cur.call_ended_at && cur.call_status) status = cur.call_status;
-      // Com novas tentativas, "não atendeu" é provisório até acabar a última tentativa:
-      // o SMS/WhatsApp de "não atendeu" só sai depois, e um "atendeu" de outra tentativa ainda vale.
-      const until = retryUntil(rec.voice, cur.sent_at);
-      // Caixa postal também encerra: o recado ficou gravado.
-      if (finish && status !== 'answered' && status !== 'machine' && until && Date.now() < until.getTime()) {
-        finish = false;
-        await q.query(`update campaign_recipients set call_checked_at = $2 where id = $1`, [rec.id, new Date(until.getTime() - 120_000)]);
+      const rt = rec.voice?.retries;
+      if (rec.call_attempts > 0) {
+        // Novas tentativas feitas pelo CRM: não atendeu/ocupado e ainda há tentativa → agenda a próxima
+        // (a campanha confere o público, a pausa e o horário antes de ligar de novo). O SMS/WhatsApp de
+        // "não atendeu" só sai depois da última. Caixa postal, atendeu e falha encerram na hora.
+        if (finish && rt && (status === 'no_answer' || status === 'busy') && rec.call_attempts <= rt.times) {
+          finish = false;
+          const at = new Date(Date.now() + rt.everyMinutes * 60_000);
+          await q.query(`update campaign_recipients set call_retry_at = $2, call_checked_at = $2 where id = $1`, [rec.id, at]);
+        }
+      } else {
+        // Ligações antigas (novas tentativas feitas pela operadora): "não atendeu" é provisório até a última.
+        const until = retryUntil(rec.voice, cur.sent_at);
+        if (finish && status !== 'answered' && status !== 'machine' && until && Date.now() < until.getTime()) {
+          finish = false;
+          await q.query(`update campaign_recipients set call_checked_at = $2 where id = $1`, [rec.id, new Date(until.getTime() - 120_000)]);
+        }
       }
       if (ev.recordingUrl) await q.query('update campaign_recipients set call_recording_url = $2 where id = $1', [rec.id, ev.recordingUrl.slice(0, 1000)]);
       await q.query(
         `update campaign_recipients set call_status = $2, call_digits = coalesce(call_digits, $3),
                 call_seconds = case when $4::int is not null then $4 else call_seconds end,
-                call_ended_at = case when $5 then now() else call_ended_at end where id = $1`,
+                call_ended_at = case when $5 then now() else call_ended_at end,
+                call_retry_at = case when $5 then null else call_retry_at end where id = $1`,
         [rec.id, status, digit, finish ? ev.seconds ?? null : null, finish]);
       const key = digit ? rec.voice?.keys?.[digit[0]!] : undefined;
       if (key) await this.keyActions(q, rec, digit![0]!, key);
@@ -620,7 +635,12 @@ export class VoiceService {
           await this.db.app(ctx, (q) => q.query(`update campaign_recipients set call_extras = call_extras || '{"whatsapp": "skipped"}' where id = $1`, [d.recipient_id]));
           continue;
         }
-        if (!x.inside) continue;
+        // Campanha pausada: o WhatsApp espera; cancelada: não sai.
+        if (x.rec.campaign_status === 'canceled') {
+          await this.db.app(ctx, (q) => q.query(`update campaign_recipients set call_extras = call_extras || '{"whatsapp": "skipped"}' where id = $1`, [x.rec.id]));
+          continue;
+        }
+        if (x.rec.campaign_status === 'paused' || !x.inside) continue;
         if (Date.now() - (this.waLast.get(w.accountId) ?? 0) < VoiceService.WA_GAP_MS) continue;
         // Marca antes de enviar: nunca manda duas vezes.
         const took = await this.db.app(ctx, (q) => q.query(
@@ -677,15 +697,17 @@ export class VoiceService {
   /** Confere o resultado das ligações na operadora; com "timeout", encerra as que passaram do prazo sem aviso. */
   private async check(due: { tenant_id: string; recipient_id: string }[], force: boolean, timeout: boolean): Promise<number> {
     let n = 0;
-    const items: { d: (typeof due)[number]; rec: Recipient; acc: VoiceAccount & { id: string }; sent: { call_ref: string | null; age: number; sent_at: Date | null } }[] = [];
+    const items: { d: (typeof due)[number]; rec: Recipient; acc: VoiceAccount & { id: string }; sent: { call_ref: string | null; age: number; sent_at: Date | null; call_retry_at: Date | null } }[] = [];
     for (const d of due) {
       try {
         const ctx = { tenantId: d.tenant_id, userId: null };
         const x = await this.db.app(ctx, async (q) => {
           const rec = await this.recipient(q, d.recipient_id);
           if (!rec?.voice_provider_id) return null;
-          const sent = (await q.query<{ call_ref: string | null; age: number; sent_at: Date | null }>(
-            `select call_ref, extract(epoch from now() - sent_at)::int as age, sent_at from campaign_recipients where id = $1`, [rec.id])).rows[0]!;
+          const sent = (await q.query<{ call_ref: string | null; age: number; sent_at: Date | null; call_retry_at: Date | null }>(
+            `select call_ref, extract(epoch from now() - sent_at)::int as age, sent_at, call_retry_at from campaign_recipients where id = $1`, [rec.id])).rows[0]!;
+          // Esperando a próxima tentativa (quem liga de novo é a campanha): nada a conferir agora.
+          if (sent.call_retry_at) return null;
           return { rec, sent, acc: await this.account(q, d.tenant_id, rec.voice_provider_id) };
         });
         if (x) items.push({ d, ...x });
@@ -708,8 +730,9 @@ export class VoiceService {
         if (x.acc.provider === 'velip') {
           const list = lists.get(x.acc.id);
           if (list) {
-            const calls = recipientCtidKeys(x.rec.id).flatMap((k) => list.get(k) ?? []);
-            ev = velipPick(calls);
+            const all = recipientCtidKeys(x.rec.id).flatMap((k) => list.get(k) ?? []);
+            // Tentativas feitas pelo CRM: só conta a ligação atual (as anteriores já tiveram resultado).
+            ev = velipPick(x.rec.call_attempts > 0 && x.sent.sent_at ? attemptsSince(all, x.sent.sent_at) : all);
           } else if (x.sent.call_ref) {
             ev = await pollCall(x.acc, x.sent.call_ref, this.opts).catch(() => null);
           }

@@ -37,3 +37,6 @@ reset role;
 set role crm_app;
 select t.throws($$select * from app.voice_queued_whatsapp(10)$$, '42501', 'a aplicação não lê a fila de todas as empresas');
 reset role;
+
+-- Tentativas feitas pelo CRM.
+select t.throws($$update campaign_recipients set call_attempts = 21$$, '23514', 'no máximo 20 tentativas por contato');

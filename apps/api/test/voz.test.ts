@@ -132,8 +132,12 @@ async function drain(campaignId: string) {
   for (let i = 0; i < 20; i++) {
     await f.admin.query("update campaigns set next_at = now() - interval '1 second' where id = $1 and status = 'sending'", [campaignId]);
     await run();
-    const s = await f.admin.query<{ status: string }>('select status from campaigns where id = $1', [campaignId]);
+    const s = await f.admin.query<{ status: string; queued: boolean }>(
+      `select status, exists (select 1 from campaign_recipients where campaign_id = $1 and (status in ('pending', 'sending') or call_retry_at <= now())) as queued
+         from campaigns where id = $1`, [campaignId]);
     if (s.rows[0]!.status !== 'sending' && s.rows[0]!.status !== 'scheduled') return s.rows[0]!.status;
+    // Ligação: todos já receberam a ligação; a campanha segue "enviando" até chegarem os resultados.
+    if (s.rows[0]!.status === 'sending' && !s.rows[0]!.queued) return 'done';
   }
   return 'sending';
 }
@@ -508,7 +512,7 @@ describe('Velip', () => {
     assert.equal(a.body.callerid, '1140009999');
     assert.equal(a.body.amd, a.body.content, 'caixa postal: detector ligado com o mesmo áudio');
     assert.equal(a.body.bkddd, 1);
-    assert.match(String(a.body.repeat), /^3\|30\|20:00\|\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    assert.equal(a.body.repeat, undefined, 'novas tentativas feitas pelo CRM, sem o repeat da Velip');
     assert.equal(a.body.rurl, undefined, 'retorno pelas URLs do painel da Velip, sem rurl na requisição');
     const rs = await recipients(c.body.id);
     const ra = rs.find((x) => x.contact_id === ana)!;
@@ -603,11 +607,20 @@ describe('Velip', () => {
     assert.equal(now.find((x) => x.contact_id === ana)!.call_status, 'answered');
     assert.equal(now.find((x) => x.contact_id === ana)!.call_seconds, 22);
     assert.equal(now.find((x) => x.contact_id === ana)!.call_extras.sms, undefined);
-    // Bia: acabou o prazo das tentativas sem atender; o despachante encerra e manda o SMS.
-    await f.admin.query(`update campaign_recipients set sent_at = now() - interval '75 minutes', call_checked_at = null where id = $1`, [rb.id]);
-    freshVelip();
-    await run();
+    // Bia: o CRM liga de novo na hora agendada (2 novas tentativas); sem atender na última, encerra e manda o SMS.
+    assert.equal((await f.admin.query('select status from campaigns where id = $1', [c.body.id])).rows[0].status, 'sending', 'segue enviando enquanto há tentativas');
+    for (let attempt = 2; attempt <= 3; attempt++) {
+      const dials = carrier.hits.filter((h) => h.path === '/api/v2/MakeTTSCall.php').length;
+      await f.admin.query(`update campaign_recipients set call_retry_at = now() - interval '1 minute' where id = $1`, [rb.id]);
+      await f.admin.query(`update campaigns set next_at = now() - interval '1 second' where id = $1`, [c.body.id]);
+      await run();
+      assert.equal(carrier.hits.filter((h) => h.path === '/api/v2/MakeTTSCall.php').length, dials + 1, `tentativa ${attempt}`);
+      assert.equal((await f.admin.query('select call_attempts from campaign_recipients where id = $1', [rb.id])).rows[0].call_attempts, attempt);
+      assert.equal(now.find((x) => x.contact_id === bia)!.call_extras.sms, undefined);
+      assert.equal((await post(rb.id, { cd_id: `db_t${attempt}b`, cd_status: 'NOANSWER', dur: '0', ctid: rb.id })).statusCode, 200);
+    }
     now = await recipients(c.body.id);
+    assert.equal((await f.admin.query('select call_retry_at from campaign_recipients where id = $1', [rb.id])).rows[0].call_retry_at, null, 'sem mais tentativas');
     assert.equal(now.find((x) => x.contact_id === bia)!.call_extras.sms, 'sent');
     assert.equal(carrier.hits.filter((h) => h.path === '/api/v2/MakeSMS.php').length, smsBefore + 1, 'um SMS só');
 
@@ -652,7 +665,7 @@ describe('Velip', () => {
     const rb = rs.find((x) => x.contact_id === bia)!;
     const ctidA = ra.id.replace(/-/g, '').slice(0, 15);
     // Ana: não atendeu na 1ª tentativa e atendeu na 2ª (32 s). Bia: não atendeu até agora.
-    carrier.velipAttempts[ctidA] = [{ cd_status: 'NOANSWER', dur: '0', date: '2026-11-30', time_dial: '12:00:00' }, { cd_status: 'OK', dur: '32', date: '2026-11-30', time_dial: '12:30:00' }];
+    carrier.velipAttempts[ctidA] = [{ cd_status: 'NOANSWER', dur: '0' }, { cd_status: 'OK', dur: '32' }];
     carrier.velipAttempts[rb.id.replace(/-/g, '').slice(0, 15)] = [{ cd_status: 'NOANSWER', dur: '0' }];
     await f.admin.query(`update campaign_recipients set sent_at = now() - interval '40 minutes', call_checked_at = null where campaign_id = $1`, [c.body.id]);
     freshVelip();
@@ -750,6 +763,55 @@ describe('Velip', () => {
     now = await recipients(c.body.id);
     assert.equal(now.filter((x) => x.call_extras.whatsapp === 'sent').length, 1);
     assert.equal(now.filter((x) => x.call_extras.whatsapp === 'queued').length, 1);
+  });
+
+  test('nova tentativa sai da fila se o contato recebeu por outra campanha; pausar segura o WhatsApp; editar o WhatsApp com a campanha rodando', async () => {
+    const x = (await admin.post('/api/v1/tags', { name: 'Recebeu (voz)' })).body.id;
+    await f.admin.query('delete from contact_tags where tag_id = $1', [x]);
+    const c = await marketing.post('/api/v1/campaigns', {
+      name: 'Velip filtro vivo', channel: 'voice', audience: { contactIds: [ana, bia], excludeTagIds: [x] }, perMinute: 60, voiceProviderId: velip, audioFileId: fileId,
+      voice: { retries: { times: 2, everyMinutes: 30 }, whatsapp: { accountId: wa, when: 'by_result', text: 'Obrigado por atender!', machineText: '', missedText: 'Tentamos falar com você.' } },
+    });
+    assert.equal(c.status, 201, JSON.stringify(c.body));
+    assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/start`, {})).status, 200);
+    assert.equal(await drain(c.body.id), 'done');
+    const rs = await recipients(c.body.id);
+    const ra = rs.find((r) => r.contact_id === ana)!;
+    const rb = rs.find((r) => r.contact_id === bia)!;
+    const url = await velipAccountPath(velip);
+    const post = (body: Record<string, string>) => app.inject({ method: 'POST', url, headers: { 'content-type': 'application/json' }, payload: JSON.stringify(body) });
+    await post({ cd_id: 'fv1', cd_called_status: 'NA', cd_time_sec: '0', ctid: ra.id });
+    await post({ cd_id: 'fv2', cd_called_status: 'OK', cd_time_sec: '25', cd_amdasw: 'HUMAN', ctid: rb.id });
+    // Ainda há tentativa e WhatsApp na fila: não está concluída, dá para pausar e editar.
+    assert.equal((await f.admin.query('select status from campaigns where id = $1', [c.body.id])).rows[0].status, 'sending');
+    const ed = await marketing.patch(`/api/v1/campaigns/${c.body.id}/content`, { whatsappText: 'Obrigado por atender, {{primeiro_nome}}!' });
+    assert.equal(ed.status, 200, JSON.stringify(ed.body));
+    assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/pause`, {})).status, 200);
+    await f.admin.query(`update campaign_recipients set call_extras = call_extras || '{"whatsapp": "skipped"}' where campaign_id <> $1 and call_extras->>'whatsapp' = 'queued'`, [c.body.id]);
+    (app.get(VoiceService) as unknown as { waLast: Map<string, number> }).waLast.clear();
+    const sentBefore = evo.sent.length;
+    await run();
+    assert.equal(evo.sent.length, sentBefore, 'pausada: o WhatsApp espera');
+    assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/resume`, {})).status, 200);
+    await run();
+    const wa1 = evo.sent.slice(sentBefore).map((m) => JSON.stringify(m.body));
+    assert.equal(wa1.length, 1);
+    assert.match(wa1[0]!, /Obrigado por atender, Bia!/, 'texto editado');
+    // Ana ganhou a etiqueta excluída (outra campanha entregou): a nova tentativa não liga e não manda o "não atendeu".
+    await f.admin.query('insert into contact_tags (tenant_id, contact_id, tag_id) values ($1, $2, $3) on conflict do nothing', [f.tenantA, ana, x]);
+    const dials = carrier.hits.filter((h) => h.path === '/api/v2/MakeTTSCall.php').length;
+    await f.admin.query(`update campaign_recipients set call_retry_at = now() - interval '1 minute' where id = $1`, [ra.id]);
+    await f.admin.query(`update campaigns set next_at = now() - interval '1 second' where id = $1`, [c.body.id]);
+    await run();
+    assert.equal(carrier.hits.filter((h) => h.path === '/api/v2/MakeTTSCall.php').length, dials, 'não ligou de novo');
+    const a2 = (await f.admin.query('select call_ended_at, call_retry_at, reason, call_extras from campaign_recipients where id = $1', [ra.id])).rows[0];
+    assert.ok(a2.call_ended_at);
+    assert.equal(a2.call_retry_at, null);
+    assert.match(a2.reason, /Saiu do público/);
+    assert.equal(a2.call_extras.whatsapp, 'skipped');
+    await f.admin.query(`update campaigns set next_at = now() - interval '1 second' where id = $1`, [c.body.id]);
+    await run();
+    assert.equal((await f.admin.query('select status from campaigns where id = $1', [c.body.id])).rows[0].status, 'done', 'termina quando não há mais nada');
   });
 
   test('recursos da Velip com outra operadora: avisa que não dá', async () => {

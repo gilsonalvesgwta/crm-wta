@@ -75,9 +75,20 @@ const COLUMNS = `
                             'waiting', (select count(*) from ig_flow_runs w where w.campaign_id = k.id and w.status = 'waiting'))
      from ig_flow_events e join ig_flow_runs r on r.id = e.run_id where r.campaign_id = k.id) as "flowStats"`;
 
-/** Contatos do público, com o endereço do canal e o último consentimento de marketing. */
-function audienceSql(p: Params, a: Audience, channel: Channel): string {
+/** Motivo de quem saiu da fila porque não está mais no público (ex.: ganhou a etiqueta que a campanha exclui). */
+export const AUDIENCE_LEFT = 'Saiu do público: o filtro foi conferido de novo antes do envio.';
+const AUDIENCE_LEFT_REASONS = [AUDIENCE_LEFT, 'Saiu do público ao editar a campanha.'];
+
+/** Público com os valores padrão preenchidos. */
+function fullAudience(au: Audience) {
+  return { ...au, tagIds: au.tagIds ?? [], excludeTagIds: au.excludeTagIds ?? [], ownerIds: au.ownerIds ?? [],
+    teamIds: au.teamIds ?? [], sources: au.sources ?? [], contactIds: au.contactIds ?? [], consentOnly: !!au.consentOnly };
+}
+
+/** Contatos do público, com o endereço do canal e o último consentimento de marketing (onlyContacts: só confere estes). */
+function audienceSql(p: Params, a: Audience, channel: Channel, onlyContacts?: string[]): string {
   const conds = ['c.anonymized_at is null'];
+  if (onlyContacts) conds.push(`c.id = any(${p.add(onlyContacts)}::uuid[])`);
   if (a.tagIds.length) {
     conds.push((a.tagMode ?? 'any') === 'all'
       // Todas as etiquetas escolhidas.
@@ -331,8 +342,7 @@ export class CampaignsService {
    * público fica de fora; quem entrou vai para a fila. Quem já recebeu não muda.
    */
   private async resyncQueue(q: Q, id: string, au: Audience, channel: Channel): Promise<{ added: number; removed: number }> {
-    const a = { ...au, tagIds: au.tagIds ?? [], excludeTagIds: au.excludeTagIds ?? [], ownerIds: au.ownerIds ?? [],
-      teamIds: au.teamIds ?? [], sources: au.sources ?? [], contactIds: au.contactIds ?? [], consentOnly: !!au.consentOnly };
+    const a = fullAudience(au);
     // Público de agora (os elegíveis), montado de novo em cada passo.
     const run = (sql: (aud: string, cid: string) => string) => {
       const p = new Params();
@@ -341,12 +351,13 @@ export class CampaignsService {
       return q.query(sql(aud, cid), p.values);
     };
     const removed = (await run((aud, cid) =>
-      `update campaign_recipients r set status = 'skipped', reason = 'Saiu do público ao editar a campanha.'
+      `update campaign_recipients r set status = 'skipped', reason = '${AUDIENCE_LEFT}'
         where r.campaign_id = ${cid} and r.status = 'pending' and r.contact_id not in (select contact_id from (${aud}) x)`)).rowCount ?? 0;
-    // Voltou ao público depois de ter saído numa edição anterior: volta para a fila.
+    // Voltou ao público depois de ter saído antes (edição ou conferência do filtro): volta para a fila.
     const back = (await run((aud, cid) =>
       `update campaign_recipients r set status = 'pending', reason = null, address = t.address from (${aud}) t
-        where r.campaign_id = ${cid} and r.contact_id = t.contact_id and r.status = 'skipped' and r.reason = 'Saiu do público ao editar a campanha.'`)).rowCount ?? 0;
+        where r.campaign_id = ${cid} and r.contact_id = t.contact_id and r.status = 'skipped'
+          and r.reason in ('${AUDIENCE_LEFT_REASONS.join("', '")}')`)).rowCount ?? 0;
     const added = (await run((aud, cid) =>
       `insert into campaign_recipients (tenant_id, campaign_id, contact_id, address)
        select app.tenant_id(), ${cid}, t.contact_id, t.address from (${aud}) t on conflict (campaign_id, contact_id) do nothing`)).rowCount ?? 0;
@@ -445,8 +456,9 @@ export class CampaignsService {
       const k = (await q.query<{ status: string; channel: Channel; template_id: string | null; flow_id: string | null; voice: VoiceSettings }>(
         'select status, channel, template_id, flow_id, voice from campaigns where id = $1 for update', [id])).rows[0];
       if (!k) throw Problem.notFound('Campanha não encontrada.');
-      if (k.status === 'sending') throw Problem.conflict('Pause a campanha antes de editar a mensagem.');
-      if (k.status === 'done' || k.status === 'canceled') throw Problem.conflict('A campanha já terminou.');
+      // Ligação: o WhatsApp e o SMS de depois da ligação podem ser corrigidos a qualquer momento (valem para os próximos envios).
+      if (k.status === 'sending' && k.channel !== 'voice') throw Problem.conflict('Pause a campanha antes de editar a mensagem.');
+      if (k.status === 'canceled' || (k.status === 'done' && k.channel !== 'voice')) throw Problem.conflict('A campanha já terminou.');
       if (k.flow_id) throw Problem.conflict('As mensagens desta campanha vêm do fluxo: edite e publique o fluxo.');
       const errors: { field: string; message: string }[] = [];
       if (k.channel === 'voice') {
@@ -644,7 +656,12 @@ export class CampaignsService {
       const from: Record<typeof action, string[]> = { pause: ['sending', 'scheduled'], resume: ['paused'], cancel: ['draft', 'scheduled', 'sending', 'paused'] };
       if (!from[action].includes(k.status)) throw Problem.conflict('A campanha não está num estado que permita isso.');
       if (action === 'pause') await q.query(`update campaigns set status = 'paused' where id = $1`, [id]);
-      if (action === 'resume') await q.query(`update campaigns set status = 'sending', next_at = now(), last_error = null where id = $1`, [id]);
+      if (action === 'resume') {
+        // Ao retomar, o público é conferido de novo: quem saiu do filtro fica de fora; quem entrou vai para a fila.
+        const prep = (await q.query<{ prepared_at: Date | null; audience: Audience }>('select prepared_at, audience from campaigns where id = $1', [id])).rows[0];
+        if (prep?.prepared_at) await this.resyncQueue(q, id, prep.audience, k.channel);
+        await q.query(`update campaigns set status = 'sending', next_at = now(), last_error = null where id = $1`, [id]);
+      }
       await audit(q, actor, `campaign.${action}`, 'campaign', id);
       if (action === 'cancel') {
         await q.query(`update campaigns set status = 'canceled', finished_at = now() where id = $1`, [id]);
@@ -738,19 +755,60 @@ export class CampaignsService {
       // CTE materializada: com "id in (select … limit n for update skip locked)" o Postgres pode
       // refazer a subconsulta e pegar mais que n linhas, dependendo do plano.
       `with pick as materialized (
-         select id from campaign_recipients where campaign_id = $1 and status = 'pending' order by created_at, id limit $2 for update skip locked)
+         select id from campaign_recipients
+          where campaign_id = $1 and (status = 'pending' or (status = 'sent' and call_retry_at <= now()))
+          order by call_retry_at nulls last, created_at, id limit $2 for update skip locked)
        update campaign_recipients r set status = 'sending'
         from pick, contacts c
        where r.id = pick.id and c.id = r.contact_id
-       returning r.id, r.contact_id, r.address, c.name, c.first_name,
+       returning r.id, r.contact_id, r.address, c.name, c.first_name, (r.call_retry_at is not null) as retry,
                  (select u.name from memberships m join users u on u.id = m.user_id where m.id = c.owner_membership_id) as owner_name`,
       [campaignId, size])).rows);
 
+    // Confere o público de novo antes de enviar: quem saiu do filtro (ex.: recebeu por outra campanha e ganhou
+    // a etiqueta que esta exclui) não recebe. Nova tentativa de ligação que saiu do filtro encerra, sem mensagem.
+    if (picked.length) {
+      const out = await this.db.app(ctx, async (q) => {
+        const p = new Params();
+        const a = fullAudience(k.audience);
+        const ids = p.add(picked.map((r) => r.id));
+        const rows = (await q.query<{ id: string }>(
+          `select r.id from campaign_recipients r where r.id = any(${ids}::uuid[])
+             and r.contact_id not in (select a.id from (${audienceSql(p, a, k.channel, picked.map((x) => x.contact_id))}) a where ${eligibleSql(p, a.consentOnly, k.channel)})`,
+          p.values)).rows.map((r) => r.id);
+        if (rows.length) {
+          await q.query(
+            `update campaign_recipients set status = case when call_retry_at is not null then 'sent' else 'skipped' end, reason = $2,
+                    call_ended_at = case when call_retry_at is not null then now() else call_ended_at end,
+                    call_extras = case when call_retry_at is not null then '{"whatsapp": "skipped", "sms": "skipped"}'::jsonb || call_extras else call_extras end,
+                    call_retry_at = null
+              where id = any($1::uuid[])`, [rows, AUDIENCE_LEFT]);
+        }
+        return new Set(rows);
+      });
+      for (let i = picked.length - 1; i >= 0; i--) if (out.has(picked[i]!.id)) picked.splice(i, 1);
+    }
+
     if (!picked.length) {
-      await this.db.app(ctx, (q) => q.query(
-        `update campaigns set status = 'done', finished_at = now(), next_at = null
-          where id = $1 and status = 'sending' and not exists (select 1 from campaign_recipients where campaign_id = $1 and status in ('pending', 'sending'))`,
-        [campaignId]));
+      await this.db.app(ctx, async (q) => {
+        // Ligações: só termina depois do resultado de todas, das novas tentativas e do WhatsApp na fila
+        // (até lá dá para pausar e editar as mensagens).
+        const waiting = k.channel === 'voice' ? `
+            or exists (select 1 from campaign_recipients where campaign_id = $1 and call_retry_at is not null)
+            or exists (select 1 from campaign_recipients where campaign_id = $1 and status = 'sent' and call_status is not null and call_ended_at is null)
+            or exists (select 1 from campaign_recipients where campaign_id = $1 and call_extras->>'whatsapp' in ('queued', 'sending'))` : '';
+        const done = await q.query(
+          `update campaigns set status = 'done', finished_at = now(), next_at = null
+            where id = $1 and status = 'sending' and not (exists (select 1 from campaign_recipients where campaign_id = $1 and status in ('pending', 'sending'))${waiting})`,
+          [campaignId]);
+        if (!done.rowCount && k.channel === 'voice') {
+          // Esperando resultado ou nova tentativa: volta a olhar na hora da próxima tentativa (no máximo em 1 minuto).
+          await q.query(
+            `update campaigns set next_at = least(now() + interval '1 minute',
+                    greatest(now() + interval '5 seconds', (select min(call_retry_at) from campaign_recipients where campaign_id = $1)))
+              where id = $1 and status = 'sending'`, [campaignId]);
+        }
+      });
       return 0;
     }
 

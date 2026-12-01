@@ -559,3 +559,38 @@ describe('várias etiquetas: quem recebeu e filtro de exclusão por "alguma" ou 
     assert.deepEqual(old.body.successTagIds, []);
   });
 });
+
+describe('público conferido de novo antes de cada envio e ao retomar', () => {
+  test('quem ganhou a etiqueta excluída (recebeu por outra campanha) sai da fila; ao retomar entra quem passou a fazer parte', async () => {
+    const x = (await admin.post('/api/v1/tags', { name: 'Recebeu X' })).body.id;
+    const ids: string[] = [];
+    for (const [n, ph] of [['Paula', '0101'], ['Renan', '0102'], ['Sara', '0103']] as const) ids.push(await contact({ firstName: n, phones: [{ number: `+55 51 97777-${ph}` }] }));
+    const [paula, renan, sara] = ids as [string, string, string];
+    const grupo = (await admin.post('/api/v1/tags', { name: 'Grupo filtro vivo' })).body.id;
+    for (const c of [paula, renan]) await f.admin.query('insert into contact_tags (tenant_id, contact_id, tag_id) values ($1, $2, $3)', [f.tenantA, c, grupo]);
+    // Uma por minuto: cada rodada manda um.
+    const c = await admin.post('/api/v1/campaigns', { name: 'Filtro vivo', channel: 'whatsapp', accountId: wa, perMinute: 1, body: 'Oi {{primeiro_nome}}', optOutHint: false,
+      audience: { tagIds: [grupo], excludeTagIds: [x] }, successTagIds: [x] });
+    assert.equal(c.status, 201, JSON.stringify(c.body));
+    assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/start`, {})).status, 200);
+    await f.admin.query("update campaigns set next_at = now() - interval '1 second' where id = $1", [c.body.id]);
+    await run();
+    const first = (await f.admin.query<{ contact_id: string }>(`select contact_id from campaign_recipients where campaign_id = $1 and status = 'sent'`, [c.body.id])).rows;
+    assert.equal(first.length, 1, 'uma por rodada');
+    const other = first[0]!.contact_id === paula ? renan : paula;
+    // Outra campanha entregou para o outro contato e marcou com a etiqueta X: esta não manda mais.
+    await f.admin.query('insert into contact_tags (tenant_id, contact_id, tag_id) values ($1, $2, $3)', [f.tenantA, other, x]);
+    // Pausa; Sara entra no grupo; ao retomar, ela vai para a fila.
+    assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/pause`, {})).status, 200);
+    await f.admin.query('insert into contact_tags (tenant_id, contact_id, tag_id) values ($1, $2, $3)', [f.tenantA, sara, grupo]);
+    assert.equal((await admin.post(`/api/v1/campaigns/${c.body.id}/resume`, {})).status, 200);
+    assert.equal(await drain(c.body.id), 'done');
+    const rows = (await f.admin.query<{ contact_id: string; status: string; reason: string | null }>(
+      'select contact_id, status, reason from campaign_recipients where campaign_id = $1', [c.body.id])).rows;
+    const by = (id: string) => rows.find((r) => r.contact_id === id)!;
+    assert.equal(by(other).status, 'skipped');
+    assert.match(by(other).reason!, /Saiu do público/);
+    assert.equal(by(sara).status, 'sent', 'entrou no público ao retomar');
+    assert.equal(rows.filter((r) => r.status === 'sent').length, 2);
+  });
+});

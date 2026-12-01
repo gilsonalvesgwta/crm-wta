@@ -134,7 +134,9 @@ function CampaignView({ id }: { id: string }) {
           {approve && (c.status === 'scheduled' || c.status === 'paused') ? <Button variant="secondary" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden />{c.status === 'paused' ? 'Editar campanha' : 'Editar'}</Button> : null}
           {approve && (c.status === 'sending' || c.status === 'scheduled') ? <Button variant="secondary" loading={busy === 'pause'} onClick={() => void act('pause')}><Pause size={16} aria-hidden />Pausar</Button> : null}
           {approve && c.status === 'paused' ? <Button loading={busy === 'resume'} onClick={() => void act('resume')}><Play size={16} aria-hidden />Retomar</Button> : null}
-          {can('campaigns:edit') && (c.status === 'paused' || c.status === 'scheduled') && !c.flowId ? <Button variant="secondary" onClick={() => setEditingText(true)}><SquarePen size={16} aria-hidden />Editar mensagem</Button> : null}
+          {can('campaigns:edit') && !c.flowId && (c.status === 'paused' || c.status === 'scheduled'
+            || (c.channel === 'voice' && (c.status === 'sending' || c.status === 'done') && (c.voice?.whatsapp || c.voice?.sms)))
+            ? <Button variant="secondary" onClick={() => setEditingText(true)}><SquarePen size={16} aria-hidden />{c.channel === 'voice' && c.status !== 'paused' && c.status !== 'scheduled' ? 'Editar WhatsApp/SMS' : 'Editar mensagem'}</Button> : null}
           {approve && ['scheduled', 'sending', 'paused'].includes(c.status) ? <Button variant="secondary" onClick={() => setPacing(true)}><Gauge size={16} aria-hidden />Ritmo e limites</Button> : null}
           {can('campaigns:edit') ? <Button variant="secondary" loading={busy === 'duplicate'} onClick={() => void act('duplicate')}><Copy size={16} aria-hidden />Duplicar</Button> : null}
           {approve && ['scheduled', 'sending', 'paused'].includes(c.status) ? <Button variant="danger" onClick={() => setConfirm('cancel')}><XCircle size={16} aria-hidden />Cancelar</Button> : null}
@@ -144,7 +146,8 @@ function CampaignView({ id }: { id: string }) {
       {actErr ? <Alert tone="error">{actErr}</Alert> : null}
       {c.status === 'paused' && c.lastError === 'Pausa programada' ? <Alert tone="info">Pausa programada. Clique em Retomar para continuar de onde parou.</Alert>
         : c.status === 'paused' && c.lastError ? <Alert tone="error">Pausada sozinha: {c.lastError} Resolva e clique em Retomar.</Alert> : null}
-      {c.status === 'sending' && can('campaigns:edit') ? <p className="text-[13px] text-muted">Para mudar a mensagem, o público, a conta ou qualquer outra opção, clique em Pausar: aparecem “Editar mensagem” e “Editar campanha”. Quem já recebeu não muda; a fila segue as mudanças ao retomar.</p> : null}
+      {c.status === 'sending' && c.channel === 'voice' && s.total > 0 && processed >= s.total ? <Alert tone="info">Todos já receberam a primeira ligação. A campanha continua enquanto há resultados para chegar, novas tentativas agendadas ou WhatsApp na fila: dá para pausar e corrigir o WhatsApp/SMS. Antes de cada nova tentativa o público é conferido de novo.</Alert> : null}
+      {c.status === 'sending' && can('campaigns:edit') ? <p className="text-[13px] text-muted">Para mudar o público, a conta ou qualquer outra opção, clique em Pausar: aparecem “Editar mensagem” e “Editar campanha”. Quem já recebeu não muda; ao retomar, o público é conferido de novo e a fila segue as mudanças. Antes de cada envio o CRM confere se o contato ainda está no público (ex.: se já recebeu por outra campanha e ganhou a etiqueta excluída, fica de fora).</p> : null}
       {odd?.total ? <OddNames items={odd.items} total={odd.total} /> : null}
       {editingText ? <ContentDialog campaign={c} odd={odd?.items ?? []} onClose={() => setEditingText(false)}
         onSaved={(n) => { setEditingText(false); setC(n); setMsg(n.status === 'paused' ? 'Mensagem atualizada. Clique em Retomar para continuar com o texto novo.' : 'Mensagem atualizada.'); }} /> : null}
@@ -399,7 +402,7 @@ function ContentDialog({ campaign: c, odd, onClose, onSaved }: { campaign: Campa
   );
   return (
     <Dialog open onClose={onClose} title="Editar mensagem" width={680}
-      description="Vale para quem ainda está na fila. Quem já recebeu não muda."
+      description={voice ? 'Vale para os próximos envios (inclusive os WhatsApp na fila e as próximas tentativas). Quem já recebeu não muda.' : 'Vale para quem ainda está na fila. Quem já recebeu não muda.'}
       footer={<><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button loading={busy} onClick={save}>Salvar mensagem</Button></>}>
       <div className="flex flex-col gap-4">
         {err ? <Alert tone="error">{err.errors[0]?.message ?? err.title}</Alert> : null}
