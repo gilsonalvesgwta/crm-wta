@@ -183,7 +183,7 @@ export class CampaignsService {
       await this.row(q, id);
       const r = await q.query(
         `select r.id, r.status, r.reason, r.address, r.sent_at as "sentAt", c.id as "contactId", c.name,
-                r.call_status as "callStatus", r.call_seconds as "callSeconds", r.call_digits as "callDigits", r.call_extras as "callExtras",
+                r.call_status as "callStatus", r.call_attempts as "callAttempts", r.call_seconds as "callSeconds", r.call_digits as "callDigits", r.call_extras as "callExtras",
                 r.call_recording_url as "callRecordingUrl",
                 m.status as "messageStatus", count(*) over ()::int as total
            from campaign_recipients r join contacts c on c.id = r.contact_id left join messages m on m.id = r.message_id
@@ -527,13 +527,21 @@ export class CampaignsService {
       const keys = (await q.query<{ key: string; count: number }>(
         `select left(call_digits, 1) as key, count(*)::int as count from campaign_recipients
           where campaign_id = $1 and coalesce(call_digits, '') <> '' group by 1`, [id])).rows;
-      return { k, c, keys };
+      // Em qual tentativa atendeu (ou caiu na caixa postal); 0 = ligação antiga, tentativas feitas pela operadora.
+      const byAttempt = (await q.query<{ attempt: number; answered: number; machine: number; total: number }>(
+        `select call_attempts as attempt,
+                count(*) filter (where call_status = 'answered')::int as answered,
+                count(*) filter (where call_status = 'machine')::int as machine,
+                count(*)::int as total
+           from campaign_recipients where campaign_id = $1 and status = 'sent' and call_attempts > 0 and call_ended_at is not null
+          group by 1 order by 1`, [id])).rows;
+      return { k, c, keys, byAttempt };
     });
     const msg = o.messageSeconds
       ? { seconds: o.messageSeconds, estimated: false }
       : await this.voice.messageSeconds(ctx.tenantId, data.k).catch(() => ({ seconds: null, estimated: false }));
     const { durations, ...counts } = data.c as Record<string, unknown> & { durations: number[] };
-    return buildVoiceReport(counts as never, durations, data.keys, { messageSeconds: msg.seconds, messageEstimated: msg.estimated, earlySeconds: o.early });
+    return { ...buildVoiceReport(counts as never, durations, data.keys, { messageSeconds: msg.seconds, messageEstimated: msg.estimated, earlySeconds: o.early }), byAttempt: data.byAttempt };
   }
 
   /** Volta a conferir na operadora as ligações que ficaram sem resultado. */
