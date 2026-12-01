@@ -10,6 +10,12 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Campanhas: público conferido a cada envio e tentativas de ligação pelo CRM (01 dez 2026)
+
+- Antes de cada envio (WhatsApp, e-mail e ligação, inclusive cada nova tentativa) o CRM confere se o contato ainda está no público: quem saiu (ex.: ganhou a etiqueta excluída porque recebeu por outra campanha) não recebe ("Saiu do público…"). Ao retomar uma campanha pausada, o público é conferido de novo (sai quem saiu, entra quem passou a fazer parte).
+- Novas tentativas das ligações feitas pelo próprio CRM (sem o `repeat` da Velip): cada tentativa é uma ligação nova, no horário, ritmo e limites da campanha, só se não estiver pausada e se o contato ainda estiver no público. `campaign_recipients.call_attempts` e `call_retry_at` (migração 0039, só acrescenta).
+- Campanha de voz só fica "Concluída" quando não há mais resultado para chegar, tentativa agendada nem WhatsApp na fila; até lá fica "Enviando" e dá para pausar (o WhatsApp da fila espera) e editar o WhatsApp/SMS (vale para os próximos envios).
+
 ### Voz: WhatsApp pelo resultado da ligação (30 nov 2026)
 
 - "Identificar caixa postal" vem marcado nas campanhas novas de voz. O retorno da conta Velip informa a caixa postal como `cd_amdasw` "MACHINE" (a consulta usa "MA"): os dois valem.

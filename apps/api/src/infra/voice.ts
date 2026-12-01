@@ -118,11 +118,21 @@ export async function velipAudios(acc: VoiceAccount, o: VoiceOptions): Promise<{
     .map((v: Record<string, any>) => ({ id: str(v.cdw_file)!, name: str(v.cdw_name) ?? str(v.cdw_file)!, seconds: num(v.cdw_sec) ?? null, expires: str(v.cdw_expires) ?? null }));
 }
 
-/** "AAAA-MM-DD HH:MM" no horário de Brasília (a Velip agenda nesse fuso). */
-function velipNow(): string {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-    .formatToParts(new Date()).map((x) => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+/** "AAAA-MM-DD HH:MM:SS" no horário de Brasília (as datas da Velip vêm nesse fuso). */
+export function brDateTime(d: Date): string {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+    .formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
+}
+
+/** Só as tentativas feitas a partir de um momento (a tentativa atual; as anteriores já foram contadas). */
+export function attemptsSince(calls: Record<string, unknown>[], since: Date): Record<string, unknown>[] {
+  const from = brDateTime(new Date(since.getTime() - 60_000));
+  return calls.filter((c) => {
+    const date = str(c.date) ?? str(c.cd_date);
+    const time = str(c.time_dial) ?? str(c.cd_time);
+    return !date || !time || `${date} ${time}` >= from;
+  });
 }
 
 /**
@@ -223,7 +233,7 @@ async function velipCall(acc: VoiceAccount, q: CallRequest, o: VoiceOptions): Pr
   } else {
     body.type = 0;
   }
-  if (x.retries) body.repeat = `${x.retries.times + 1}|${x.retries.everyMinutes}|20:00|${velipNow()}`;
+  // Novas tentativas: feitas pelo próprio CRM (pausa, horário e público conferidos a cada tentativa), sem o repeat da Velip.
   if (x.dddHours) body.bkddd = 1;
   const b = await velip(acc, 'MakeTTSCall', body, o);
   // Com novas tentativas (repeat) a Velip não devolve o cd_id: a ligação é achada depois pelo ctid.
