@@ -255,9 +255,10 @@ function Recipients({ id, version, voice }: { id: string; version: number; voice
                     {voice && r.callStatus ? <Badge tone={CALL_STATUS[r.callStatus].tone}>{CALL_STATUS[r.callStatus].label}</Badge> : null}
                     {voice && r.callDigits ? <span className="font-medium text-ink">apertou {r.callDigits}</span> : null}
                     {voice && r.callSeconds ? <span>{r.callSeconds}s</span> : null}
+                    {voice && r.callAttempts ? <span>{(r.callStatus === 'answered' || r.callStatus === 'machine') ? `na ${r.callAttempts}ª tentativa` : `${r.callAttempts} tentativa${r.callAttempts > 1 ? 's' : ''}`}</span> : null}
                     {voice && r.callRecordingUrl ? <a href={r.callRecordingUrl} target="_blank" rel="noreferrer" className="font-medium text-ink underline">ouvir gravação</a> : null}
-                    {voice && r.callExtras?.whatsapp ? <span>WhatsApp {r.callExtras.whatsapp === 'sent' ? 'enviado' : 'falhou'}</span> : null}
-                    {voice && r.callExtras?.sms ? <span>SMS {r.callExtras.sms === 'sent' ? 'enviado' : 'falhou'}</span> : null}
+                    {voice && r.callExtras?.whatsapp ? <span>WhatsApp {EXTRA_STATE[r.callExtras.whatsapp] ?? r.callExtras.whatsapp}</span> : null}
+                    {voice && r.callExtras?.sms ? <span>SMS {EXTRA_STATE[r.callExtras.sms] ?? r.callExtras.sms}</span> : null}
                     {voice && r.status === 'sent' ? '' : RECIPIENT_STATUS[r.status]}{r.messageStatus === 'read' ? ' · lida' : r.messageStatus === 'delivered' ? ' · entregue' : ''}
                     {r.sentAt ? ` · ${dateTime.format(new Date(r.sentAt))}` : ''}{r.reason ? ` · ${r.reason}` : ''}
                   </span>
@@ -439,6 +440,8 @@ function ContentDialog({ campaign: c, odd, onClose, onSaved }: { campaign: Campa
   );
 }
 
+const EXTRA_STATE: Record<string, string> = { sent: 'enviado', failed: 'falhou', queued: 'na fila', sending: 'enviando', skipped: 'não enviado' };
+
 const pctOf = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '—');
 
 /** Relatório da ligação: atendimento, quanto tempo ouviram e teclas. */
@@ -548,6 +551,28 @@ function VoiceReportPanel({ campaign: c, version, onChanged }: { campaign: Campa
               </section>
             ) : <p className="text-sm text-muted">Ainda não há ligações atendidas com duração informada.</p>}
             <div className="grid gap-4 sm:grid-cols-2">
+              {r.byAttempt?.length ? (
+                <section aria-label="Em qual tentativa atendeu" className="sm:col-span-2">
+                  <h3 className="mb-1 text-sm font-semibold">Em qual tentativa atendeu</h3>
+                  <table className="w-full text-[13px]">
+                    <thead><tr className="text-left text-muted"><th className="py-1 font-medium">Tentativa</th><th className="py-1 text-right font-medium">Atenderam</th><th className="py-1 text-right font-medium">Caixa postal</th><th className="py-1 text-right font-medium">% de quem atendeu</th></tr></thead>
+                    <tbody>
+                      {r.byAttempt.map((b) => {
+                        const all = r.byAttempt!.reduce((s, x) => s + x.answered, 0);
+                        return (
+                          <tr key={b.attempt} className="border-t border-line">
+                            <td className="py-1">{b.attempt}ª</td>
+                            <td className="py-1 text-right tabular-nums">{b.answered}</td>
+                            <td className="py-1 text-right tabular-nums">{b.machine}</td>
+                            <td className="py-1 text-right tabular-nums">{pctOf(b.answered, all)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  <p className="mt-1 text-[12px] text-muted">Campanhas anteriores a 01/12 tinham as novas tentativas feitas pela operadora e não aparecem aqui.</p>
+                </section>
+              ) : null}
               <section aria-label="Tempo na linha">
                 <h3 className="mb-1 text-sm font-semibold">Tempo na linha</h3>
                 <table className="w-full text-[13px]"><tbody>

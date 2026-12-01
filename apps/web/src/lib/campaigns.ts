@@ -97,7 +97,7 @@ export type OddName = { id: string; name: string; problem: string };
 export type Recipient = {
   id: string; status: 'pending' | 'sending' | 'sent' | 'failed' | 'skipped'; reason: string | null; address: string;
   sentAt: string | null; contactId: string; name: string; messageStatus: string | null;
-  callStatus?: CallStatus | null; callSeconds?: number | null; callDigits?: string | null; callExtras?: { whatsapp?: string; sms?: string };
+  callStatus?: CallStatus | null; callAttempts?: number; callSeconds?: number | null; callDigits?: string | null; callExtras?: { whatsapp?: string; sms?: string };
   callRecordingUrl?: string | null;
 };
 
@@ -139,5 +139,6 @@ export type VoiceReport = {
   notCalled: number; pressed: number; whatsappSent: number; smsSent: number; silent: number; whatsappQueued: number; waAnswered?: number; waMachine?: number; waMissed?: number;
   messageSeconds: number | null; messageEstimated: boolean; earlySeconds: number; withSeconds: number;
   listenedAll: number | null; hungUpEarly: number; avgSeconds: number | null; medianSeconds: number | null;
+  byAttempt?: { attempt: number; answered: number; machine: number; total: number }[];
   retention: { second: number; count: number }[]; buckets: { label: string; count: number }[]; keys: { key: string; count: number }[];
 };
