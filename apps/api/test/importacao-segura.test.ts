@@ -349,8 +349,8 @@ describe('mover todos os negócios de uma etapa', () => {
     const dry = await admin.post('/api/v1/deals/bulk-move', { fromStageId: a.id, toStageId: b.id, dryRun: true });
     assert.equal(dry.status, 200, JSON.stringify(dry.body));
     assert.equal(dry.body.count, 3);
-    assert.equal((await admin.post('/api/v1/deals/bulk-move', { fromStageId: a.id, toStageId: won.id })).status, 400, 'ganho/perdido: usar fechar em massa');
-    assert.equal((await admin.post('/api/v1/deals/bulk-move', { fromStageId: a.id, toStageId: a.id })).status, 400);
+    assert.equal((await admin.post('/api/v1/deals/bulk-move', { fromStageId: a.id, toStageId: won.id })).status, 422, 'ganho/perdido: usar fechar em massa');
+    assert.equal((await admin.post('/api/v1/deals/bulk-move', { fromStageId: a.id, toStageId: a.id })).status, 422);
     const moved = await admin.post('/api/v1/deals/bulk-move', { fromStageId: a.id, toStageId: b.id });
     assert.equal(moved.status, 200, JSON.stringify(moved.body));
     assert.equal(moved.body.moved, 3);
