@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Check, Mail, MessageCircle, Phone, Send, CalendarClock, Save, Sparkles } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { phone } from '@/lib/crm';
@@ -112,7 +111,6 @@ function problems(d: Draft, step: number, preview: AudiencePreview | null, cloud
 }
 
 export function CampaignWizard({ initial, preset }: { initial: Campaign | null; preset?: CampaignPreset }) {
-  const router = useRouter();
   const { can, me } = useSession();
   const dir = useDirectory();
   const pipelines = usePipelines();
@@ -273,8 +271,9 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
         return;
       }
     }
-    router.push(`/campanhas/${cid}${start ? '' : '?salva=1'}`);
-    router.refresh();
+    // Navegação completa: o rascunho já é aberto em /campanhas/{id}, e um push para o mesmo endereço não recarregava
+    // a tela (o botão ficava girando). Assim abre a tela da campanha agendada/enviada com os dados novos.
+    window.location.assign(`/campanhas/${cid}${start ? '' : '?salva=1'}`);
   }
 
   const fieldErr = (k: string) => (showErrors ? errs[k] : undefined) ?? err?.fieldError(k);
