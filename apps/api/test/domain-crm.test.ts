@@ -4,7 +4,7 @@ import { occurrences, toZoned, validateRecurrence } from '../src/domain/recurren
 import { domainOf, normalizeEmail, normalizePhone, validBirthday } from '../src/domain/contact-data.js';
 import { applyCustomFields, type FieldDef } from '../src/domain/custom-fields.js';
 import { buildVoiceReport } from '../src/domain/voice-report.js';
-import { byResultText, resultKind, retryUntil, ttsSeconds } from '../src/crm/voice.service.js';
+import { byResultText, resultKind, resultTagsFor, retryUntil, ttsSeconds } from '../src/crm/voice.service.js';
 import { decodeCsv, parseCsvText, suggestMapping } from '../src/crm/import-export.service.js';
 
 const far = new Date('2100-01-01T00:00:00Z');
@@ -183,5 +183,16 @@ describe('WhatsApp pelo resultado da ligação', () => {
     assert.equal(byResultText(w, 'answered'), 'A');
     assert.equal(byResultText(w, 'machine'), 'B');
     assert.equal(byResultText(w, 'missed'), '', 'em branco: não manda');
+  });
+});
+
+describe('etiquetas pelo resultado da ligação', () => {
+  test('atendeu, caixa postal, não atendeu e falha', () => {
+    const rec = { success_tags: ['ans'], voice: { resultTags: { any: ['all'], machine: ['mac'], missed: ['mis'] } } as never };
+    assert.deepEqual(resultTagsFor(rec, 'answered'), ['ans', 'all']);
+    assert.deepEqual(resultTagsFor(rec, 'machine'), ['all', 'mac']);
+    assert.deepEqual(resultTagsFor(rec, 'no_answer'), ['all', 'mis']);
+    assert.deepEqual(resultTagsFor(rec, 'failed'), []);
+    assert.deepEqual(resultTagsFor({ success_tags: ['ans'], voice: null }, 'machine'), [], 'sem etiquetas de resultado');
   });
 });

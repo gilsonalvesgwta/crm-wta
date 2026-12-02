@@ -631,6 +631,20 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
                 onChange={(v) => set({ successTagIds: v.slice(0, 10) })} />
               <p className="text-[12px] text-muted">Opcional, uma ou mais (até 10). Depois é só filtrar por essas etiquetas (em Contatos ou na próxima campanha) para achar quem recebeu. Crie uma nova digitando o nome, ex.: “Recebeu Black Friday 2026”.</p>
             </div>
+            {isVoice ? (
+              <fieldset className="flex max-w-md flex-col gap-3 rounded-[10px] border border-line p-3">
+                <legend className="px-1 text-sm font-semibold">Etiquetas pelo resultado da ligação</legend>
+                <p className="text-[12px] text-muted">Marcadas quando sai o resultado final (para “não atendeu”, depois da última tentativa). Número inexistente ou falha não recebe etiqueta.</p>
+                {([
+                  ['any', 'Todos com resultado (atendeu, caixa postal ou não atendeu)'],
+                  ['machine', 'Caiu na caixa postal'],
+                  ['missed', 'Não atendeu nenhuma tentativa'],
+                ] as const).map(([k, l]) => (
+                  <TagPicker key={k} label={l} value={d.voice.resultTags?.[k] ?? []}
+                    onChange={(v) => set({ voice: { ...d.voice, resultTags: { any: [], machine: [], missed: [], ...(d.voice.resultTags ?? {}), [k]: v.slice(0, 10) } } })} />
+                ))}
+              </fieldset>
+            ) : null}
             <details className="rounded-[10px] border border-line p-3" open={!!(d.pace.windowDays.length || d.pace.maxPerHour || d.pace.maxPerDay || d.pace.pauseAt)}>
               <summary className="cursor-pointer text-sm font-semibold">Dias, limites e pausa programada</summary>
               <div className="mt-3"><PaceFields value={d.pace} onChange={(patch) => set({ pace: { ...d.pace, ...patch } })} /></div>

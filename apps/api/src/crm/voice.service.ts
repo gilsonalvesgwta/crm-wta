@@ -68,6 +68,19 @@ export function byResultText(w: { text: string; machineText?: string; missedText
   return (kind === 'answered' ? w.text : kind === 'machine' ? w.machineText : w.missedText)?.trim() ?? '';
 }
 
+/** Etiquetas a marcar pelo resultado final da ligação (sem repetir). */
+export function resultTagsFor(rec: { success_tags?: string[] | null; voice: VoiceSettings | null }, status: CallStatus): string[] {
+  const kind = resultKind(status);
+  if (!kind) return [];
+  const t = rec.voice?.resultTags;
+  return [...new Set([
+    ...(kind === 'answered' ? rec.success_tags ?? [] : []),
+    ...(t?.any ?? []),
+    ...(kind === 'machine' ? t?.machine ?? [] : []),
+    ...(kind === 'missed' ? t?.missed ?? [] : []),
+  ])];
+}
+
 /** Motivo gravado quando a operadora não informa o resultado da ligação. */
 export const SILENT_REASON = 'A operadora não avisou o resultado da ligação.';
 
@@ -574,8 +587,10 @@ export class VoiceService {
         [rec.id, status, digit, finish ? ev.seconds ?? null : null, finish]);
       const key = digit ? rec.voice?.keys?.[digit[0]!] : undefined;
       if (key) await this.keyActions(q, rec, digit![0]!, key);
-      if (finish && status === 'answered' && rec.success_tags?.length) {
-        await q.query('insert into contact_tags (tenant_id, contact_id, tag_id) select app.tenant_id(), $1, g.id from tags g where g.id = any($2::uuid[]) on conflict do nothing', [rec.contact_id, rec.success_tags]);
+      // Etiquetas pelo resultado final: "quando atender" (atendeu), caixa postal, não atendeu e todos com resultado.
+      const tagsNow = finish ? resultTagsFor(rec, status) : [];
+      if (tagsNow.length) {
+        await q.query('insert into contact_tags (tenant_id, contact_id, tag_id) select app.tenant_id(), $1, g.id from tags g where g.id = any($2::uuid[]) on conflict do nothing', [rec.contact_id, tagsNow]);
       }
       return { finish, status, key };
     });

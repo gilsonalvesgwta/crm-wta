@@ -26,6 +26,7 @@ export type KeyAction = { label: string; tagId?: string | null; optOut: boolean;
 export type ExtraWhen = 'with_call' | 'answered' | 'not_answered' | 'key' | 'by_result';
 export type VoiceSettings = {
   digits: boolean; keys: Record<string, KeyAction>; ringSeconds: number; machineDetection: boolean;
+  resultTags?: { any: string[]; machine: string[]; missed: string[] } | null;
   whatsapp: { accountId: string; text: string; when: ExtraWhen; machineText?: string; missedText?: string } | null;
   sms: { text: string; when: ExtraWhen } | null;
   /** Recursos da Velip. */

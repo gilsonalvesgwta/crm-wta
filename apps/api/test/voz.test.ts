@@ -735,7 +735,12 @@ describe('Velip', () => {
     const base = { name: 'Velip resultado', channel: 'voice', audience: { contactIds: [ana, bia] }, perMinute: 60, voiceProviderId: velip, audioFileId: fileId };
     assert.equal((await marketing.post('/api/v1/campaigns', { ...base, voice: { whatsapp: { accountId: wa, when: 'by_result', text: '', machineText: '', missedText: '' } } })).status, 422, 'ao menos uma mensagem');
     assert.equal((await marketing.post('/api/v1/campaigns', { ...base, voice: { sms: { text: 'x', when: 'by_result' } } })).status, 422, 'SMS não tem "pelo resultado"');
-    const c = await marketing.post('/api/v1/campaigns', { ...base, voice: { whatsapp: { accountId: wa, when: 'by_result',
+    const tAns = (await admin.post('/api/v1/tags', { name: 'Atendeu ligação' })).body.id;
+    const tAny = (await admin.post('/api/v1/tags', { name: 'Teve resultado' })).body.id;
+    const tMac = (await admin.post('/api/v1/tags', { name: 'Caixa postal' })).body.id;
+    const tMis = (await admin.post('/api/v1/tags', { name: 'Não atendeu' })).body.id;
+    assert.equal((await marketing.post('/api/v1/campaigns', { ...base, voice: { resultTags: { any: ['00000000-0000-4000-8000-000000000000'] } } })).status, 422, 'etiqueta inexistente');
+    const c = await marketing.post('/api/v1/campaigns', { ...base, successTagIds: [tAns], voice: { resultTags: { any: [tAny], machine: [tMac], missed: [tMis] }, whatsapp: { accountId: wa, when: 'by_result',
       text: 'Obrigado por atender, {{primeiro_nome}}!', machineText: 'Deixamos um recado na sua caixa postal, {{primeiro_nome}}.', missedText: 'Tentamos falar com você.' } } });
     assert.equal(c.status, 201, JSON.stringify(c.body));
     assert.equal(c.body.voice.machineDetection, true, 'identificar caixa postal vem marcado');
@@ -756,6 +761,10 @@ describe('Velip', () => {
     assert.equal(now.find((x) => x.contact_id === bia)!.call_status, 'machine');
     assert.equal(now.find((x) => x.contact_id === ana)!.call_extras.whatsapp_kind, 'answered');
     assert.equal(now.find((x) => x.contact_id === bia)!.call_extras.whatsapp_kind, 'machine');
+    // Etiquetas pelo resultado: Ana (atendeu) = atendeu + todos; Bia (caixa postal) = caixa postal + todos.
+    const tagsOf = async (cid: string) => (await f.admin.query<{ tag_id: string }>('select tag_id from contact_tags where contact_id = $1 and tag_id = any($2::uuid[])', [cid, [tAns, tAny, tMac, tMis]])).rows.map((x) => x.tag_id).sort();
+    assert.deepEqual(await tagsOf(ana), [tAns, tAny].sort());
+    assert.deepEqual(await tagsOf(bia), [tAny, tMac].sort());
     // A fila manda um por vez (10 s por WhatsApp); a primeira já sai.
     await f.admin.query(`update campaign_recipients set call_extras = call_extras || '{"whatsapp": "skipped"}' where campaign_id <> $1 and call_extras->>'whatsapp' = 'queued'`, [c.body.id]);
     (app.get(VoiceService) as unknown as { waLast: Map<string, number> }).waLast.clear();

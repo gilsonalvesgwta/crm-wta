@@ -10,6 +10,10 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Voz: etiquetas pelo resultado da ligação (02 dez 2026)
+
+- Além de "Quando atender, marcar com as etiquetas", as campanhas de voz têm etiquetas para: todos com resultado (atendeu, caixa postal ou não atendeu), caixa postal e não atendeu nenhuma tentativa. Marcadas no resultado final (não atendeu: depois da última tentativa); falha/número inexistente não recebe. Configuração em `voice.resultTags` (sem migração).
+
 ### Negócios: mover todos de uma etapa (02 dez 2026)
 
 - Quadro de negócios: botão no cabeçalho de cada etapa ("Mover todos desta etapa para outra"): escolhe a etapa de destino (do mesmo funil, em andamento), mostra quantos vão mudar e move todos os negócios em andamento (respeita o filtro de responsável). Ganho/perdido continua em "Fechar como ganho/perdido".

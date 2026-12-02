@@ -59,6 +59,15 @@ export const voiceSettings = z.object({
   keys: z.record(z.string().regex(/^[0-9]$/, { message: 'Use as teclas de 0 a 9.' }), keyAction).default({}),
   ringSeconds: z.number().int().min(10, { message: 'Mínimo 10 segundos.' }).max(60, { message: 'Máximo 60 segundos.' }).default(30),
   machineDetection: z.boolean().default(true),
+  /**
+   * Etiquetas pelo resultado final da ligação (além das de "quando atender"):
+   * todos com resultado (atendeu, caixa postal ou não atendeu), caixa postal e não atendeu nenhuma tentativa.
+   */
+  resultTags: z.object({
+    any: z.array(uuid).max(10).default([]),
+    machine: z.array(uuid).max(10).default([]),
+    missed: z.array(uuid).max(10).default([]),
+  }).nullable().default(null),
   whatsapp: z.object({
     accountId: uuid,
     /** Mensagem (pelo resultado: a de quem atendeu; pode ficar vazia). */
@@ -97,7 +106,7 @@ export const voiceSettings = z.object({
   }).nullable().default(null),
   /** Só ligar no horário permitido para o DDD do número. */
   dddHours: z.boolean().default(false),
-}).default({ digits: false, keys: {}, ringSeconds: 30, machineDetection: true, whatsapp: null, sms: null, tts: null, providerAudioId: null, transfer: null, retries: null, dddHours: false });
+}).default({ digits: false, keys: {}, ringSeconds: 30, machineDetection: true, resultTags: null, whatsapp: null, sms: null, tts: null, providerAudioId: null, transfer: null, retries: null, dddHours: false });
 export type VoiceSettings = z.infer<typeof voiceSettings>;
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Use HH:MM.' });
