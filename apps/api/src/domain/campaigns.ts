@@ -106,7 +106,7 @@ export const voiceSettings = z.object({
   }).nullable().default(null),
   /** Só ligar no horário permitido para o DDD do número. */
   dddHours: z.boolean().default(false),
-}).default({ digits: false, keys: {}, ringSeconds: 30, machineDetection: true, whatsapp: null, sms: null, tts: null, providerAudioId: null, transfer: null, retries: null, dddHours: false });
+}).default({ digits: false, keys: {}, ringSeconds: 30, machineDetection: true, resultTags: null, whatsapp: null, sms: null, tts: null, providerAudioId: null, transfer: null, retries: null, dddHours: false });
 export type VoiceSettings = z.infer<typeof voiceSettings>;
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Use HH:MM.' });
