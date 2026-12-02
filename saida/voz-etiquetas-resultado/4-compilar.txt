@@ -1,0 +1,26 @@
+
+> crm-wta@ build /home/runner/work/crm-wta/crm-wta
+> pnpm -r --if-present build
+
+Scope: 2 of 3 workspace projects
+apps/api build$ tsc -p tsconfig.build.json
+apps/web build$ next build
+apps/web build: ▲ Next.js 16.4.0 (Turbopack)
+apps/web build: ✓ Running next.config.ts took 60ms
+apps/web build: ⚠ No build cache found. Please configure build caching for faster rebuilds. Read more: https://nextjs.org/docs/messages/no-cache
+apps/web build: Attention: Next.js now collects completely anonymous telemetry regarding usage.
+apps/web build: This information is used to shape Next.js' roadmap and prioritize features.
+apps/web build: You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+apps/web build: https://nextjs.org/telemetry
+apps/web build:   Creating an optimized production build ...
+apps/api build: src/domain/campaigns.ts(109,4): error TS2769: No overload matches this call.
+apps/api build:   Overload 1 of 2, '(def: { digits: boolean; keys: Record<string, { label: string; optOut: boolean; whatsapp: boolean; sms: boolean; notifyOwner: boolean; tagId?: string | null | undefined; }>; ringSeconds: number; ... 8 more ...; dddHours: boolean; }): ZodDefault<...>', gave the following error.
+apps/api build:     Argument of type '{ digits: false; keys: {}; ringSeconds: number; machineDetection: true; whatsapp: null; sms: null; tts: null; providerAudioId: null; transfer: null; retries: null; dddHours: false; }' is not assignable to parameter of type '{ digits: boolean; keys: Record<string, { label: string; optOut: boolean; whatsapp: boolean; sms: boolean; notifyOwner: boolean; tagId?: string | null | undefined; }>; ringSeconds: number; ... 8 more ...; dddHours: boolean; }'.
+apps/api build:       Property 'resultTags' is missing in type '{ digits: false; keys: {}; ringSeconds: number; machineDetection: true; whatsapp: null; sms: null; tts: null; providerAudioId: null; transfer: null; retries: null; dddHours: false; }' but required in type '{ digits: boolean; keys: Record<string, { label: string; optOut: boolean; whatsapp: boolean; sms: boolean; notifyOwner: boolean; tagId?: string | null | undefined; }>; ringSeconds: number; ... 8 more ...; dddHours: boolean; }'.
+apps/api build:   Overload 2 of 2, '(def: () => { digits: boolean; keys: Record<string, { label: string; optOut: boolean; whatsapp: boolean; sms: boolean; notifyOwner: boolean; tagId?: string | null | undefined; }>; ringSeconds: number; ... 8 more ...; dddHours: boolean; }): ZodDefault<...>', gave the following error.
+apps/api build:     Object literal may only specify known properties, and 'digits' does not exist in type '() => { digits: boolean; keys: Record<string, { label: string; optOut: boolean; whatsapp: boolean; sms: boolean; notifyOwner: boolean; tagId?: string | null | undefined; }>; ringSeconds: number; ... 8 more ...; dddHours: boolean; }'.
+apps/api build: Failed
+/home/runner/work/crm-wta/crm-wta/apps/api:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @crm/api@ build: `tsc -p tsconfig.build.json`
+Exit status 2
+ ELIFECYCLE  Command failed with exit code 2.
