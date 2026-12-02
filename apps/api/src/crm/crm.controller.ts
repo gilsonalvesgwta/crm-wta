@@ -396,6 +396,20 @@ export class DealsController {
     }), b));
   }
 
+  /** Mover todos os negócios em andamento de uma etapa para outra ("dryRun" só conta). */
+  @Require('deals:edit')
+  @Post('bulk-move')
+  @HttpCode(200)
+  bulkMove(@CurrentActor() a: Actor, @Body() b: unknown) {
+    return this.deals.bulkMove(a, parse(z.object({
+      fromStageId: S.uuid,
+      toStageId: S.uuid,
+      ownerId: z.union([S.uuid, z.literal('none')]).nullable().optional(),
+      runAutomations: z.boolean().default(false),
+      dryRun: z.boolean().default(false),
+    }), b));
+  }
+
   /** Fechar vários negócios (ganho ou perdido) com a data em que fecharam de verdade. */
   @Require('deals:edit')
   @Post('bulk-close')
