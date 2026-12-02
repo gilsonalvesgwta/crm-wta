@@ -337,3 +337,32 @@ describe('Campos obrigatórios ao marcar ganho', () => {
     assert.equal((await admin.patch(`/api/v1/custom-fields/${num.body.id}`, { type: 'select' })).status, 422);
   });
 });
+
+describe('mover todos os negócios de uma etapa', () => {
+  test('conta, move os em andamento e não marca o evento para automações quando pedido', async () => {
+    const pl = await admin.post('/api/v1/pipelines', { name: 'Funil em massa' });
+    const open = (pl.body.stages as { id: string; kind: string }[]).filter((s) => s.kind === 'open');
+    const won = (pl.body.stages as { id: string; kind: string }[]).find((s) => s.kind === 'won')!;
+    const [a, b] = [open[0]!, open[1]!];
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) ids.push((await admin.post('/api/v1/deals', { pipelineId: pl.body.id, stageId: a.id, title: `Lista ${i}` })).body.id);
+    const dry = await admin.post('/api/v1/deals/bulk-move', { fromStageId: a.id, toStageId: b.id, dryRun: true });
+    assert.equal(dry.status, 200, JSON.stringify(dry.body));
+    assert.equal(dry.body.count, 3);
+    assert.equal((await admin.post('/api/v1/deals/bulk-move', { fromStageId: a.id, toStageId: won.id })).status, 400, 'ganho/perdido: usar fechar em massa');
+    assert.equal((await admin.post('/api/v1/deals/bulk-move', { fromStageId: a.id, toStageId: a.id })).status, 400);
+    const moved = await admin.post('/api/v1/deals/bulk-move', { fromStageId: a.id, toStageId: b.id });
+    assert.equal(moved.status, 200, JSON.stringify(moved.body));
+    assert.equal(moved.body.moved, 3);
+    const st = (await f.admin.query<{ stage_id: string }>('select stage_id from deals where id = any($1::uuid[])', [ids])).rows;
+    assert.ok(st.every((x) => x.stage_id === b.id));
+    const ev = (await f.admin.query<{ data: { silent?: boolean } }>(`select data from timeline_entries where deal_id = any($1::uuid[]) and kind = 'deal.stage_changed'`, [ids])).rows;
+    assert.equal(ev.length, 3);
+    assert.ok(ev.every((e) => e.data.silent === true), 'sem automações por padrão');
+    // Com automações: o evento não é marcado.
+    const again = await admin.post('/api/v1/deals/bulk-move', { fromStageId: b.id, toStageId: a.id, runAutomations: true });
+    assert.equal(again.body.moved, 3);
+    const ev2 = (await f.admin.query<{ data: { silent?: boolean } }>(`select data from timeline_entries where deal_id = any($1::uuid[]) and kind = 'deal.stage_changed' and data->>'toStage' is not null order by occurred_at desc limit 3`, [ids])).rows;
+    assert.ok(ev2.every((e) => !e.data.silent));
+  });
+});

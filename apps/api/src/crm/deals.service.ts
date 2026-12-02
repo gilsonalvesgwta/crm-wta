@@ -420,7 +420,7 @@ export class DealsService {
     return this.db.app(tenantCtx(actor), (q) => this.moveIn(q, actor, r, id, input));
   }
 
-  private async moveIn(q: Q, actor: Actor, r: Reach, id: string, input: MoveInput, opts: { ignoreRequirements?: boolean } = {}) {
+  private async moveIn(q: Q, actor: Actor, r: Reach, id: string, input: MoveInput, opts: { ignoreRequirements?: boolean; silent?: boolean; noDetail?: boolean } = {}) {
     {
       const cur = await this.visible(q, actor, r, id, true);
       const pipelineId = input.pipelineId ?? cur.pipeline_id;
@@ -472,8 +472,10 @@ export class DealsService {
       await timeline(q, actor, kind, { dealId: id, contactId: cur.contact_id, organizationId: cur.organization_id },
         { fromStage: from.rows[0]?.name, toStage: to.name, toStageId: to.id, pipelineId, reasonId: input.reasonId ?? null,
           ...(closedAt ? { closedAt: input.closedAt } : {}),
-          ...(pipes.length ? { fromPipeline: pipes.find((x) => x.id === cur.pipeline_id)?.name, toPipeline: pipes.find((x) => x.id === pipelineId)?.name } : {}) });
-      return this.detail(q, id);
+          ...(pipes.length ? { fromPipeline: pipes.find((x) => x.id === cur.pipeline_id)?.name, toPipeline: pipes.find((x) => x.id === pipelineId)?.name } : {}),
+          // Movimentação em massa sem automações: o evento não dispara as regras de "mudou de etapa".
+          ...(opts.silent ? { silent: true, bulk: true } : {}) });
+      return opts.noDetail ? null : this.detail(q, id);
     }
   }
 
@@ -576,6 +578,52 @@ export class DealsService {
       for (const id of b.ids) if (!found.has(id)) skipped.push({ id, title: '', reason: 'Negócio não encontrado.' });
       if (closed) await audit(q, actor, 'deal.bulk_close', 'deal', rows[0]!.id, { count: closed, outcome: b.outcome, closedAt: b.closedAt ?? null });
       return { closed, skipped };
+    });
+  }
+
+  /**
+   * Move todos os negócios em andamento de uma etapa para outra do mesmo funil
+   * ("dryRun" só conta). Por padrão não dispara as automações de "mudou de
+   * etapa" (para não mandar mensagens a muita gente de uma vez). Os que não dá
+   * para mover (regra do funil, campo exigido, sem permissão) voltam na lista.
+   */
+  async bulkMove(actor: Actor, b: { fromStageId: string; toStageId: string; ownerId?: string | null; runAutomations: boolean; dryRun: boolean }) {
+    const r = reachOf(actor, 'deals:edit');
+    return this.db.app(tenantCtx(actor), async (q) => {
+      const st = (await q.query<{ id: string; pipeline_id: string; kind: string; name: string }>(
+        'select id, pipeline_id, kind, name from pipeline_stages where id = any($1::uuid[])', [[b.fromStageId, b.toStageId]])).rows;
+      const from = st.find((s) => s.id === b.fromStageId);
+      const to = st.find((s) => s.id === b.toStageId);
+      if (!from || !to) throw Problem.badRequest('Etapa inválida.', [{ field: 'toStageId', message: 'Escolha uma etapa do funil.' }]);
+      if (from.id === to.id) throw Problem.badRequest('Mesma etapa.', [{ field: 'toStageId', message: 'Escolha outra etapa.' }]);
+      if (from.pipeline_id !== to.pipeline_id) throw Problem.badRequest('Outro funil.', [{ field: 'toStageId', message: 'Escolha uma etapa do mesmo funil.' }]);
+      if (to.kind !== 'open') throw Problem.badRequest('Etapa de fechamento.', [{ field: 'toStageId', message: 'Para ganho ou perdido, use “Fechar como ganho/perdido” na lista.' }]);
+      await this.pipelines.getIn(q, actor, from.pipeline_id);
+      const rules = await q.query<{ to_stage_id: string }>('select to_stage_id from stage_transition_rules where from_stage_id = $1', [from.id]);
+      if (rules.rowCount && !rules.rows.some((x) => x.to_stage_id === to.id)) {
+        throw new Problem(422, 'Esta mudança de etapa não é permitida pelo funil.', 'transition-not-allowed');
+      }
+      const p = new Params();
+      const where = [this.scope(p, actor, r), `d.stage_id = ${p.add(from.id)}`, `d.status = 'open'`];
+      if (b.ownerId) where.push(b.ownerId === 'none' ? 'd.owner_membership_id is null' : `d.owner_membership_id = ${p.add(b.ownerId)}`);
+      const rows = (await q.query<{ id: string; title: string }>(`select d.id, d.title from deals d where ${where.join(' and ')} order by d.stage_entered_at, d.id`, p.values)).rows;
+      if (b.dryRun) return { count: rows.length, moved: 0, skipped: [] as { id: string; title: string; reason: string }[] };
+      let moved = 0;
+      const skipped: { id: string; title: string; reason: string }[] = [];
+      for (const d of rows) {
+        await q.query('savepoint mover');
+        try {
+          await this.moveIn(q, actor, r, d.id, { stageId: to.id }, { silent: !b.runAutomations, noDetail: true });
+          await q.query('release savepoint mover');
+          moved++;
+        } catch (err) {
+          await q.query('rollback to savepoint mover');
+          if (!(err instanceof Problem)) throw err;
+          skipped.push({ id: d.id, title: d.title, reason: [err.title, ...(err.errors ?? []).map((e) => e.message)].join(' ').slice(0, 300) });
+        }
+      }
+      if (moved) await audit(q, actor, 'deal.bulk_move', 'deal', rows[0]!.id, { count: moved, from: from.name, to: to.name, automations: b.runAutomations });
+      return { count: rows.length, moved, skipped };
     });
   }
 

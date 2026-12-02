@@ -6,7 +6,7 @@ import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors,
   type Announcements, type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core';
-import { AlarmClock, CalendarClock, Download, GripVertical, Kanban, List, Plus, Settings2, ThumbsDown, Trophy, Upload, UserRoundCog } from 'lucide-react';
+import { AlarmClock, ArrowRightLeft, CalendarClock, Download, GripVertical, Kanban, List, Plus, Settings2, ThumbsDown, Trophy, Upload, UserRoundCog } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { useDebounced, useQueryState } from '@/lib/use-query-state';
@@ -17,6 +17,7 @@ import { DealDialog } from '@/components/crm/deal-form';
 import { useMoveDeal } from '@/components/crm/move-deal';
 import { BulkOwnerDialog } from '@/components/crm/bulk-owner';
 import { BulkCloseDialog } from '@/components/crm/bulk-close';
+import { BulkMoveDialog } from '@/components/crm/bulk-move';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -149,6 +150,8 @@ function BoardView({ pipelineId, ownerId, q, canMove, onOutcomes }: {
   const { move, dialog, error, clearError } = useMoveDeal();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor));
   const stageById = useMemo(() => new Map((cols ?? []).map((s) => [s.id, s])), [cols]);
+  const [moving, setMoving] = useState<Board['stages'][number] | null>(null);
+  const [moveMsg, setMoveMsg] = useState<string | null>(null);
 
   const announcements: Announcements = {
     onDragStart: ({ active }) => `Negócio ${String(active.data.current?.title ?? '')} selecionado. Use as setas para escolher a etapa e espaço para soltar.`,
@@ -186,9 +189,10 @@ function BoardView({ pipelineId, ownerId, q, canMove, onOutcomes }: {
   return (
     <DndContext sensors={sensors} onDragStart={onStart} onDragEnd={onEnd} onDragCancel={() => setDragging(null)} accessibility={{ announcements, screenReaderInstructions: { draggable: 'Para mover um negócio, pressione espaço, use as setas e pressione espaço de novo para soltar.' } }}>
       {error ? <Alert tone="error">{error}</Alert> : null}
+      {moveMsg ? <Alert tone="success">{moveMsg}</Alert> : null}
       <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6">
         <div className="flex min-w-max gap-3" aria-busy={board.loading}>
-          {open.map((s) => <Column key={s.id} stage={s} canMove={canMove} />)}
+          {open.map((s) => <Column key={s.id} stage={s} canMove={canMove} onMoveAll={canMove && s.count > 0 ? () => { setMoveMsg(null); setMoving(s); } : undefined} />)}
         </div>
       </div>
       {/* Áreas para soltar como ganho ou perdido: aparecem fixas no rodapé enquanto se arrasta um cartão. */}
@@ -200,11 +204,19 @@ function BoardView({ pipelineId, ownerId, q, canMove, onOutcomes }: {
       ) : null}
       <DragOverlay>{dragging ? <Card deal={dragging} overlay /> : null}</DragOverlay>
       {dialog}
+      {moving ? (
+        <BulkMoveDialog from={moving} stages={cols} ownerId={ownerId} onClose={() => setMoving(null)}
+          onDone={(n, skipped) => {
+            setMoving(null);
+            setMoveMsg(`${n} negócio(s) movido(s).${skipped.length ? ` ${skipped.length} não puderam ser movidos: ${skipped.slice(0, 5).map((x) => `${x.title} (${x.reason})`).join('; ')}${skipped.length > 5 ? '…' : ''}` : ''}`);
+            void board.reload();
+          }} />
+      ) : null}
     </DndContext>
   );
 }
 
-function Column({ stage, canMove }: { stage: Board['stages'][number]; canMove: boolean }) {
+function Column({ stage, canMove, onMoveAll }: { stage: Board['stages'][number]; canMove: boolean; onMoveAll?: () => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
   return (
     <section ref={setNodeRef} aria-label={`Etapa ${stage.name}`}
@@ -219,8 +231,17 @@ function Column({ stage, canMove }: { stage: Board['stages'][number]; canMove: b
             <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-[var(--stage)] ring-2 ring-[color-mix(in_srgb,var(--stage)_30%,transparent)]" />
             <span className="truncate">{stage.name}</span>
           </h2>
-          <span className="min-w-7 rounded-full bg-[color-mix(in_srgb,var(--stage)_20%,var(--surface))] px-2 py-0.5 text-center text-[12px] font-semibold tabular-nums ring-1 ring-[color-mix(in_srgb,var(--stage)_40%,transparent)]"
-            aria-label={`${stage.count} negócios`}>{stage.count}</span>
+          <span className="flex items-center gap-1">
+            {onMoveAll ? (
+              <button type="button" onClick={onMoveAll} title="Mover todos desta etapa para outra"
+                aria-label={`Mover todos os negócios de ${stage.name} para outra etapa`}
+                className="grid size-7 place-items-center rounded-full text-muted hover:bg-[color-mix(in_srgb,var(--stage)_20%,var(--surface))] hover:text-ink">
+                <ArrowRightLeft size={14} aria-hidden />
+              </button>
+            ) : null}
+            <span className="min-w-7 rounded-full bg-[color-mix(in_srgb,var(--stage)_20%,var(--surface))] px-2 py-0.5 text-center text-[12px] font-semibold tabular-nums ring-1 ring-[color-mix(in_srgb,var(--stage)_40%,transparent)]"
+              aria-label={`${stage.count} negócios`}>{stage.count}</span>
+          </span>
         </div>
         <p className="text-[12px] text-ink"><span className="text-[15px] font-semibold tabular-nums">{money(stage.totalCents, 'BRL', true)}</span>{stage.probability ? ` · ${stage.probability}%` : ''}</p>
       </header>

@@ -13,6 +13,13 @@ reset role;
 select t.ok((select count(*) from automation_runs where rule_id = t.id(t.a(), 20) and source_key like 'evento:%') = 1,
   'só o evento depois da regra');
 
+-- Evento marcado como silencioso (movimentação em massa sem automações) não vira execução.
+insert into timeline_entries (tenant_id, kind, contact_id, occurred_at, data)
+values (t.a(), 'contact.created', t.id(t.a(), 2), now() - interval '5 seconds', '{"silent": true}');
+set role crm_dispatch;
+select t.ok(app.automation_scan_events() = 0, 'evento silencioso não dispara automação');
+reset role;
+
 -- Aniversário: no dia, no fuso da empresa, uma vez por ano.
 update contacts set birth_day = extract(day from (now() at time zone 'America/Sao_Paulo'))::int,
                     birth_month = extract(month from (now() at time zone 'America/Sao_Paulo'))::int

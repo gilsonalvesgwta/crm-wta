@@ -10,6 +10,11 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Negócios: mover todos de uma etapa (02 dez 2026)
+
+- Quadro de negócios: botão no cabeçalho de cada etapa ("Mover todos desta etapa para outra"): escolhe a etapa de destino (do mesmo funil, em andamento), mostra quantos vão mudar e move todos os negócios em andamento (respeita o filtro de responsável). Ganho/perdido continua em "Fechar como ganho/perdido".
+- Por padrão não dispara as automações de "mudou de etapa" (o evento vai com `silent`; `app.automation_scan_events` ignora; migração 0040 só substitui a função). Opção para disparar. `POST v1/deals/bulk-move` (com `dryRun`).
+
 ### Campanhas: público conferido a cada envio e tentativas de ligação pelo CRM (01 dez 2026)
 
 - Antes de cada envio (WhatsApp, e-mail e ligação, inclusive cada nova tentativa) o CRM confere se o contato ainda está no público: quem saiu (ex.: ganhou a etiqueta excluída porque recebeu por outra campanha) não recebe ("Saiu do público…"). Ao retomar uma campanha pausada, o público é conferido de novo (sai quem saiu, entra quem passou a fazer parte).
