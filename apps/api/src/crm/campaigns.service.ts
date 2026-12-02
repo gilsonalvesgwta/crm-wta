@@ -44,6 +44,12 @@ const STATS = (alias: string) => `(
       select 1 from messages i where i.contact_id = r.contact_id and i.channel = ${alias}.channel and i.direction = 'in' and i.created_at > r.sent_at)))
   from campaign_recipients r left join messages m on m.id = r.message_id where r.campaign_id = ${alias}.id)`;
 
+/** Etiquetas pelo resultado da ligação (todos, caixa postal, não atendeu). */
+function resultTagIds(b: { voice?: { resultTags?: { any?: string[]; machine?: string[]; missed?: string[] } | null } | null }): string[] {
+  const t = b.voice?.resultTags;
+  return t ? [...(t.any ?? []), ...(t.machine ?? []), ...(t.missed ?? [])] : [];
+}
+
 /** Lista de etiquetas pedida (a nova, ou a única do formato antigo), sem repetir. */
 function successList(b: { successTagIds?: string[]; successTagId?: string | null }): string[] {
   return [...new Set(b.successTagIds ?? (b.successTagId ? [b.successTagId] : []))].slice(0, 10);
@@ -300,7 +306,7 @@ export class CampaignsService {
       await this.checkAccount(q, b.channel, b.accountId);
       await this.checkVoice(q, b);
       await this.checkFlow(q, b);
-      await this.checkSuccessTags(q, successList(b));
+      await this.checkSuccessTags(q, [...new Set([...successList(b), ...resultTagIds(b)])]);
       const r = await q.query<{ id: string }>(
         `insert into campaigns (tenant_id, name, description, channel, audience, channel_account_id, subject, body, per_minute,
                                 window_start, window_end, opt_out_hint, template_id, template_params, flow_id,
@@ -324,7 +330,7 @@ export class CampaignsService {
       await this.checkAccount(q, b.channel, b.accountId);
       await this.checkVoice(q, b);
       await this.checkFlow(q, b);
-      await this.checkSuccessTags(q, successList(b));
+      await this.checkSuccessTags(q, [...new Set([...successList(b), ...resultTagIds(b)])]);
       await q.query(
         `update campaigns set name = $2, description = $3, channel = $4, audience = $5, channel_account_id = $6, subject = $7, body = $8,
                 per_minute = $9, window_start = $10, window_end = $11, opt_out_hint = $12, template_id = $13, template_params = $14, flow_id = $15,
