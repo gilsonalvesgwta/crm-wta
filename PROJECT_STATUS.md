@@ -10,6 +10,10 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Listas que se recolhem sozinhas (02 dez 2026)
+
+- A lista de etiquetas (usada em contatos, negócios, campanhas, filtros) fecha ao escolher ou criar uma etiqueta, ao clicar fora e com Esc; o menu do usuário e o menu "Mais opções" do fluxo também fecham ao clicar fora/Esc (`useDismiss`). As demais listas de escolha são caixas nativas, que já se fecham.
+
 ### Voz: etiquetas pelo resultado da ligação (02 dez 2026)
 
 - Além de "Quando atender, marcar com as etiquetas", as campanhas de voz têm etiquetas para: todos com resultado (atendeu, caixa postal ou não atendeu), caixa postal e não atendeu nenhuma tentativa. Marcadas no resultado final (não atendeu: depois da última tentativa); falha/número inexistente não recebe. Configuração em `voice.resultTags` (sem migração).

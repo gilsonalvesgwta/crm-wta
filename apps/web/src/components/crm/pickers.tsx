@@ -1,9 +1,10 @@
 'use client';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Check, Plus, X } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import type { Page, Ref, TagRef } from '@/lib/crm';
 import { useHydrated } from '@/lib/use-hydrated';
+import { useDismiss } from '@/lib/use-dismiss';
 import { Select } from '@/components/ui/select';
 import { TagChip } from '@/components/ui/misc';
 import { useDirectory, useTags } from './data';
@@ -41,6 +42,10 @@ export function TagPicker({ value, onChange, label = 'Etiquetas' }: { value: str
   const [err, setErr] = useState<string | null>(null);
   const id = useId();
   const hydrated = useHydrated();
+  // A lista fecha sozinha ao escolher, ao clicar fora ou com Esc.
+  const box = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => { setOpen(false); setQuery(''); }, []);
+  useDismiss(box, open, close);
   const selected = (tags ?? []).filter((t) => value.includes(t.id));
   const matches = (tags ?? []).filter((t) => t.name.toLowerCase().includes(query.trim().toLowerCase()));
   const exact = (tags ?? []).some((t) => t.name.toLowerCase() === query.trim().toLowerCase());
@@ -51,14 +56,14 @@ export function TagPicker({ value, onChange, label = 'Etiquetas' }: { value: str
       const t = await api<TagRef>('POST', '/api/v1/tags', { name: query.trim() });
       await refresh();
       onChange([...value, t.id]);
-      setQuery('');
+      close();
     } catch (e) {
       setErr(e instanceof ApiError ? e.title : 'Não foi possível criar a etiqueta.');
     }
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div ref={box} className="flex flex-col gap-1.5">
       <span id={`${id}-l`} className="text-[13px] font-medium">{label}</span>
       <div className="flex flex-wrap gap-1.5" aria-labelledby={`${id}-l`}>
         {selected.map((t) => (
@@ -83,7 +88,7 @@ export function TagPicker({ value, onChange, label = 'Etiquetas' }: { value: str
               const on = value.includes(t.id);
               return (
                 <li key={t.id}>
-                  <button type="button" aria-pressed={on} onClick={() => onChange(on ? value.filter((v) => v !== t.id) : [...value, t.id])}
+                  <button type="button" aria-pressed={on} onClick={() => { onChange(on ? value.filter((v) => v !== t.id) : [...value, t.id]); close(); }}
                     className="flex h-9 w-full items-center gap-2 rounded-[6px] px-2 text-left text-sm hover:bg-surface">
                     <span aria-hidden className="size-2.5 rounded-full" style={{ background: t.color }} />
                     <span className="flex-1 truncate">{t.name}</span>

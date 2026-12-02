@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDismiss } from '@/lib/use-dismiss';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Activity, BarChart3, ChevronLeft, Copy, Eye, MoreHorizontal, Pause, Play, Redo2, Rocket, Send, Trash2, TriangleAlert, Undo2, Check, CloudOff } from 'lucide-react';
@@ -30,6 +31,9 @@ export function FlowEditor({ initial, readOnly, channel = 'instagram' }: { initi
   const [activity, setActivity] = useState(false);
   const [issuesOpen, setIssuesOpen] = useState(false);
   const [menu, setMenu] = useState(false);
+  const menuBox = useRef<HTMLDivElement>(null);
+  const closeMenu = useCallback(() => setMenu(false), []);
+  useDismiss(menuBox, menu, closeMenu);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
@@ -266,7 +270,7 @@ export function FlowEditor({ initial, readOnly, channel = 'instagram' }: { initi
         <Button variant="secondary" onClick={() => setPreview(true)}><Eye size={15} aria-hidden />Visualizar</Button>
         {broadcast && meta.status === 'active' && !meta.unpublishedChanges ? <Link href={`/campanhas/nova?fluxo=${initial.id}`} className="hidden h-9 items-center gap-1.5 rounded-[6px] border border-line px-3 text-[13px] font-medium hover:bg-surface-2 sm:inline-flex"><Send size={15} aria-hidden />Enviar campanha</Link> : null}
         {!readOnly ? <Button loading={busy === 'publish'} onClick={publish}><Rocket size={15} aria-hidden />{meta.status === 'draft' ? 'Publicar' : meta.unpublishedChanges ? 'Publicar alterações' : 'Publicado'}</Button> : null}
-        <div className="relative">
+        <div ref={menuBox} className="relative">
           <button type="button" aria-label="Mais opções" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} className="flex size-9 items-center justify-center rounded-[6px] text-muted hover:bg-surface-2 hover:text-ink"><MoreHorizontal size={18} aria-hidden /></button>
           {menu ? (
             <div role="menu" className="absolute right-0 top-11 z-30 w-56 rounded-[10px] border border-line bg-surface p-1.5 shadow-lg">
