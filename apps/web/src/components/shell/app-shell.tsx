@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useDismiss } from '@/lib/use-dismiss';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Building, Building2, CalendarDays, ChevronDown, Handshake, HeartHandshake, House, Inbox, LogOut, Menu, MessagesSquare, Send, Settings, ShieldCheck, UserRound, Megaphone, Users, Workflow, X, Zap } from 'lucide-react';
@@ -16,6 +17,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
+  const menuBox = useRef<HTMLDivElement>(null);
+  const closeMenu = useCallback(() => setMenu(false), []);
+  useDismiss(menuBox, menu, closeMenu);
   const [unread, setUnread] = useState(0);
   const canChat = !!me.tenantId && can('conversations:reply');
 
@@ -106,7 +110,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             ) : <span className="px-2 font-medium text-muted">{tenant.name}</span>
           ) : null}
-          <div className="relative">
+          <div ref={menuBox} className="relative">
             <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-label={`Menu de ${me.user.name}`} onClick={() => setMenu(!menu)}
               className="flex size-10 items-center justify-center rounded-full bg-accent-soft text-[13px] font-semibold text-ink">
               {initials}
