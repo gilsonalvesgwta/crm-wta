@@ -487,12 +487,15 @@ function VoiceReportPanel({ campaign: c, version, onChanged }: { campaign: Campa
 
   const max = Math.max(1, ...(r?.retention.map((x) => x.count) ?? [1]));
   const tiles: [string, string, string?][] = r ? [
-    ['Atenderam', `${r.answered}`, `${pctOf(r.answered, r.called)} das ligações feitas`],
-    ['Ouviram até o final', r.listenedAll === null ? '—' : `${r.listenedAll}`, r.listenedAll === null ? 'Informe quanto dura a mensagem' : `${pctOf(r.listenedAll, r.withSeconds)} de quem atendeu`],
+    ['Atenderam (pessoa)', `${r.answered}`, `${pctOf(r.answered, r.called)} das ligações feitas · sem a caixa postal`],
+    ['Pessoa com certeza', `${r.confirmedPeople ?? r.pressed}`, r.messageSeconds ? 'apertaram tecla ou desligaram antes do fim' : 'apertaram tecla (informe quanto dura a mensagem)'],
+    ['Ouviram até o final', r.listenedAll === null ? '—' : `${r.listenedAll}`, r.listenedAll === null ? 'Informe quanto dura a mensagem'
+      : `${pctOf(r.listenedAll, r.withSeconds)} de quem atendeu${r.listenedNoKey ? ` · ${r.listenedNoKey} sem tecla` : ''}`],
     [`Desligaram em até ${r.earlySeconds} s`, `${r.hungUpEarly}`, `${pctOf(r.hungUpEarly, r.withSeconds)} de quem atendeu`],
     ['Tempo médio na linha', r.avgSeconds === null ? '—' : `${r.avgSeconds} s`, r.medianSeconds === null ? undefined : `metade ficou até ${r.medianSeconds} s`],
     ['Apertaram tecla', `${r.pressed}`, `${pctOf(r.pressed, r.answered)} de quem atendeu`],
-    ['Caixa postal', `${r.machine}`],
+    ['Caixa postal', `${r.machine}`, r.machine ? [r.machineListenedAll ? `${r.machineListenedAll} com o áudio inteiro` : null, r.machineAvgSeconds !== null && r.machineAvgSeconds !== undefined ? `média ${r.machineAvgSeconds} s` : null, 'fora das contas de tempo'].filter(Boolean).join(' · ') : undefined],
+    ['Atendidas pela operadora', `${r.reached ?? r.answered + r.machine}`, 'pessoa + caixa postal (como no painel da operadora)'],
     ['Não atenderam', `${r.noAnswer + r.busy}`, r.busy ? `${r.busy} ocupado` : undefined],
     ['Aguardando resultado', `${r.inProgress}`, 'Em andamento ou aguardando nova tentativa'],
     ['Falharam / não ligadas', `${r.failed + r.notCalled}`],
@@ -535,6 +538,11 @@ function VoiceReportPanel({ campaign: c, version, onChanged }: { campaign: Campa
                 </div>
               ))}
             </dl>
+            <p className="text-[12px] text-muted">
+              Tempo na linha, &ldquo;ouviram até o final&rdquo; e &ldquo;desligaram&rdquo; contam só quem atendeu (pessoa): a caixa postal fica de fora porque grava o áudio inteiro.
+              {r.listenedNoKey ? ` Dos que ouviram até o final, ${r.listenedNoKey} não apertaram tecla: podem ser pessoas ou caixa postal que a operadora não identificou.` : ''}
+              {' '}Para ter certeza de que é pessoa, peça na mensagem para apertar uma tecla (ex.: &ldquo;aperte 1 para falar com a gente&rdquo;).
+            </p>
             {r.retention.length ? (
               <section aria-label="Quantos ainda estavam na linha" className="flex flex-col gap-2">
                 <h3 className="text-sm font-semibold">Quantos ainda estavam na linha</h3>

@@ -635,6 +635,10 @@ describe('Velip', () => {
     assert.equal(rep.body.smsSent, 1);
     assert.equal(rep.body.messageSeconds, 20);
     assert.equal(rep.body.inProgress, 0);
+    assert.equal(rep.body.reached, 1, 'atendidas pela operadora: pessoa + caixa postal');
+    assert.equal(rep.body.confirmedPeople, 0, 'ouviu até o fim sem tecla: não dá para ter certeza');
+    assert.equal(rep.body.listenedNoKey, 1);
+    assert.equal(rep.body.machineWithSeconds, 0);
     // Em qual tentativa: Ana atendeu na 1ª; Bia não atendeu nas 3.
     assert.deepEqual(rep.body.byAttempt, [{ attempt: 1, answered: 1, machine: 0, total: 1 }, { attempt: 3, answered: 0, machine: 0, total: 1 }]);
     const list = await marketing.get(`/api/v1/campaigns/${c.body.id}/recipients`);
@@ -642,6 +646,7 @@ describe('Velip', () => {
     const early = await marketing.get(`/api/v1/campaigns/${c.body.id}/voice-report?early=30&duration=40`);
     assert.equal(early.body.hungUpEarly, 1, 'desligou antes de 30 s');
     assert.equal(early.body.listenedAll, 0, 'não ouviu os 40 s');
+    assert.equal(early.body.confirmedPeople, 1, 'desligou antes do fim: pessoa');
     assert.equal((await marketing.get('/api/v1/campaigns/' + c.body.id + '/voice-report?early=0')).status, 422);
   });
 

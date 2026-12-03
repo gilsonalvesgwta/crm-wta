@@ -128,6 +128,21 @@ describe('relatório de voz', () => {
     assert.equal(r.buckets.find((b) => b.label === 'Até 5 s')!.count, 2);
     assert.equal(r.buckets.find((b) => b.label === '30 a 60 s')!.count, 1);
   });
+  test('caixa postal fora das contas e "pessoa com certeza"', () => {
+    // Atenderam: 2, 4, 15, 29, 30 s (o de 15 s apertou tecla; o de 30 s também). Caixa postal: 30 e 31 s (áudio inteiro) e 12 s.
+    const r = buildVoiceReport({ ...counts, machine: 3 }, [2, 4, 15, 29, 30], [{ key: '1', count: 2 }],
+      { messageSeconds: 30, messageEstimated: false, earlySeconds: 5, machineDurations: [30, 31, 12], pressedDurations: [15, 30], answeredPressed: 2 });
+    assert.equal(r.reached, 8, 'pessoa + caixa postal');
+    assert.equal(r.avgSeconds, 16, 'a caixa postal não entra no tempo de quem atendeu');
+    assert.equal(r.confirmedPeople, 4, '2 com tecla + 2 desligaram antes do fim sem tecla (2 e 4 s)');
+    assert.equal(r.listenedNoKey, 1, 'ouviu até o fim sem tecla (29 s): pode ser caixa postal não identificada');
+    assert.equal(r.machineWithSeconds, 3);
+    assert.equal(r.machineListenedAll, 2);
+    assert.equal(r.machineAvgSeconds, 24.3);
+    const n = buildVoiceReport(counts, [10], [], { messageSeconds: null, messageEstimated: false, earlySeconds: 5, answeredPressed: 1 });
+    assert.equal(n.confirmedPeople, 1, 'sem duração da mensagem: só quem apertou tecla');
+    assert.equal(n.listenedNoKey, null);
+  });
   test('sem duração da mensagem: não calcula "até o final"', () => {
     const r = buildVoiceReport(counts, [], [], { messageSeconds: null, messageEstimated: false, earlySeconds: 5 });
     assert.equal(r.listenedAll, null);

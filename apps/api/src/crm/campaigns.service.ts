@@ -528,7 +528,10 @@ export class CampaignsService {
                 count(*) filter (where r.call_extras->>'whatsapp' = 'sent' and r.call_extras->>'whatsapp_kind' = 'machine')::int as "waMachine",
                 count(*) filter (where r.call_extras->>'whatsapp' = 'sent' and r.call_extras->>'whatsapp_kind' = 'missed')::int as "waMissed",
                 count(*) filter (where r.call_status = 'failed' and r.reason = $2)::int as silent,
-                coalesce(array_agg(r.call_seconds) filter (where r.call_status = 'answered' and r.call_seconds is not null), '{}') as durations
+                coalesce(array_agg(r.call_seconds) filter (where r.call_status = 'answered' and r.call_seconds is not null), '{}') as durations,
+                coalesce(array_agg(r.call_seconds) filter (where r.call_status = 'machine' and r.call_seconds is not null), '{}') as "machineDurations",
+                coalesce(array_agg(r.call_seconds) filter (where r.call_status = 'answered' and coalesce(r.call_digits, '') <> '' and r.call_seconds is not null), '{}') as "pressedDurations",
+                count(*) filter (where r.call_status = 'answered' and coalesce(r.call_digits, '') <> '')::int as "answeredPressed"
            from campaign_recipients r where r.campaign_id = $1`, [id, SILENT_REASON])).rows[0]!;
       const keys = (await q.query<{ key: string; count: number }>(
         `select left(call_digits, 1) as key, count(*)::int as count from campaign_recipients
@@ -546,8 +549,11 @@ export class CampaignsService {
     const msg = o.messageSeconds
       ? { seconds: o.messageSeconds, estimated: false }
       : await this.voice.messageSeconds(ctx.tenantId, data.k).catch(() => ({ seconds: null, estimated: false }));
-    const { durations, ...counts } = data.c as Record<string, unknown> & { durations: number[] };
-    return { ...buildVoiceReport(counts as never, durations, data.keys, { messageSeconds: msg.seconds, messageEstimated: msg.estimated, earlySeconds: o.early }), byAttempt: data.byAttempt };
+    const { durations, machineDurations, pressedDurations, answeredPressed, ...counts } = data.c as Record<string, unknown> & {
+      durations: number[]; machineDurations: number[]; pressedDurations: number[]; answeredPressed: number };
+    return { ...buildVoiceReport(counts as never, durations, data.keys, {
+      messageSeconds: msg.seconds, messageEstimated: msg.estimated, earlySeconds: o.early, machineDurations, pressedDurations, answeredPressed,
+    }), byAttempt: data.byAttempt };
   }
 
   /** Volta a conferir na operadora as ligações que ficaram sem resultado. */
