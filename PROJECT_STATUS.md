@@ -10,6 +10,13 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Relatório da ligação: caixa postal fora das contas e "pessoa com certeza" (03 dez 2026)
+
+- A caixa postal grava o áudio inteiro e já ficava fora de "Atenderam", do tempo na linha, de "ouviram até o final" e de "desligaram"; agora a tela diz isso ("Atenderam (pessoa)" · sem a caixa postal) e mostra a caixa postal com quantas gravaram o áudio inteiro e o tempo médio.
+- Novo **"Pessoa com certeza"**: apertou tecla ou desligou antes do fim (caixa postal não desliga antes). "Ouviram até o final" mostra quantos não apertaram tecla (pessoa ou caixa postal que a operadora não identificou), com a dica de pedir uma tecla na mensagem.
+- Novo **"Atendidas pela operadora"** (pessoa + caixa postal), para comparar com o painel da Velip.
+- Testes: `domain-crm.test.ts` e `voz.test.ts`.
+
 ### {{saudacao}} no WhatsApp e SMS da ligação, automações e pós-venda (03 dez 2026)
 
 - O WhatsApp e o SMS de depois da ligação (campanhas de voz) montavam as variáveis sem `{{saudacao}}`/`{{cumprimento}}`, e a mensagem saía como "! Tudo bem?". Agora usam as mesmas variáveis do envio da campanha, com Bom dia/Boa tarde/Boa noite no fuso da empresa.

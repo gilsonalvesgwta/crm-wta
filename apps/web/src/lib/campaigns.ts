@@ -142,4 +142,6 @@ export type VoiceReport = {
   listenedAll: number | null; hungUpEarly: number; avgSeconds: number | null; medianSeconds: number | null;
   byAttempt?: { attempt: number; answered: number; machine: number; total: number }[];
   retention: { second: number; count: number }[]; buckets: { label: string; count: number }[]; keys: { key: string; count: number }[];
+  reached?: number; confirmedPeople?: number; listenedNoKey?: number | null;
+  machineWithSeconds?: number; machineListenedAll?: number | null; machineAvgSeconds?: number | null;
 };

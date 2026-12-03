@@ -26,6 +26,16 @@ export type VoiceReport = VoiceCounts & {
   retention: { second: number; count: number }[];
   buckets: { label: string; count: number }[];
   keys: { key: string; count: number }[];
+  /** Atendidas pela operadora: pessoa + caixa postal (o que o painel da operadora conta como atendida). */
+  reached: number;
+  /** Pessoa com certeza: apertou tecla ou desligou antes do fim (a caixa postal grava o áudio inteiro). */
+  confirmedPeople: number;
+  /** Ouviram até o final sem apertar tecla: pessoa ou caixa postal que a operadora não identificou. */
+  listenedNoKey: number | null;
+  /** Caixa postal com duração informada, quantas gravaram o áudio inteiro e o tempo médio (fora das contas de quem atendeu). */
+  machineWithSeconds: number;
+  machineListenedAll: number | null;
+  machineAvgSeconds: number | null;
 };
 
 const BUCKETS: [string, number, number][] = [
@@ -34,7 +44,9 @@ const BUCKETS: [string, number, number][] = [
 
 /** Monta o relatório a partir das contagens, das durações (de quem atendeu) e das teclas. */
 export function buildVoiceReport(c: VoiceCounts, durations: number[], keys: { key: string; count: number }[],
-  o: { messageSeconds: number | null; messageEstimated: boolean; earlySeconds: number }): VoiceReport {
+  o: { messageSeconds: number | null; messageEstimated: boolean; earlySeconds: number;
+    /** Durações da caixa postal; durações e total de quem atendeu e apertou tecla. */
+    machineDurations?: number[]; pressedDurations?: number[]; answeredPressed?: number }): VoiceReport {
   const d = durations.filter((x) => Number.isFinite(x) && x >= 0).sort((a, b) => a - b);
   const full = o.messageSeconds && o.messageSeconds > 0 ? o.messageSeconds : null;
   // Tolerância de 1 segundo: a operadora arredonda a duração.
@@ -48,8 +60,21 @@ export function buildVoiceReport(c: VoiceCounts, durations: number[], keys: { ke
     for (let s = 0; s < top; s += step) retention.push({ second: s, count: d.filter((x) => x >= s).length });
     retention.push({ second: top, count: d.filter((x) => x >= (full ? top - 1 : top)).length });
   }
+  const clean = (xs: number[] | undefined) => (xs ?? []).filter((x) => Number.isFinite(x) && x >= 0);
+  const m = clean(o.machineDurations);
+  const pd = clean(o.pressedDurations);
+  const atEnd = (x: number) => !!full && x >= full - 1;
+  const pressed = o.answeredPressed ?? 0;
+  // Desligou antes do fim e não apertou tecla (quem apertou já conta como pessoa).
+  const hungUpBefore = full ? d.filter((x) => !atEnd(x)).length - pd.filter((x) => !atEnd(x)).length : 0;
   return {
     ...c,
+    reached: c.answered + c.machine,
+    confirmedPeople: Math.min(c.answered, pressed + Math.max(0, hungUpBefore)),
+    listenedNoKey: full && listenedAll !== null ? Math.max(0, listenedAll - pd.filter(atEnd).length) : null,
+    machineWithSeconds: m.length,
+    machineListenedAll: full ? m.filter(atEnd).length : null,
+    machineAvgSeconds: m.length ? Math.round((m.reduce((s, x) => s + x, 0) / m.length) * 10) / 10 : null,
     messageSeconds: full, messageEstimated: !!full && o.messageEstimated, earlySeconds: o.earlySeconds,
     withSeconds: d.length, listenedAll, hungUpEarly: d.filter((x) => x < o.earlySeconds).length,
     avgSeconds: avg, medianSeconds: median, retention,
