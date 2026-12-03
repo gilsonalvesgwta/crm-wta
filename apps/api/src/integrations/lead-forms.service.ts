@@ -45,7 +45,7 @@ export class LeadFormsService {
     @Inject(InboundService) private readonly inbound: InboundService,
   ) {
     // Assina com a chave atual e aceita as anteriores (troca de chave não quebra os formulários publicados).
-    const order = [cfg.currentKey, ...Object.keys(cfg.masterKeys).filter((k) => k !== cfg.currentKey)];
+    const order = [cfg.currentKey, ...Object.keys(cfg.masterKeys).map(Number).filter((k) => k !== cfg.currentKey)];
     this.keys = order.map((k) => createHmac('sha256', cfg.masterKeys[k]!).update('lead-form-url-signing').digest());
   }
 
