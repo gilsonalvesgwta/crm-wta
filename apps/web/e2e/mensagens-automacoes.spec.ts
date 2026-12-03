@@ -95,3 +95,32 @@ test('n8n: chave de API mostrada uma vez, cadastro de contato e negócio pela en
   expect(denied.status()).toBe(401);
   await ctx.close();
 });
+
+test('formulário externo: endereço exclusivo, envio sem chave e campos recebidos na tela', async ({ page }) => {
+  test.setTimeout(90_000);
+  await loginAdmin(page);
+  await openSettings(page, 'Formulários');
+  await page.getByRole('button', { name: 'Novo formulário' }).first().click();
+  const d = page.getByRole('dialog', { name: 'Novo formulário' });
+  await d.getByLabel('Nome do formulário').fill('Página de captura');
+  await expectAccessible(page);
+  await d.getByRole('button', { name: 'Salvar' }).click();
+  const item = page.getByRole('listitem').filter({ hasText: 'Página de captura' });
+  await expect(item).toContainText('Recebendo');
+  const url = (await item.locator('code').innerText()).trim();
+  expect(url).toMatch(/\/api\/v1\/public\/formularios\/[0-9a-f-]{36}\.[A-Za-z0-9_-]{32}$/);
+
+  // Envio como a ferramenta do formulário faria: sem login e sem chave.
+  const r = await page.request.post(new URL(url).pathname, { form: { nome: 'Lúcia Prado', whatsapp: '11 98888-7777', 'Qual seu objetivo?': 'Imóvel' } });
+  expect(r.status()).toBe(200);
+  await page.reload();
+  await expect(item).toContainText('1 recebido(s)');
+  await item.getByRole('button', { name: 'Como usar e campos recebidos' }).click();
+  const fields = item.getByRole('region', { name: 'Campos do último envio' });
+  await expect(fields.getByRole('row').filter({ hasText: 'Qual seu objetivo?' })).toContainText('Resposta (na nota)');
+  await expect(fields.getByRole('row').filter({ hasText: 'whatsapp' })).toContainText('Telefone');
+  await expectAccessible(page);
+  await shot(page, '60-formularios');
+  const c = await page.request.get('/api/v1/contacts?q=L%C3%BAcia');
+  expect(JSON.stringify(await c.json())).toContain('Prado');
+});

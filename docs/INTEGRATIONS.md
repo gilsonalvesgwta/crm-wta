@@ -14,7 +14,7 @@ Cada integração terá um de três estados neste arquivo: **planejada**, **impl
 | E-mail por IMAP (leitura das respostas) | Sincronização por UID | 5 | Planejada |
 | Gmail e Microsoft 365 | OAuth, Gmail API, Microsoft Graph | 5 | Planejada |
 | n8n | Chave de API na entrada (`/api/v1/inbound`); webhook das automações na saída | Lote 3 | Implementada, aguardando teste real |
-| Captação de leads | Endereço de captação com token | 7 | Planejada |
+| Formulários externos (captação de leads) | Endereço exclusivo por formulário (`/api/v1/public/formularios/{id}.{assinatura}`), sem chave e sem n8n | 03/12/2026 | Implementada, aguardando teste real |
 | Greenn (cobrança das empresas clientes) | Webhook da Greenn para o CRM | Lote 1 | Implementada, aguardando teste real |
 
 ## Evolution API
@@ -165,6 +165,17 @@ O contrato dos eventos e da API de entrada está em [`API.md`](API.md). O n8n n�
 - **Do CRM para o n8n:** ação "Avisar o n8n (webhook)" nas automações: `POST` em JSON com o evento, a automação, o contato e o negócio. Endereço interno da VPS é recusado; resposta diferente de 2xx conta como falha da execução.
 
 Testado com um servidor local no lugar do n8n. **Falta o teste com o n8n da VPS.**
+
+## Formulários externos
+
+Configurações › Formulários (permissão `integrations:admin`). Cada formulário tem um endereço exclusivo assinado pela aplicação (identificador + versão; "Novo endereço" invalida o anterior), que vai no webhook da ferramenta (Elementor, WordPress, Typeform, Tally, Jotform) ou no `action` de um formulário HTML. Não usa chave de API nem n8n e não depende do recurso "API" do plano.
+
+- Aceita JSON e `application/x-www-form-urlencoded`. Lê os formatos simples (nome do campo = pergunta), Elementor (dados avançados), Typeform (`form_response`) e Tally (`data.fields`).
+- Reconhece nome, sobrenome, e-mail, telefone/WhatsApp e UTMs (`utm_*`, página); campos técnicos (form_id, recaptcha, fbclid…) ficam de fora; o resto vai para a nota com o nome da pergunta.
+- Contato pelo e-mail ou telefone (reaproveitado e completado), negócio no funil/etapa, responsável e etiquetas escolhidos; contato com negócio em andamento no funil recebe só a nota (opção). Sem funil: só o contato.
+- Formulário HTML enviado pelo navegador recebe a página de obrigado (ou vai para a página escolhida, 303). CORS liberado para o endereço.
+- Proteções: campo isca (`_gotcha`, `honeypot`…) descarta robôs sem avisar; até 10 envios por minuto por IP e 120 por formulário; corpo até 64 KB (formulário) ou 1 MB (JSON); formulário pausado responde 410.
+- A tela mostra os campos do último envio e como cada um foi usado, e o último erro.
 
 ## Greenn
 

@@ -10,6 +10,13 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Formulários externos direto no CRM, sem chave e sem n8n (03 dez 2026)
+
+- **Configurações › Formulários**: cada formulário ganha um endereço exclusivo para colar no webhook da ferramenta (Elementor, WordPress, Typeform, Tally, Jotform) ou no `action` de um formulário HTML. Funil e etapa do negócio (ou só o contato), responsável, etiquetas, título do negócio com `{{nome}}`, página de obrigado, pausar, "Novo endereço" (o anterior para de valer) e excluir.
+- O envio vira contato (reaproveitado pelo e-mail/telefone) e negócio, com as respostas na nota e a origem (UTMs) no contato. Contato com negócio em andamento no funil: só acrescenta a nota (opção, marcada por padrão).
+- Reconhece nome, sobrenome, e-mail, telefone/WhatsApp, UTMs; ignora campos técnicos; campo isca contra robôs; limite por IP e por formulário. A tela mostra os campos do último envio e no que cada um virou, e o último erro.
+- Migração 0041 (`lead_forms`, `app.lead_form_lookup`). Testes: banco (`25_formularios.sql`), API (`formularios.test.ts`, formatos Elementor/Typeform/Tally/HTML) e ponta a ponta com acessibilidade.
+
 ### Relatório da ligação: caixa postal fora das contas e "pessoa com certeza" (03 dez 2026)
 
 - A caixa postal grava o áudio inteiro e já ficava fora de "Atenderam", do tempo na linha, de "ouviram até o final" e de "desligaram"; agora a tela diz isso ("Atenderam (pessoa)" · sem a caixa postal) e mostra a caixa postal com quantas gravaram o áudio inteiro e o tempo médio.

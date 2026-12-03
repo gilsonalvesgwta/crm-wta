@@ -140,6 +140,8 @@ Para quem não é superadministrador, as rotas da plataforma respondem 404.
 | `GET /api/v1/automations/runs?ruleId=` | `automations:view` | Últimas 100 execuções, com o que cada ação fez |
 | `GET, POST /api/v1/api-keys`, `DELETE /api/v1/api-keys/:id` | `integrations:admin` + 2FA se exigida | Chaves de API; a chave inteira só volta na criação. Exige `api_access` no plano |
 | `POST /api/v1/inbound` | Chave de API (`Authorization: Bearer crm_...` ou `X-Api-Key`) ou sessão, com `contacts:edit` | `{contact:{name|firstName, lastName, email, phone, tags[], ownerEmail, birthday, custom}, organization?:{name}, deal?:{title, value, pipeline|pipelineId, stage|stageId, ownerEmail, tags[]}, lead?:{title, source}, note?, touch?}` → `{contactId, created, organizationId, dealId, leadId}` |
+| `GET/POST /api/v1/lead-forms`, `PUT/DELETE /api/v1/lead-forms/{id}`, `POST /api/v1/lead-forms/{id}/new-url` | Sessão com `integrations:admin` | Formulários externos: `{name, active, pipelineId, stageId, reuseOpenDeal, dealTitle, ownerId, tagIds[], redirectUrl}` → com `url` (endereço exclusivo), `receivedCount`, `lastFields`, `lastError` |
+| `POST /api/v1/public/formularios/{id}.{assinatura}` | Público (o endereço é o segredo) | Corpo JSON ou formulário com os campos do formulário → `{ok:true}` (ou página de obrigado/303 para formulário HTML). 404 endereço inválido, 410 pausado, 422 sem nome/e-mail/telefone, 429 envios demais |
 
 Com chave de API não há cookie, então não há verificação de CSRF; chave inválida, revogada, de empresa suspensa ou de plano sem API responde 401.
 
