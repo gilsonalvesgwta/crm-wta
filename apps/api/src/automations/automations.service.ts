@@ -3,7 +3,7 @@ import type { Actor } from '../access/actor.js';
 import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
-import { dealActionsAllowed, noticePhone, render, type Action, type Filters, type RuleInput, type Trigger } from '../domain/automations.js';
+import { dealActionsAllowed, greeting, noticePhone, render, type Action, type Filters, type RuleInput, type Trigger } from '../domain/automations.js';
 import { resolvePublicHost } from '../domain/net-guard.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
@@ -22,6 +22,7 @@ type RunRow = {
 type LogEntry = { at: string; step: number; action: string; ok: boolean; detail: string };
 type Ctx = {
   tenantName: string;
+  timezone?: string;
   contact: { id: string; name: string; first_name: string; owner: string | null; owner_name: string | null } | null;
   deal: { id: string; title: string; pipeline_id: string; stage_id: string; stage: string; value_cents: number; currency: string; owner: string | null; owner_name: string | null } | null;
   lead: { id: string; source: string | null; owner: string | null } | null;
@@ -201,7 +202,9 @@ export class AutomationsService {
   }
 
   private async context(q: Q, run: RunRow): Promise<Ctx> {
-    const tenantName = (await q.query<{ name: string }>('select name from tenants where id = app.tenant_id()')).rows[0]!.name;
+    const tenant = (await q.query<{ name: string; timezone: string }>('select name, timezone from tenants where id = app.tenant_id()')).rows[0]!;
+    const tenantName = tenant.name;
+    const timezone = tenant.timezone;
     const deal = run.deal_id ? (await q.query<NonNullable<Ctx['deal']>>(
       `select d.id, d.title, d.pipeline_id, d.stage_id, s.name as stage, d.value_cents::int as value_cents, d.currency,
               d.owner_membership_id as owner, (select u.name from memberships m join users u on u.id = m.user_id where m.id = d.owner_membership_id) as owner_name
@@ -217,7 +220,7 @@ export class AutomationsService {
          from contacts c where c.id = $1 and c.anonymized_at is null`, [contactId])).rows[0] ?? null : null;
     const evId = /^evento:([0-9a-f-]{36})$/.exec(run.source_key)?.[1];
     const event = evId ? (await q.query<{ kind: string; data: Record<string, unknown> }>('select kind, data from timeline_entries where id = $1', [evId])).rows[0] ?? null : null;
-    return { tenantName, contact, deal, lead, event };
+    return { tenantName, timezone, contact, deal, lead, event };
   }
 
   /** Motivo para não executar, ou null se os filtros da regra aceitam. */
@@ -253,6 +256,8 @@ export class AutomationsService {
       nome: ctx.contact?.name ?? '',
       primeiro_nome: ctx.contact?.first_name ?? '',
       empresa: ctx.tenantName,
+      saudacao: greeting(ctx.timezone || 'America/Sao_Paulo'),
+      cumprimento: greeting(ctx.timezone || 'America/Sao_Paulo'),
       negocio: ctx.deal?.title ?? '',
       etapa: ctx.deal?.stage ?? '',
       valor: ctx.deal ? (ctx.deal.value_cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: ctx.deal.currency || 'BRL' }) : '',

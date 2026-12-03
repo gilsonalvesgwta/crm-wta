@@ -10,6 +10,12 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### {{saudacao}} no WhatsApp e SMS da ligação, automações e pós-venda (03 dez 2026)
+
+- O WhatsApp e o SMS de depois da ligação (campanhas de voz) montavam as variáveis sem `{{saudacao}}`/`{{cumprimento}}`, e a mensagem saía como "! Tudo bem?". Agora usam as mesmas variáveis do envio da campanha, com Bom dia/Boa tarde/Boa noite no fuso da empresa.
+- O mesmo vale para as mensagens das automações e para a mensagem pronta do pós-venda.
+- Teste: `voz.test.ts` confere a saudação no WhatsApp (tecla) e no SMS (não atendeu).
+
 ### Listas que se recolhem sozinhas (02 dez 2026)
 
 - A lista de etiquetas (usada em contatos, negócios, campanhas, filtros) fecha ao escolher ou criar uma etiqueta, ao clicar fora e com Esc; o menu do usuário e o menu "Mais opções" do fluxo também fecham ao clicar fora/Esc (`useDismiss`). As demais listas de escolha são caixas nativas, que já se fecham.

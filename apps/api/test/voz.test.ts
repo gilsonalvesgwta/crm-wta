@@ -320,8 +320,8 @@ describe('Campanha de voz', () => {
     const voice = {
       digits: true, ringSeconds: 25,
       keys: { 1: { label: 'Quero saber mais', tagId: hot, whatsapp: true, notifyOwner: true }, 9: { label: 'Não ligar mais', optOut: true } },
-      whatsapp: { accountId: wa, text: 'Oi {{primeiro_nome}}, segue o link da oferta!', when: 'key' },
-      sms: { text: 'Tentamos falar com você sobre a Black Friday.', when: 'not_answered' },
+      whatsapp: { accountId: wa, text: '{{saudacao}}, {{primeiro_nome}}! Segue o link da oferta!', when: 'key' },
+      sms: { text: '{{saudacao}}! Tentamos falar com você sobre a Black Friday.', when: 'not_answered' },
     };
     const u = await marketing.patch(`/api/v1/campaigns/${campaign}`, { ...base, voiceProviderId: twilio, audioFileId: fileId, voice, successTagId: reached });
     assert.equal(u.status, 200, JSON.stringify(u.body));
@@ -356,7 +356,8 @@ describe('Campanha de voz', () => {
     await run();
     const wa = evo.sent.slice(sentBefore);
     assert.equal(wa.length, 1, 'um WhatsApp só');
-    assert.match(JSON.stringify(wa[0]!.body), /Oi Ana, segue o link da oferta!/);
+    // {{saudacao}} também no WhatsApp de depois da ligação (antes saía vazio).
+    assert.match(JSON.stringify(wa[0]!.body), /(Bom dia|Boa tarde|Boa noite), Ana! Segue o link da oferta!/);
     const tags = await f.admin.query('select tag_id from contact_tags where contact_id = $1', [ana]);
     assert.ok(tags.rows.some((t) => t.tag_id === hot), 'etiqueta da tecla');
     const n = await f.admin.query(`select title, body from notifications where kind = 'campaign.voice_key'`);
@@ -378,7 +379,7 @@ describe('Campanha de voz', () => {
     await notify(hit.body.StatusCallback as string, { CallSid: 'CA10', CallStatus: 'no-answer', CallDuration: '0' });
     const sms = carrier.hits.filter((h) => h.path.endsWith('/Messages.json')).at(-1)!;
     assert.equal(sms.body.To, '+5511911110002');
-    assert.equal(sms.body.Body, 'Tentamos falar com você sobre a Black Friday.');
+    assert.match(sms.body.Body as string, /^(Bom dia|Boa tarde|Boa noite)! Tentamos falar com você sobre a Black Friday\.$/);
     const after = (await recipients(campaign)).find((x) => x.contact_id === bia)!;
     assert.equal(after.call_status, 'no_answer');
     assert.equal(after.call_extras.sms, 'sent');

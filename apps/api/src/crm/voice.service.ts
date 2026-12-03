@@ -5,7 +5,7 @@ import type { Actor } from '../access/actor.js';
 import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
-import { render } from '../domain/automations.js';
+import { greeting, render } from '../domain/automations.js';
 import type { ExtraWhen, KeyAction, VoiceSettings } from '../domain/campaigns.js';
 import { normalizePhone } from '../domain/contact-data.js';
 import { cleanFirstName, cleanName } from '../domain/names.js';
@@ -35,9 +35,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 type Recipient = {
   id: string; contact_id: string; address: string; campaign_id: string; call_status: CallStatus | null; call_digits: string | null;
   call_ended_at: Date | null; call_extras: Record<string, string>; voice: VoiceSettings; file_id: string | null; voice_provider_id: string | null;
-  success_tag_id: string | null; success_tags: string[]; tenant_name: string; name: string; first_name: string | null; owner_membership_id: string | null; owner_name: string | null;
+  success_tag_id: string | null; success_tags: string[]; tenant_name: string; tenant_timezone: string; name: string; first_name: string | null; owner_membership_id: string | null; owner_name: string | null;
   call_attempts: number; campaign_status: string;
 };
+
+/** Variáveis do WhatsApp/SMS da ligação (as mesmas do envio da campanha, com {{saudacao}} no fuso da empresa). */
+function recipientVars(rec: Recipient) {
+  const hi = greeting(rec.tenant_timezone || 'America/Sao_Paulo');
+  return { nome: cleanName(rec.name), primeiro_nome: cleanFirstName(rec.first_name, rec.name), empresa: rec.tenant_name, responsavel: rec.owner_name,
+    saudacao: hi, cumprimento: hi };
+}
 
 /**
  * Campanhas de voz: cadastro das operadoras, áudio público para a ligação,
@@ -398,7 +405,7 @@ export class VoiceService {
   private async recipient(q: Q, rid: string): Promise<Recipient | null> {
     return (await q.query<Recipient>(
       `select r.id, r.contact_id, r.address, r.campaign_id, r.call_status, r.call_digits, r.call_ended_at, r.call_extras, r.call_attempts, k.status as campaign_status,
-              k.voice, k.file_id, k.voice_provider_id, k.success_tag_id, ${SUCCESS_TAGS('k')} as success_tags, t.name as tenant_name, c.name, c.first_name, c.owner_membership_id,
+              k.voice, k.file_id, k.voice_provider_id, k.success_tag_id, ${SUCCESS_TAGS('k')} as success_tags, t.name as tenant_name, t.timezone as tenant_timezone, c.name, c.first_name, c.owner_membership_id,
               (select u.name from memberships m join users u on u.id = m.user_id where m.id = c.owner_membership_id) as owner_name
          from campaign_recipients r join campaigns k on k.id = r.campaign_id join tenants t on t.id = r.tenant_id join contacts c on c.id = r.contact_id
         where r.id = $1`, [rid])).rows[0] ?? null;
@@ -438,7 +445,7 @@ export class VoiceService {
   /** Manda o WhatsApp e o SMS cuja condição bate (cada um uma vez por destinatário). */
   private async extras(tenantId: string, rec: Recipient, acc: VoiceAccount, match: (w: ExtraWhen) => boolean, key?: KeyAction, result?: CallStatus) {
     const v = rec.voice ?? ({} as VoiceSettings);
-    const vars = { nome: cleanName(rec.name), primeiro_nome: cleanFirstName(rec.first_name, rec.name), empresa: rec.tenant_name, responsavel: rec.owner_name };
+    const vars = recipientVars(rec);
     const done: Record<string, string> = {};
     const fresh = (await this.db.app({ tenantId, userId: null }, (q) => q.query<{ call_extras: Record<string, string> }>(
       'select call_extras from campaign_recipients where id = $1', [rec.id]))).rows[0]?.call_extras ?? {};
@@ -662,7 +669,7 @@ export class VoiceService {
           `update campaign_recipients set call_extras = call_extras || '{"whatsapp": "sending"}' where id = $1 and call_extras->>'whatsapp' = 'queued'`, [x.rec.id]));
         if (!took.rowCount) continue;
         this.waLast.set(w.accountId, Date.now());
-        const vars = { nome: cleanName(x.rec.name), primeiro_nome: cleanFirstName(x.rec.first_name, x.rec.name), empresa: x.rec.tenant_name, responsavel: x.rec.owner_name };
+        const vars = recipientVars(x.rec);
         let status = 'sent';
         try {
           const m = await this.messages.sendByCampaign(d.tenant_id, x.rec.campaign_id, x.rec.contact_id, { accountId: w.accountId, to: x.rec.address, text: render(text, vars) }) as { status: string };

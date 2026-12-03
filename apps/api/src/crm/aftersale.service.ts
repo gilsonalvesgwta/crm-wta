@@ -4,7 +4,7 @@ import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
 import { ALERT_DEFAULT, CUSTOMER_DEFAULT, type AftersaleInput } from '../domain/aftersale.js';
-import { render } from '../domain/automations.js';
+import { greeting, render } from '../domain/automations.js';
 import { normalizePhone } from '../domain/contact-data.js';
 import { cleanFirstName, cleanName } from '../domain/names.js';
 import { Problem } from '../http/problem.js';
@@ -163,6 +163,7 @@ export class AftersaleService {
         message: render(s.customer_text, {
           nome: cleanName(x.contact?.name), primeiro_nome: cleanFirstName(x.contact?.firstName, x.contact?.name), negocio: x.title,
           dias: String(x.days), responsavel: (x.owner?.name ?? '').split(/\s+/)[0] ?? '', empresa: tz.name,
+          saudacao: greeting(tz.timezone), cumprimento: greeting(tz.timezone),
         }),
       }));
       return { items, total, page: f.page, pageSize: f.pageSize, configured: !!s.updated_at, enabled: s.enabled, firstDays: s.first_days };
