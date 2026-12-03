@@ -1,0 +1,9 @@
+
+> @crm/api@ test /home/runner/work/crm-wta/crm-wta/apps/api
+> rm -rf .test-out && tsc -p tsconfig.json --outDir .test-out && node --test --test-concurrency=1 --test-reporter=spec ".test-out/test/**/*.test.js"
+
+src/integrations/lead-forms.service.ts(48,81): error TS2367: This comparison appears to be unintentional because the types 'string' and 'number' have no overlap.
+src/integrations/lead-forms.service.ts(49,70): error TS7015: Element implicitly has an 'any' type because index expression is not of type 'number'.
+/home/runner/work/crm-wta/crm-wta/apps/api:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @crm/api@ test: `rm -rf .test-out && tsc -p tsconfig.json --outDir .test-out && node --test --test-concurrency=1 --test-reporter=spec ".test-out/test/**/*.test.js"`
+Exit status 2

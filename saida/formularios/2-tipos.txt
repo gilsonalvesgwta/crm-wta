@@ -1,0 +1,14 @@
+
+> crm-wta@ typecheck /home/runner/work/crm-wta/crm-wta
+> pnpm -r --if-present typecheck
+
+Scope: 2 of 3 workspace projects
+apps/api typecheck$ tsc -p tsconfig.json --noEmit
+apps/web typecheck$ tsc --noEmit
+apps/api typecheck: src/integrations/lead-forms.service.ts(48,81): error TS2367: This comparison appears to be unintentional because the types 'string' and 'number' have no overlap.
+apps/api typecheck: src/integrations/lead-forms.service.ts(49,70): error TS7015: Element implicitly has an 'any' type because index expression is not of type 'number'.
+apps/api typecheck: Failed
+/home/runner/work/crm-wta/crm-wta/apps/api:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @crm/api@ typecheck: `tsc -p tsconfig.json --noEmit`
+Exit status 2
+ ELIFECYCLE  Command failed with exit code 2.
