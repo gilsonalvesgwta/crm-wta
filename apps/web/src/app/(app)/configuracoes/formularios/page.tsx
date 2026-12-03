@@ -60,7 +60,7 @@ function HowTo({ url }: { url: string }) {
       </ul>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2"><span className="font-medium">Exemplo de formulário HTML</span><CopyButton text={html} label="Copiar exemplo" /></div>
-        <pre className="overflow-x-auto rounded-[6px] border border-line bg-surface-2 p-3 text-[12px] leading-relaxed">{html}</pre>
+        <pre tabIndex={0} aria-label="Exemplo de formulário HTML" className="overflow-x-auto rounded-[6px] border border-line bg-surface-2 p-3 text-[12px] leading-relaxed">{html}</pre>
       </div>
       <p className="text-muted">
         O CRM reconhece sozinho nome, sobrenome, e-mail, telefone/WhatsApp e as UTMs (utm_source, utm_campaign, utm_content…).
