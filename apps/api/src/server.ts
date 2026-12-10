@@ -18,7 +18,7 @@ export async function createApp(cfg: Config, opts: { logger?: boolean } = {}): P
     genReqId: () => randomUUID(),
     // Endereço dos formulários (f.wtatech.com.br): o Traefik manda todo caminho para a API;
     // o que não começa com /api é a página pública do formulário.
-    rewriteUrl: (req) => {
+    rewriteUrl: (req: { url?: string }) => {
       const url = req.url ?? '/';
       return url === '/api' || url.startsWith('/api/') || url.startsWith('/api?') ? url : `/api/p/page${url === '/' ? '' : url}`;
     },

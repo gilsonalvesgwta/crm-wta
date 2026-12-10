@@ -168,7 +168,7 @@ describe('motor: mesmo resultado que o WTA Forms', () => {
     for (const q of cfg.questions) {
       if (rnd() < 0.12) continue; // pergunta sem resposta (parou no meio)
       if (q.type === 'contact') a[q.id] = Object.fromEntries((q.fields ?? []).map((f: any) => [f.key, f.type === 'phone' ? pick(phones) : f.type === 'name' ? pick(names) : 'ana@gmial.com']));
-      else if (E.hasOptions(q)) a[q.id] = q.type === 'multiple' ? (q.options ?? []).filter(() => rnd() < 0.5).map((o: any) => o.id) : pick(q.options ?? [{ id: 'x' }]).id;
+      else if (E.hasOptions(q)) a[q.id] = q.type === 'multiple' ? (q.options ?? []).filter(() => rnd() < 0.5).map((o: any) => o.id) : pick<any>(q.options ?? [{ id: 'x' }]).id;
       else if (q.type === 'state') a[q.id] = pick(['SC', 'SP', 'EX', 'RS']);
       else a[q.id] = pick(['10', 'texto', '']);
       if (q.extra?.enabled && rnd() < 0.5) a[`${q.id}:extra`] = 'Ter 3 imóveis';
