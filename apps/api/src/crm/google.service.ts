@@ -290,7 +290,7 @@ export class GoogleService {
     const { rows, gone, tz } = await this.db.app(ctx, async (q) => ({
       tz: (await q.query<{ tz: string }>('select timezone as tz from tenants where id = app.tenant_id()')).rows[0]?.tz ?? 'America/Sao_Paulo',
       rows: (await q.query<any>(
-        `select a.id, a.type, a.title, a.description, a.starts_at, a.ends_at, a.all_day, a.status, a.updated_at,
+        `select a.id, a.type, a.title, a.description, a.starts_at, a.ends_at, a.all_day, a.status, a.updated_at::text as updated_txt,
                 c.name as contact_name, (select p.e164 from contact_phones p where p.contact_id = a.contact_id order by p.is_primary desc limit 1) as phone,
                 a.contact_id, a.deal_id, l.event_id
            from activities a
@@ -310,7 +310,7 @@ export class GoogleService {
     for (const a of rows) {
       if (a.status === 'canceled') {
         if (a.event_id) await this.api.call(access, 'DELETE', 'calendar', `/calendars/${cal}/events/${encodeURIComponent(a.event_id)}`).catch((e) => { if (!(e instanceof GoogleError && (e.status === 404 || e.status === 410))) throw e; });
-        await this.db.app(ctx, (q) => q.query('update google_event_links set activity_synced = $3 where connection_id = $1 and activity_id = $2', [c.id, a.id, a.updated_at]));
+        await this.db.app(ctx, (q) => q.query('update google_event_links set activity_synced = $3 where connection_id = $1 and activity_id = $2', [c.id, a.id, a.updated_txt]));
         continue;
       }
       const start = new Date(a.starts_at);
@@ -337,7 +337,7 @@ export class GoogleService {
         `insert into google_event_links (tenant_id, connection_id, activity_id, event_id, origin, activity_synced, google_updated)
          values (app.tenant_id(), $1, $2, $3, 'crm', $4, $5)
          on conflict (connection_id, activity_id) do update set event_id = excluded.event_id, activity_synced = excluded.activity_synced, google_updated = excluded.google_updated`,
-        [c.id, a.id, String(ev.id), a.updated_at, ev.updated ?? null]));
+        [c.id, a.id, String(ev.id), a.updated_txt, ev.updated ?? null]));
     }
     for (const g of gone) {
       await this.api.call(access, 'DELETE', 'calendar', `/calendars/${cal}/events/${encodeURIComponent(g.event_id)}`).catch((e) => { if (!(e instanceof GoogleError && (e.status === 404 || e.status === 410))) throw e; });
@@ -408,9 +408,9 @@ export class GoogleService {
             await q.query('update activities set starts_at = $2, ends_at = $3 where id = $1', [a.id, t.s, t.e]);
           }
         }
-        const after = (await q.query<{ updated_at: Date }>('select updated_at from activities where id = $1', [a.id])).rows[0]!.updated_at;
-        await q.query('update google_event_links set google_updated = $3, activity_synced = $4, event_id = $5 where connection_id = $1 and activity_id = $2',
-          [c.id, a.id, updated, after, eventId]);
+        // Hora exata (microssegundos) da atividade: o envio ao Google não repete esta mudança.
+        await q.query(`update google_event_links set google_updated = $3, activity_synced = (select updated_at from activities where id = $2), event_id = $4
+                        where connection_id = $1 and activity_id = $2`, [c.id, a.id, updated, eventId]);
       } else {
         await q.query('update google_event_links set google_updated = $3 where connection_id = $1 and activity_id = $2', [c.id, link.activity_id, updated]);
       }
@@ -423,10 +423,9 @@ export class GoogleService {
       type: 'other', title: String(ev.summary || 'Ocupado (Google Agenda)').slice(0, 200), startsAt: t.s.toISOString(), endsAt: t.allDay ? null : t.e.toISOString(),
       allDay: t.allDay, ownerId: c.membership_id, description: ['Google Agenda', ev.location ? `Local: ${String(ev.location).slice(0, 300)}` : null].filter(Boolean).join('\n'),
     } as any);
-    const after = (await q.query<{ updated_at: Date }>('select updated_at from activities where id = $1', [id])).rows[0]!.updated_at;
     await q.query(
       `insert into google_event_links (tenant_id, connection_id, activity_id, event_id, origin, activity_synced, google_updated)
-       values (app.tenant_id(), $1, $2, $3, 'google', $4, $5) on conflict do nothing`, [c.id, id, eventId, after, updated]);
+       values (app.tenant_id(), $1, $2, $3, 'google', (select updated_at from activities where id = $2), $4) on conflict do nothing`, [c.id, id, eventId, updated]);
   }
 
   // ---------------------------------------------------------------------------
