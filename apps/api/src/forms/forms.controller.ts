@@ -9,6 +9,7 @@ import { CurrentActor, ExternalWebhook, Public, Require } from '../access/decora
 import { parse } from '../http/validate.js';
 import { readUpload } from '../crm/crm.controller.js';
 import { CONFIG, type Config } from '../config.js';
+import { FormsAgendaService } from './forms-agenda.service.js';
 import { FormsHooksService, integrationsBody, testBody } from './forms-hooks.service.js';
 import { FormsPublicService } from './forms-public.service.js';
 import { FormsResponsesService, analyticsQuery, listQuery, resendBody, responseFilter } from './forms-responses.service.js';
@@ -250,7 +251,7 @@ const ASSET_TYPES: Record<string, string> = { js: 'text/javascript; charset=utf-
 export class FormsPublicController {
   private readonly assets = new Map<string, string>();
 
-  constructor(@Inject(FormsPublicService) private readonly svc: FormsPublicService) {
+  constructor(@Inject(FormsPublicService) private readonly svc: FormsPublicService, @Inject(FormsAgendaService) private readonly agenda: FormsAgendaService) {
     const here = dirname(fileURLToPath(import.meta.url));
     const dir = staticDir();
     const files: Record<string, string> = {
@@ -331,5 +332,22 @@ export class FormsPublicController {
   @HttpCode(200)
   scheduled(@Param('id') id: string, @Body() b: unknown, @Req() req: FastifyRequest) {
     return this.svc.scheduled(id, b ?? {}, FormsPublicController.ip(req));
+  }
+
+  /** Agenda do CRM na tela final: horários livres e a reserva (só com o token da resposta). */
+  @Public()
+  @ExternalWebhook()
+  @Post('responses/:id/slots')
+  @HttpCode(200)
+  slots(@Param('id') id: string, @Body() b: unknown, @Req() req: FastifyRequest) {
+    return this.agenda.slots(id, b ?? {}, FormsPublicController.ip(req));
+  }
+
+  @Public()
+  @ExternalWebhook()
+  @Post('responses/:id/book')
+  @HttpCode(200)
+  book(@Param('id') id: string, @Body() b: unknown, @Req() req: FastifyRequest) {
+    return this.agenda.book(id, b ?? {}, FormsPublicController.ip(req));
   }
 }

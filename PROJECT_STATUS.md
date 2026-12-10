@@ -12,6 +12,12 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Formulários do CRM, entrega 6: agenda do CRM no formulário e lembrete antes do compromisso (10 dez 2026)
+
+- Tela final de agendamento com a ferramenta **Agenda do CRM**: a pessoa escolhe dia e horário na própria página; os horários livres saem da Agenda do responsável (o mesmo do Destino no CRM; no rodízio, quem estiver livre), pelas regras de duração, intervalo entre reuniões, opções a cada X minutos, antecedência mínima, dias à frente, dias da semana e horário, no fuso da empresa. Reunião, ligação ou visita já marcadas bloqueiam o horário.
+- A reserva cria o compromisso (reunião) na Agenda do responsável, ligado ao contato e ao negócio, com o lembrete do Destino no CRM; marca a resposta como agendada (etapa e etiqueta de "agendar", automações "Formulário: agendou", webhooks e evento Schedule do pixel/API de Conversões) e mostra a confirmação com dia e horário. Uma reserva de cada vez por pessoa da equipe: o mesmo horário não é marcado duas vezes (409 "escolha outro"). `POST /api/p/responses/{id}/slots` e `/book` (só com o token da resposta); `/scheduled` recusa a agenda do CRM.
+- Automações: gatilho **"Antes de um compromisso da Agenda"** (X horas ou minutos antes; reunião, ligação, visita ou qualquer um), uma vez por compromisso e de novo se for remarcado; variáveis `{{compromisso_data}}`, `{{compromisso_hora}}`, `{{compromisso_titulo}}` e `{{compromisso_local}}` (do compromisso do gatilho ou do próximo do negócio/contato, também em "Formulário: agendou"); modelo pronto "Lembrete por WhatsApp 1 dia antes da reunião". Migração 0046 (só substitui a leitura dos agendamentos das automações).
+
 ### Formulários do CRM, entrega 5: respostas e análise (10 dez 2026)
 
 - Aba **Respostas**: busca por nome, WhatsApp ou e-mail, período (no fuso da empresa), filtro pelo anúncio, contagem em cada filtro, barra de progresso e "Parou em", **Exportar planilha** (CSV com ponto e vírgula, abre no Excel, com os mesmos filtros, todas as perguntas e os dados de rastreamento; texto que começaria fórmula vai protegido).

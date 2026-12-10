@@ -228,3 +228,12 @@ select.input option { background: #1b1e24; color: #f4f4f4; }
   .topbar { padding-top: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* agenda do CRM */
+.agenda { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
+.ag-days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.ag-day, .ag-time { flex: none; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
+.ag-day { text-transform: capitalize; }
+.ag-day.on, .ag-time.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); font-weight: 600; }
+.ag-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.ag-msg { margin: 0; font-size: 14px; color: var(--text); opacity: .85; }

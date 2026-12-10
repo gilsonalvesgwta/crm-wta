@@ -104,7 +104,7 @@ export class FormsPublicService {
     }
   }
 
-  private rateLimit(key: string, max: number) {
+  rateLimit(key: string, max: number) {
     const now = Date.now();
     const list = (this.hits.get(key) ?? []).filter((t) => now - t < 60_000);
     list.push(now);
@@ -149,7 +149,7 @@ export class FormsPublicService {
       'select id, tenant_id, name, slug, short_slug, status, config, published, crm from qual_forms where id = $1', [id])).rows[0] ?? null);
   }
 
-  private async owner(formId: string | null, responseId: string | null): Promise<string> {
+  async owner(formId: string | null, responseId: string | null): Promise<string> {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
     if ((formId && !uuid.test(formId)) || (responseId && !uuid.test(responseId))) throw Problem.notFound('Formulário não encontrado');
     const t = await this.db.auth(async (q) => (await q.query<{ t: string | null }>('select app.qual_form_owner($1, $2) as t', [formId, responseId])).rows[0]?.t ?? null);
@@ -237,7 +237,7 @@ export class FormsPublicService {
     return out;
   }
 
-  private async lockResponse(q: Q, id: string, token: unknown): Promise<ResponseRow> {
+  async lockResponse(q: Q, id: string, token: unknown): Promise<ResponseRow> {
     const row = (await q.query<ResponseRow & { token_hash: Buffer }>('select * from qual_form_responses where id = $1 for update', [id])).rows[0];
     const given = typeof token === 'string' && token.length <= 200 ? hashToken(token) : null;
     if (!row || !given || !timingSafeEqual(given, row.token_hash)) throw Problem.notFound('Resposta não encontrada');
@@ -251,6 +251,8 @@ export class FormsPublicService {
     const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : null);
     const provider = str(body?.provider, 20) ?? 'manual';
     const eventUri = str(body?.event_uri, 300);
+    // Agenda do CRM: o horário é reservado pela própria agenda (POST …/book), não por aviso do navegador.
+    if (provider === 'crm') throw Problem.badRequest('Escolha o horário na agenda.');
     // Calendly: só conta como agendado com a reunião marcada de verdade (o aviso do Calendly traz o
     // endereço do evento; com o token, o CRM ainda confere no Calendly se ela existe e não foi cancelada).
     if (provider === 'calendly') {

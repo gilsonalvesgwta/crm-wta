@@ -73,3 +73,28 @@ update qual_form_deliveries set status = 'success' where tenant_id = t.a();
 set role crm_dispatch;
 select t.ok((select count(*) from app.qual_form_deliveries_due(10) where tenant_id = t.a()) = 0, 'enviado não volta para a fila');
 reset role;
+
+-- Entrega 6: automação "antes do compromisso".
+insert into activities (id, tenant_id, type, title, starts_at, ends_at, owner_membership_id, contact_id)
+select t.id(t.a(), 61), t.a(), 'meeting', 'Reunião', now() + interval '50 minutes', now() + interval '95 minutes', owner_membership_id, t.id(t.a(), 2)
+  from activities where id = t.id(t.a(), 11);
+insert into activities (id, tenant_id, type, title, starts_at, owner_membership_id, contact_id)
+select t.id(t.a(), 62), t.a(), 'meeting', 'Reunião depois', now() + interval '5 hours', owner_membership_id, t.id(t.a(), 2)
+  from activities where id = t.id(t.a(), 11);
+insert into automation_rules (id, tenant_id, name, trigger, actions)
+values (t.id(t.a(), 63), t.a(), 'Lembrete', '{"type": "activity.before", "minutes": 60, "activityType": "meeting"}', '[{"type": "add_tag", "tagId": "x"}]');
+set role crm_dispatch;
+select app.automation_scan_schedules();
+reset role;
+select t.ok((select count(*) from automation_runs where rule_id = t.id(t.a(), 63)) = 1, 'só a reunião que começa dentro de 1 hora');
+select t.ok((select source_key from automation_runs where rule_id = t.id(t.a(), 63)) like 'antes:' || t.id(t.a(), 61)::text || ':%', 'a reunião certa');
+set role crm_dispatch;
+select app.automation_scan_schedules();
+reset role;
+select t.ok((select count(*) from automation_runs where rule_id = t.id(t.a(), 63)) = 1, 'uma vez só');
+update activities set starts_at = now() + interval '40 minutes', ends_at = null where id = t.id(t.a(), 61);
+set role crm_dispatch;
+select app.automation_scan_schedules();
+reset role;
+select t.ok((select count(*) from automation_runs where rule_id = t.id(t.a(), 63)) = 2, 'remarcada: avisa de novo para o novo horário');
+update activities set status = 'canceled' where id = t.id(t.a(), 62);

@@ -193,6 +193,18 @@ export class ActivitiesService {
   }
 
   /**
+   * Compromisso simples dentro de uma transação já aberta (agenda dos formulários: quem
+   * reserva o horário e cria o compromisso é a mesma transação, sem marcar duas vezes).
+   */
+  async createIn(q: Q, actor: Actor, input: ActivityInput & { title: string; ownerId: string }): Promise<string> {
+    this.checkTimes(input);
+    const id = await this.insert(q, actor, input);
+    await timeline(q, actor, 'activity.created', { contactId: input.contactId, organizationId: input.organizationId, dealId: input.dealId, leadId: input.leadId },
+      { activityId: id, type: input.type ?? 'task', title: input.title });
+    return id;
+  }
+
+  /**
    * Edita uma atividade. Numa série, `scope = 'following'` aplica a esta e às
    * seguintes; mudar o horário desloca todas pelo mesmo intervalo.
    */
