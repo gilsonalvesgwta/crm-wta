@@ -162,8 +162,10 @@ test('Google Agenda: conecta, envia compromissos do CRM e traz os eventos do Goo
 
   // Mudou no CRM: muda no Google (sem criar outro).
   assert.equal((await admin.patch(`/api/v1/activities/${act.body.id}`, { title: 'Reunião remarcada' })).status, 200);
+  const pre = await q1(`select a.updated_at, l.activity_synced, a.updated_at > l.activity_synced as newer, a.owner_membership_id = g.membership_id as own, a.type, a.status,
+       a.starts_at > now() - interval '30 days' as recent from activities a join google_event_links l on l.activity_id = a.id join google_connections g on g.id = l.connection_id where a.id = $1`, [act.body.id]);
   const s2 = await admin.post('/api/v1/google/sync', { purpose: 'calendar' });
-  const dbg = JSON.stringify({ calls: g.calls.slice(-10), cal: s2.body?.calendar ?? s2.body, link: await q1('select * from google_event_links'), act: await q1('select id, title, updated_at from activities where id = $1', [act.body.id]) });
+  const dbg = JSON.stringify({ pre, calls: g.calls.slice(-10), cal: s2.body?.calendar ?? s2.body, link: await q1('select * from google_event_links'), act: await q1('select id, title, updated_at from activities where id = $1', [act.body.id]) });
   assert.equal(sent.summary, 'Reunião remarcada', dbg);
   assert.equal([...g.events.values()].filter((e) => e.extendedProperties?.private?.crmActivityId === act.body.id).length, 1);
 
