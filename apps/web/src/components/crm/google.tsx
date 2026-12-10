@@ -43,7 +43,7 @@ function NotConfigured({ redirectUri }: { redirectUri: string }) {
   return (
     <Alert tone="info">
       A integração com o Google ainda não foi ligada no servidor. Quem administra a instalação cria a credencial no Google Cloud
-      (endereço de retorno <code className="break-all">{redirectUri}</code>) e coloca GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET na stack.
+      (endereço de retorno <span className="break-all font-mono">{redirectUri}</span>) e coloca GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET na stack.
     </Alert>
   );
 }
