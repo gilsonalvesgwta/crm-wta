@@ -12,6 +12,10 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Formulários do CRM, entrega 8: forms.wtatech.com.br no CRM (10 dez 2026)
+
+- Stack: roteador `crmwta-forms` para `forms.wtatech.com.br` (prioridade 200, na frente do WTA Forms, sem mudar a stack `wtaforms`) e `FORMS_URL` passa a ser `https://forms.wtatech.com.br`; `f.wtatech.com.br` continua. O link divulgado `/consultoria-consorcio` abre o formulário do CRM com esse link curto. Voltar atrás: tirar o roteador. Sem mudança de código nem de banco. Ver docs/DEPLOYMENT.md.
+
 ### Formulários do CRM, entrega 7: custo por anúncio da Meta (10 dez 2026)
 
 - A importação da conta da Meta Ads passa a trazer também o gasto **por anúncio e por dia** (anúncio, conjunto, campanha, impressões e cliques no link; 90 dias na primeira vez, depois os últimos 7, a cada 6 horas). Migração 0047 (só acrescenta `ad_insights` e `ad_accounts.ads_synced_at`). O gasto da conta por dia e os KPIs que já existiam continuam iguais.

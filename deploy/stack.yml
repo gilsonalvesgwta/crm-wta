@@ -23,7 +23,8 @@ version: "3.8"
 x-api-env: &api-env
   NODE_ENV: production
   APP_URL: https://${DOMINIO}
-  FORMS_URL: https://${DOMINIO_FORMULARIOS:-f.wtatech.com.br}
+  # Endereço principal dos formulários (links mostrados no CRM); o f.wtatech.com.br continua funcionando.
+  FORMS_URL: https://${DOMINIO_FORMULARIOS_PRINCIPAL:-forms.wtatech.com.br}
   APP_NAME: ${APP_NAME:-CRM WTA}
   MASTER_KEYS_FILE: /run/secrets/crmwta_master_keys
   COOKIE_SECURE: "true"
@@ -72,6 +73,14 @@ x-api-labels: &api-labels
   - traefik.http.routers.crmwta-formularios.tls=true
   - traefik.http.routers.crmwta-formularios.tls.certresolver=${RESOLVEDOR_TLS:-letsencryptresolver}
   - traefik.http.routers.crmwta-formularios.service=crmwta-api
+  # forms.wtatech.com.br (antes do WTA Forms): prioridade 200 passa na frente do roteador da
+  # stack wtaforms, que pode continuar existindo (para voltar atrás, tirar estas 6 linhas).
+  - traefik.http.routers.crmwta-forms.rule=Host(`${DOMINIO_FORMULARIOS_PRINCIPAL:-forms.wtatech.com.br}`)
+  - traefik.http.routers.crmwta-forms.priority=200
+  - traefik.http.routers.crmwta-forms.entrypoints=${ENTRADA_TRAEFIK:-websecure}
+  - traefik.http.routers.crmwta-forms.tls=true
+  - traefik.http.routers.crmwta-forms.tls.certresolver=${RESOLVEDOR_TLS:-letsencryptresolver}
+  - traefik.http.routers.crmwta-forms.service=crmwta-api
   # Domínios próprios dos clientes, atrás do Cloudflare for SaaS (o Cloudflare
   # emite o certificado do cliente). Desligado enquanto REGRA_DOMINIOS_CLIENTES
   # não for definida; ver docs/DEPLOYMENT.md, "Domínio próprio dos clientes".

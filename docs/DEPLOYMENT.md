@@ -120,7 +120,8 @@ Decisão do responsável em 13 de outubro de 2026: a stack é a do editor web do
 | `BACKUP_HORA` | Não (padrão `03:30`) | Horário da cópia automática |
 | `EVOLUTION_URL` | Para o WhatsApp | Endereço da Evolution API, sem barra no final |
 | `EVOLUTION_CHAVE` | Para o WhatsApp | Chave global da Evolution (`AUTHENTICATION_API_KEY` da stack dela) |
-| `DOMINIO_FORMULARIOS` | Não (padrão `f.wtatech.com.br`) | Endereço público dos formulários do CRM (ver abaixo) |
+| `DOMINIO_FORMULARIOS` | Não (padrão `f.wtatech.com.br`) | Endereço dos formulários do CRM (continua funcionando) |
+| `DOMINIO_FORMULARIOS_PRINCIPAL` | Não (padrão `forms.wtatech.com.br`) | Endereço principal dos formulários: os links do CRM usam este (ver abaixo) |
 | `ENDERECO_DO_CRM_PARA_EVOLUTION` | Não | Só se a Evolution não alcançar `https://<DOMINIO>`; por exemplo `http://crmwta_api:3001`, quando as duas estão na mesma rede |
 
 ## Endereço dos formulários
@@ -129,7 +130,8 @@ Os formulários do CRM (menu Formulários) abrem num endereço separado do CRM, 
 
 - DNS: registro de `f.wtatech.com.br` apontando para a VPS (já feito em 10/12/2026).
 - Stack: o roteador `crmwta-formularios` (rótulos da API) manda todo esse endereço para a API; o que não começa com `/api` vira a página pública do formulário. Só acrescenta um roteador; os demais não mudam.
-- Outro endereço (por exemplo `forms.wtatech.com.br`, quando o WTA Forms for desligado): defina `DOMINIO_FORMULARIOS` e atualize a stack. Os links curtos continuam iguais.
+- **forms.wtatech.com.br (desde 10/12/2026):** o roteador `crmwta-forms` (prioridade 200) manda esse endereço para os formulários do CRM, passando na frente do roteador da stack `wtaforms` (WTA Forms), que não precisa ser mudada. Os links mostrados no CRM usam `forms.wtatech.com.br` (`FORMS_URL`); `f.wtatech.com.br` continua funcionando. O link já divulgado `forms.wtatech.com.br/consultoria-consorcio` abre o formulário do CRM cujo **link curto** é `consultoria-consorcio` (Formulários › Compartilhar).
+- Voltar atrás: tirar as 6 linhas `crmwta-forms` da stack e "Update the stack"; o WTA Forms volta a responder no endereço. Desligar o WTA Forms de vez (depois de conferir): na stack `wtaforms`, serviço com 0 réplicas (os dados ficam no volume).
 
 ## Domínio próprio das empresas
 
