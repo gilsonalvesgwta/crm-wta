@@ -109,7 +109,7 @@ export function FormEditor({ form, onSaved, flushRef }: { form: QualForm; onSave
   };
 
   return (
-    <div className="grid items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_440px] xl:grid-cols-[minmax(0,1fr)_400px]">
+    <div className="grid items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_420px]">
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <div role="tablist" aria-label="Partes do formulário" className="inline-flex flex-wrap gap-1 rounded-[8px] border border-line bg-surface-2 p-1">
@@ -128,7 +128,7 @@ export function FormEditor({ form, onSaved, flushRef }: { form: QualForm; onSave
         {tab === 'endings' ? <EndingsTab ctx={ctx} sel={eSel} setSel={setESel} /> : null}
         {tab === 'design' ? <DesignTab ctx={ctx} /> : null}
       </div>
-      <section aria-label="Pré-visualização ao vivo" className="sticky top-4 flex flex-col gap-2 rounded-[10px] border border-line bg-surface p-3">
+      <section aria-label="Pré-visualização ao vivo" className="2xl:sticky 2xl:top-4 flex flex-col gap-2 rounded-[10px] border border-line bg-surface p-3">
         <div className="flex items-center gap-2">
           <span className="flex-1 text-[13px] font-semibold">Pré-visualização ao vivo</span>
           <div role="radiogroup" aria-label="Tamanho da tela" className="inline-flex gap-1 rounded-[6px] border border-line p-0.5">

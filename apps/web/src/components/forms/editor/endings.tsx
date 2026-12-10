@@ -24,7 +24,7 @@ export function EndingsTab({ ctx, sel, setSel }: { ctx: Ctx; sel: string | null;
   const cur = c.endings.find((e: any) => e.id === sel) ?? c.endings[0];
   const select = (id: string) => { setSel(id); ctx.preview(`end:${id}`); };
   return (
-    <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+    <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)]">
       <nav aria-label="Telas finais" className="flex flex-col gap-1">
         <span className="px-1 text-[12px] font-semibold uppercase text-muted">Ordem de prioridade</span>
         <ol className="flex flex-col gap-1">

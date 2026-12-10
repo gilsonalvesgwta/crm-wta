@@ -95,7 +95,7 @@ export function QuestionsTab({ ctx, sel, setSel }: { ctx: Ctx; sel: string; setS
   const select = (id: string) => { setSel(id); ctx.preview(id); };
   const q = cfg.questions.find((x: any) => x.id === sel);
   return (
-    <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+    <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)]">
       <nav aria-label="Perguntas do formulário" className="flex flex-col gap-1">
         <span className="px-1 text-[12px] font-semibold uppercase text-muted">Abertura</span>
         <button type="button" onClick={() => select('welcome')} aria-current={sel === 'welcome' ? 'true' : undefined}
@@ -288,14 +288,14 @@ function OptionsEditor({ q, ctx }: { q: any; ctx: Ctx }) {
   return (
     <div className="flex flex-col gap-2">
       <Label>Opções de resposta</Label>
-      <div className="hidden grid-cols-[20px_20px_minmax(0,1fr)_80px_90px_32px] gap-2 px-1 text-[11px] font-medium text-muted sm:grid">
+      <div className="hidden grid-cols-[16px_16px_minmax(140px,1fr)_72px_80px_32px] gap-2 px-1 text-[11px] font-medium text-muted sm:grid">
         <span /><span /><span>Texto</span><span>Pontos</span><span title="Número usado em regras do tipo maior que">Valor</span><span />
       </div>
-      <ol className="flex flex-col gap-1.5">
+      <ol className="flex flex-col gap-1.5 overflow-x-auto">
         {q.options.map((o: any, i: number) => (
           <li key={o.id} draggable onDragStart={(e) => { if ((e.target as HTMLElement).tagName === 'INPUT') e.preventDefault(); else setDrag(i); }}
             onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag === null || drag === i) return; q.options.splice(i, 0, q.options.splice(drag, 1)[0]); setDrag(null); ctx.changed(); }}
-            className="grid grid-cols-[20px_20px_minmax(0,1fr)_80px_90px_32px] items-center gap-2">
+            className="grid grid-cols-[16px_16px_minmax(140px,1fr)_72px_80px_32px] items-center gap-2">
             <GripVertical size={14} aria-hidden className="cursor-grab text-muted" />
             <span className="text-[12px] font-semibold text-muted">{String.fromCharCode(65 + i)}</span>
             <input aria-label={`Opção ${i + 1}`} className="h-9 rounded-[6px] border border-line bg-surface px-2 text-sm" value={o.label} placeholder={`Opção ${i + 1}`}
