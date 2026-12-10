@@ -107,3 +107,18 @@ select t.throws($$insert into ad_insights (tenant_id, ad_account_id, day, ad_id)
 select t.throws($$insert into ad_insights (tenant_id, ad_account_id, day, ad_id) values (t.b(), t.id(t.b(), 28), current_date, '1')$$, '42501', 'não grava gasto de outra empresa');
 select t.ctx(null, null);
 reset role;
+
+-- Google Agenda e Contatos.
+set role crm_app;
+select t.ctx(t.a(), t.ua());
+select t.ok((select count(*) from google_connections) = 2, 'a empresa vê as próprias contas Google (agenda e contatos)');
+select t.ok((select count(*) from google_event_links) = 1 and (select count(*) from google_contact_links) = 1, 'e os vínculos dela');
+select t.throws($$insert into google_connections (tenant_id, membership_id, purpose, email, secret) values (t.b(), (select membership_id from google_connections limit 1), 'calendar', 'x@y.z', '\x00')$$, '42501', 'não grava conta de outra empresa');
+select t.throws($$select * from app.google_sync_due(10)$$, '42501', 'a aplicação não lê as contas de todas as empresas');
+select t.ctx(null, null);
+reset role;
+set role crm_dispatch;
+select t.ok((select count(*) from app.google_sync_due(10) where tenant_id = t.a()) = 2, 'despachante acha as contas ligadas');
+reset role;
+select t.throws($$insert into google_connections (tenant_id, membership_id, purpose, email, secret, contacts_enabled) select tenant_id, id, 'contacts', 'outra@gmail.test', '\x00', true from memberships where tenant_id = t.a() and id <> (select membership_id from google_connections where tenant_id = t.a() limit 1) limit 1$$, '23505', 'uma conta de contatos por empresa');
+select t.throws($$insert into google_connections (tenant_id, membership_id, purpose, email, secret, contacts_enabled) values (t.a(), (select membership_id from google_connections where tenant_id = t.a() limit 1), 'calendar', 'x@gmail.test', '\x00', true)$$, '23514', 'contatos só numa conexão de contatos');

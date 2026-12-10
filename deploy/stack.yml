@@ -52,6 +52,9 @@ x-api-env: &api-env
   # fica indisponível no CRM. O CRM só mexe nas instâncias "crmwta-*".
   EVOLUTION_URL: ${EVOLUTION_URL:-}
   EVOLUTION_API_KEY: ${EVOLUTION_CHAVE:-}
+  # Google Agenda e Google Contatos: credencial OAuth do projeto no Google Cloud (variáveis da stack no Portainer).
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
   # Opcional: endereço do CRM que a Evolution usa para avisar mensagens, se o
   # endereço público não for alcançável de dentro da VPS. Padrão: https://<DOMINIO>.
   EVOLUTION_WEBHOOK_BASE: ${ENDERECO_DO_CRM_PARA_EVOLUTION:-}

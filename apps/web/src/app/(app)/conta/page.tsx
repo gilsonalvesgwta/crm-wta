@@ -10,15 +10,17 @@ import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Spinner } from '@/components/ui/spinner';
+import { GoogleCalendarPanel } from '@/components/crm/google';
 
 export default function AccountPage() {
-  const { me } = useSession();
+  const { me, can } = useSession();
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       <div>
         <h1 className="text-2xl font-semibold tracking-[-0.02em]">Conta e segurança</h1>
         <p className="text-muted">{me.user.name} · {me.user.email}</p>
       </div>
+      {me.tenantId && can('tasks:manage') ? <GoogleCalendarPanel /> : null}
       <TwoFactor />
       <ChangePassword />
       <Sessions />

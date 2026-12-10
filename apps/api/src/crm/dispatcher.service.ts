@@ -16,6 +16,7 @@ import { StaleDealsService } from './stale-deals.service.js';
 import { MetaService } from './meta.service.js';
 import { FormsCrmService } from '../forms/forms-crm.service.js';
 import { FormsHooksService } from '../forms/forms-hooks.service.js';
+import { GoogleService } from './google.service.js';
 
 /**
  * Trabalho em segundo plano da Fase 2, dentro do processo da API: lembretes,
@@ -48,6 +49,7 @@ export class DispatcherService implements OnApplicationBootstrap, OnApplicationS
     @Inject(WhatsappNamesService) private readonly names: WhatsappNamesService,
     @Inject(FormsCrmService) private readonly forms: FormsCrmService,
     @Inject(FormsHooksService) private readonly formHooks: FormsHooksService,
+    @Inject(GoogleService) private readonly google: GoogleService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -107,6 +109,7 @@ export class DispatcherService implements OnApplicationBootstrap, OnApplicationS
     await this.forms.sweepAbandoned().catch((err) => this.log.error(`formulários (parou no meio): ${String(err)}`));
     await this.forms.pollCalendly().catch((err) => this.log.error(`formulários (Calendly): ${String(err)}`));
     await this.formHooks.dispatch().catch((err) => this.log.error(`formulários (webhooks e API de Conversões): ${String(err)}`));
+    await this.google.dispatch().catch((err) => this.log.error(`Google (agenda e contatos): ${String(err)}`));
     return { reminders, importBatches, seriesExtended, expired, automations, campaigns, scheduled };
   }
 
