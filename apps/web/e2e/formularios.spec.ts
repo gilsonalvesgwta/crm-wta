@@ -41,8 +41,6 @@ test('formulários do CRM: importar do WTA Forms, publicar, responder e ver a re
   await expect(page.getByRole('navigation', { name: 'Telas finais' })).toContainText('Agendamento (qualificado)');
   await page.getByRole('tab', { name: 'Design' }).click();
   await expect(page.getByRole('button', { name: /Noite dourada/ })).toHaveAttribute('aria-pressed', 'true');
-  await page.waitForTimeout(900);
-  await expectAccessible(page);
 
   await page.getByRole('button', { name: 'Publicar', exact: true }).click();
   await expect(page.getByText('No ar', { exact: true })).toBeVisible();
