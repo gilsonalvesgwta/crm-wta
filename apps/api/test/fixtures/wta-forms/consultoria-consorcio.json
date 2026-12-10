@@ -1,0 +1,578 @@
+{
+  "source": "wta-forms",
+  "version": 1,
+  "exported_at": "2026-12-10T10:51:17.394Z",
+  "form": {
+    "name": "Consultoria de Consórcio — Servocar",
+    "slug": "consultoria-consorcio"
+  },
+  "config": {
+    "version": 1,
+    "settings": {
+      "progress": "steps",
+      "progressLabel": "Etapa {x} de {n}",
+      "autoAdvance": true,
+      "allowBack": true,
+      "resume": true,
+      "keyboardHints": true,
+      "closed": false,
+      "closedMessage": "Este formulário não está recebendo respostas no momento.",
+      "requiredMessage": "Responda para continuar",
+      "nextLabel": "Continuar",
+      "submitLabel": "Enviar"
+    },
+    "theme": {
+      "preset": "midnight",
+      "primary": "#C9A45C",
+      "background": "#0E1116",
+      "surface": "rgba(255,255,255,0.06)",
+      "text": "#F4F1EA",
+      "muted": "rgba(244,241,234,0.62)",
+      "font": "Plus Jakarta Sans",
+      "headingFont": "Fraunces",
+      "radius": 14,
+      "bgImage": "",
+      "bgOverlay": 0.72,
+      "bgBlur": 0,
+      "logo": "",
+      "align": "left"
+    },
+    "seo": {
+      "title": "Sua estratégia patrimonial com consórcio — Rhus dos consórcios",
+      "description": "Responda em 2 minutos e agende uma conversa individual com o Rhus.",
+      "image": ""
+    },
+    "welcome": {
+      "enabled": true,
+      "eyebrow": "Consultoria individual gratuita",
+      "title": "Sua estratégia personalizada para construir patrimônio com consórcio",
+      "text": "Responda em 2 minutos e agende uma conversa individual com o Rhus. Você sai com um plano feito para o seu momento: **quanto investir, em quanto tempo e como transformar isso em patrimônio, renda ou capital** — com base nos seus objetivos.",
+      "note": "Destinado a quem pode investir a partir de R$1.000 por mês ou tem uma reserva guardada.",
+      "image": "",
+      "proof": {
+        "enabled": true,
+        "image": "",
+        "title": "36 anos de mercado",
+        "text": "Sua estratégia será desenvolvida e implementada por uma empresa familiar com 36 anos de atuação na área de consórcios, com diversos reconhecimentos nacionais e internacionais."
+      },
+      "buttonLabel": "Montar minha estratégia patrimonial",
+      "timeEstimate": "Leva 2 minutos"
+    },
+    "questions": [
+      {
+        "id": "q_contato",
+        "key": "contato",
+        "type": "contact",
+        "required": true,
+        "title": "Para começar, como podemos falar com você?",
+        "description": "Seu WhatsApp é usado só para enviar sua estratégia e confirmar a consultoria.",
+        "fields": [
+          {
+            "key": "nome",
+            "type": "name",
+            "label": "Nome completo",
+            "placeholder": "Seu nome e sobrenome",
+            "required": true
+          },
+          {
+            "key": "whatsapp",
+            "type": "phone",
+            "label": "WhatsApp com DDD",
+            "placeholder": "(00) 00000-0000",
+            "required": true
+          }
+        ],
+        "buttonLabel": "Continuar",
+        "logic": {
+          "showIf": null,
+          "jumps": []
+        }
+      },
+      {
+        "id": "q_objetivo",
+        "key": "objetivo",
+        "type": "single",
+        "required": true,
+        "title": "Qual é o seu principal objetivo?",
+        "description": "",
+        "options": [
+          {
+            "id": "o_casa",
+            "label": "Comprar meu imóvel e sair do aluguel",
+            "points": 10,
+            "value": ""
+          },
+          {
+            "id": "o_renda",
+            "label": "Ter renda de aluguel / me aposentar com imóveis",
+            "points": 10,
+            "value": ""
+          },
+          {
+            "id": "o_multiplicar",
+            "label": "Multiplicar o patrimônio que eu já possuo",
+            "points": 10,
+            "value": ""
+          },
+          {
+            "id": "o_capital",
+            "label": "Ter uma estratégia para investir um capital que está parado",
+            "points": 10,
+            "value": ""
+          },
+          {
+            "id": "o_levantar",
+            "label": "Levantar capital com os imóveis que já possuo",
+            "points": 10,
+            "value": ""
+          }
+        ],
+        "logic": {
+          "showIf": null,
+          "jumps": []
+        }
+      },
+      {
+        "id": "q_prazo",
+        "key": "prazo",
+        "type": "single",
+        "required": true,
+        "title": "Em quanto tempo pretende começar?",
+        "description": "",
+        "options": [
+          {
+            "id": "p_agora",
+            "label": "Agora / nos próximos 30 dias",
+            "points": 30,
+            "value": ""
+          },
+          {
+            "id": "p_1a3",
+            "label": "De 1 a 3 meses",
+            "points": 20,
+            "value": ""
+          },
+          {
+            "id": "p_3a12",
+            "label": "De 3 a 12 meses",
+            "points": 10,
+            "value": ""
+          },
+          {
+            "id": "p_pesquisando",
+            "label": "Estou apenas pesquisando",
+            "points": 0,
+            "value": ""
+          }
+        ],
+        "logic": {
+          "showIf": null,
+          "jumps": []
+        }
+      },
+      {
+        "id": "q_patrimonio",
+        "key": "patrimonio",
+        "type": "single",
+        "required": true,
+        "title": "Qual valor de patrimônio você quer construir?",
+        "description": "",
+        "options": [
+          {
+            "id": "v_300",
+            "label": "Até R$300 mil",
+            "points": 5,
+            "value": 300000
+          },
+          {
+            "id": "v_500",
+            "label": "R$300 mil a R$500 mil",
+            "points": 10,
+            "value": 500000
+          },
+          {
+            "id": "v_1m",
+            "label": "R$500 mil a R$1 milhão",
+            "points": 15,
+            "value": 1000000
+          },
+          {
+            "id": "v_mais",
+            "label": "Acima de R$1 milhão",
+            "points": 20,
+            "value": 1000001
+          }
+        ],
+        "logic": {
+          "showIf": null,
+          "jumps": []
+        }
+      },
+      {
+        "id": "q_parcela",
+        "key": "parcela",
+        "type": "single",
+        "required": true,
+        "title": "Qual parcela mensal caberia no seu planejamento?",
+        "description": "",
+        "options": [
+          {
+            "id": "pa_1",
+            "label": "Até R$1.000",
+            "points": 0,
+            "value": 0
+          },
+          {
+            "id": "pa_2",
+            "label": "R$1.000 a R$2.000",
+            "points": 10,
+            "value": 1000
+          },
+          {
+            "id": "pa_4",
+            "label": "R$2.000 a R$4.000",
+            "points": 20,
+            "value": 2000
+          },
+          {
+            "id": "pa_7",
+            "label": "R$4.000 a R$7.000",
+            "points": 30,
+            "value": 4000
+          },
+          {
+            "id": "pa_mais",
+            "label": "Acima de R$7.000",
+            "points": 40,
+            "value": 7000
+          }
+        ],
+        "logic": {
+          "showIf": null,
+          "jumps": []
+        }
+      },
+      {
+        "id": "q_reserva",
+        "key": "reserva",
+        "type": "single",
+        "required": true,
+        "title": "Você tem algum valor guardado que poderia usar para acelerar seu plano?",
+        "description": "Sua reserva pode ser utilizada em diversas vertentes, irei te mostrar em nossa consultoria.",
+        "options": [
+          {
+            "id": "r_nao",
+            "label": "Não tenho",
+            "points": 0,
+            "value": 0
+          },
+          {
+            "id": "r_50",
+            "label": "Até R$50 mil",
+            "points": 5,
+            "value": 1
+          },
+          {
+            "id": "r_100",
+            "label": "R$50 mil a R$100 mil",
+            "points": 15,
+            "value": 50000
+          },
+          {
+            "id": "r_300",
+            "label": "R$100 mil a R$300 mil",
+            "points": 25,
+            "value": 100000
+          },
+          {
+            "id": "r_mais",
+            "label": "Acima de R$300 mil",
+            "points": 35,
+            "value": 300000
+          }
+        ],
+        "logic": {
+          "showIf": null,
+          "jumps": []
+        }
+      },
+      {
+        "id": "q_consorcio",
+        "key": "ja_teve_consorcio",
+        "type": "single",
+        "required": true,
+        "title": "Você já teve consórcio?",
+        "description": "",
+        "options": [
+          {
+            "id": "c_nunca",
+            "label": "Nunca tive",
+            "points": 5,
+            "value": ""
+          },
+          {
+            "id": "c_ativas",
+            "label": "Tenho cotas ativas e desejo que me ajude a desenvolver uma estratégia para elas",
+            "points": 10,
+            "value": ""
+          },
+          {
+            "id": "c_fim",
+            "label": "Já tive e fui até o fim",
+            "points": 10,
+            "value": ""
+          },
+          {
+            "id": "c_desisti",
+            "label": "Já tive e desisti",
+            "points": 0,
+            "value": ""
+          }
+        ],
+        "logic": {
+          "showIf": null,
+          "jumps": []
+        }
+      },
+      {
+        "id": "q_estado",
+        "key": "estado",
+        "type": "state",
+        "required": true,
+        "abroad": true,
+        "title": "Em qual estado você mora?",
+        "description": "",
+        "logic": {
+          "showIf": null,
+          "jumps": []
+        }
+      },
+      {
+        "id": "q_decisor",
+        "key": "quem_decide",
+        "type": "single",
+        "required": true,
+        "title": "Quem decide junto com você?",
+        "description": "",
+        "options": [
+          {
+            "id": "d_sozinho",
+            "label": "Decido sozinho(a)",
+            "points": 10,
+            "value": ""
+          },
+          {
+            "id": "d_conjuge",
+            "label": "Com meu cônjuge",
+            "points": 5,
+            "value": ""
+          },
+          {
+            "id": "d_socio",
+            "label": "Com sócio ou família",
+            "points": 5,
+            "value": ""
+          }
+        ],
+        "extra": {
+          "enabled": true,
+          "required": false,
+          "label": "Em uma frase: o que você quer ter conquistado daqui a 5 anos?",
+          "placeholder": "Qual seria seu maior objetivo financeiro e/ou de vida?"
+        },
+        "logic": {
+          "showIf": null,
+          "jumps": []
+        }
+      }
+    ],
+    "scoring": {
+      "enabled": true,
+      "classes": [
+        {
+          "label": "Quente",
+          "min": 100,
+          "color": "#E5484D"
+        },
+        {
+          "label": "Morno",
+          "min": 60,
+          "color": "#F5A524"
+        },
+        {
+          "label": "Frio",
+          "min": 0,
+          "color": "#3E8BFF"
+        }
+      ]
+    },
+    "qualification": {
+      "enabled": true,
+      "rule": {
+        "op": "and",
+        "items": [
+          {
+            "op": "or",
+            "items": [
+              {
+                "q": "q_parcela",
+                "cmp": "in",
+                "value": [
+                  "pa_2",
+                  "pa_4",
+                  "pa_7",
+                  "pa_mais"
+                ]
+              },
+              {
+                "q": "q_reserva",
+                "cmp": "in",
+                "value": [
+                  "r_100",
+                  "r_300",
+                  "r_mais"
+                ]
+              }
+            ]
+          },
+          {
+            "q": "q_prazo",
+            "cmp": "not_in",
+            "value": [
+              "p_pesquisando"
+            ]
+          }
+        ]
+      },
+      "timing": "complete"
+    },
+    "endings": [
+      {
+        "id": "e_agenda",
+        "name": "Agendamento (qualificado)",
+        "type": "calendar",
+        "when": {
+          "op": "and",
+          "items": [
+            {
+              "q": "@qualified",
+              "cmp": "eq",
+              "value": true
+            }
+          ]
+        },
+        "title": "Escolha o melhor horário para a sua estratégia personalizada",
+        "text": "{{primeiro_nome}}, seu perfil é ideal para a consultoria. Escolha abaixo o dia e o horário.",
+        "calendar": {
+          "provider": "calendly",
+          "url": "https://calendly.com/servocarconsorcios/consultoriapatrimonial",
+          "height": 700,
+          "showDoneButton": false
+        },
+        "notices": [
+          {
+            "when": {
+              "op": "and",
+              "items": [
+                {
+                  "q": "q_decisor",
+                  "cmp": "in",
+                  "value": [
+                    "d_conjuge",
+                    "d_socio"
+                  ]
+                }
+              ]
+            },
+            "text": "Traga quem decide com você para a reunião."
+          }
+        ],
+        "confirmation": {
+          "title": "Reunião confirmada! 🎉",
+          "text": "Assista ao vídeo rápido abaixo: explico o que vai acontecer na reunião e o que levar (valores em mente e quem decide junto).",
+          "videoUrl": "",
+          "notice": "Você vai receber uma confirmação no WhatsApp.",
+          "buttons": []
+        },
+        "redirect": {
+          "url": "",
+          "delay": 0,
+          "passParams": true
+        },
+        "buttons": []
+      },
+      {
+        "id": "e_obrigado",
+        "name": "Não qualificado",
+        "type": "message",
+        "when": null,
+        "title": "Obrigado pelas respostas, {{primeiro_nome}}!",
+        "text": "Recebemos suas informações. Enquanto isso, escolha o melhor próximo passo para você:",
+        "buttons": [
+          {
+            "label": "Entrar na lista do webinário",
+            "url": "",
+            "newTab": false,
+            "passParams": false
+          },
+          {
+            "label": "Conhecer o Riqueza a Dois",
+            "url": "https://payfast.greenn.com.br/205172/offer/5VirKn",
+            "passParams": true
+          },
+          {
+            "label": "Receber conteúdo gratuito",
+            "url": "https://whatsapp.com/channel/0029VbEJyxOISTkQGYA7xu2b",
+            "passParams": true,
+            "newTab": false
+          },
+          {
+            "label": "Saiba mais",
+            "url": "",
+            "newTab": false,
+            "passParams": false
+          }
+        ],
+        "notices": [],
+        "redirect": {
+          "url": "",
+          "delay": 0,
+          "passParams": true
+        },
+        "calendar": {
+          "provider": "calendly",
+          "url": "",
+          "height": 700
+        },
+        "confirmation": {
+          "title": "",
+          "text": "",
+          "videoUrl": "",
+          "notice": "",
+          "buttons": []
+        }
+      }
+    ],
+    "tracking": {
+      "metaPixelId": "",
+      "gtmId": "",
+      "ga4Id": "",
+      "tiktokPixelId": "",
+      "googleAdsId": "",
+      "googleAdsLeadLabel": "",
+      "events": {
+        "lead": "Lead",
+        "qualified": "LeadQualificado",
+        "complete": "CompleteRegistration",
+        "schedule": "Schedule",
+        "start": ""
+      },
+      "customHead": ""
+    },
+    "integrations": {
+      "webhooks": [],
+      "abandonMinutes": 20
+    },
+    "hiddenFields": []
+  }
+}

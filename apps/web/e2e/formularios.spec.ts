@@ -1,0 +1,53 @@
+import { fileURLToPath } from 'node:url';
+import { test, expect } from '@playwright/test';
+import { expectAccessible, loginAdmin, shot } from './util';
+
+test.describe.configure({ mode: 'serial' });
+
+// Configuração exportada do WTA Forms (o formulário "Consultoria de Consórcio" que está no ar).
+const EXPORT = fileURLToPath(new URL('../../api/test/fixtures/wta-forms/consultoria-consorcio.json', import.meta.url));
+
+test('formulários do CRM: importar do WTA Forms, publicar, responder e ver a resposta parcial', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await loginAdmin(page);
+  await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Formulários' }).click();
+  await expect(page.getByRole('heading', { name: 'Formulários', level: 1 })).toBeVisible();
+  await page.getByLabel('Arquivo do WTA Forms (.json)').setInputFiles(EXPORT);
+  await expect(page.getByRole('status').filter({ hasText: 'importado como rascunho' })).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole('link', { name: 'Consultoria de Consórcio — Servocar' }).click();
+  await expect(page.getByText('Rascunho', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Publicar', exact: true }).click();
+  await expect(page.getByText('No ar', { exact: true })).toBeVisible();
+  const link = (await page.locator('code').first().innerText()).trim();
+  expect(link).toMatch(/^https:\/\/f\.wtatech\.com\.br\/[a-z0-9-]+\/consultoria-consorcio$/);
+  await expectAccessible(page);
+  await shot(page, '61-formularios-crm');
+
+  // Quem responde: a página pública (no ar fica em f.wtatech.com.br; aqui, pelo mesmo caminho na API).
+  const visitor = await browser.newContext();
+  const p = await visitor.newPage();
+  await p.goto(`/api/p/page${new URL(link).pathname}?utm_source=facebook&utm_content=P2-A`);
+  await expect(p.getByRole('heading', { name: /Sua estratégia personalizada/ })).toBeVisible();
+  await expectAccessible(p);
+  await p.getByRole('button', { name: /Montar minha estratégia patrimonial/ }).click();
+  await expect(p.getByRole('heading', { name: 'Para começar, como podemos falar com você?' })).toBeVisible();
+  await p.getByLabel('Nome completo').fill('Maria Teste');
+  await p.getByLabel('WhatsApp com DDD').fill('+55 (48) 98888-7777');
+  await expect(p.getByLabel('WhatsApp com DDD')).toHaveValue('(48) 98888-7777');
+  await expectAccessible(p);
+  await shot(p, '62-formulario-publico');
+  await p.getByRole('button', { name: /Continuar/ }).click();
+  await expect(p.getByRole('heading', { name: 'Qual é o seu principal objetivo?' })).toBeVisible();
+  await p.getByRole('radio', { name: /Comprar meu imóvel/ }).click();
+  await expect(p.getByRole('heading', { name: 'Em quanto tempo pretende começar?' })).toBeVisible();
+  await visitor.close();
+
+  // A resposta parcial já está no CRM, com o anúncio de origem.
+  await page.getByRole('button', { name: 'Atualizar' }).click();
+  const row = page.getByRole('row').filter({ hasText: 'Maria Teste' });
+  await expect(row).toContainText('Parou no meio');
+  await expect(row).toContainText('(48) 98888-7777');
+  await expect(row).toContainText('P2-A');
+});

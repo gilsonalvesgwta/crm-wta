@@ -206,6 +206,7 @@ const limitsBody = z.object({
   max_whatsapp: z.number().int().min(0).max(1000).nullable().optional(),
   max_email_accounts: z.number().int().min(0).max(1000).nullable().optional(),
   max_automations: z.number().int().min(0).max(100000).nullable().optional(),
+  max_forms: z.number().int().min(0).max(100000).nullable().optional(),
   custom_domain: z.boolean().optional(),
   api_access: z.boolean().optional(),
 });

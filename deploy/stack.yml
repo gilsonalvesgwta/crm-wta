@@ -23,6 +23,7 @@ version: "3.8"
 x-api-env: &api-env
   NODE_ENV: production
   APP_URL: https://${DOMINIO}
+  FORMS_URL: https://${DOMINIO_FORMULARIOS:-f.wtatech.com.br}
   APP_NAME: ${APP_NAME:-CRM WTA}
   MASTER_KEYS_FILE: /run/secrets/crmwta_master_keys
   COOKIE_SECURE: "true"
@@ -64,6 +65,13 @@ x-api-labels: &api-labels
   - traefik.http.routers.crmwta-api.tls=true
   - traefik.http.routers.crmwta-api.tls.certresolver=${RESOLVEDOR_TLS:-letsencryptresolver}
   - traefik.http.services.crmwta-api.loadbalancer.server.port=3001
+  # Formulários do CRM em endereço próprio (sem o login do CRM): todo o endereço vai para a API.
+  - traefik.http.routers.crmwta-formularios.rule=Host(`${DOMINIO_FORMULARIOS:-f.wtatech.com.br}`)
+  - traefik.http.routers.crmwta-formularios.priority=100
+  - traefik.http.routers.crmwta-formularios.entrypoints=${ENTRADA_TRAEFIK:-websecure}
+  - traefik.http.routers.crmwta-formularios.tls=true
+  - traefik.http.routers.crmwta-formularios.tls.certresolver=${RESOLVEDOR_TLS:-letsencryptresolver}
+  - traefik.http.routers.crmwta-formularios.service=crmwta-api
   # Domínios próprios dos clientes, atrás do Cloudflare for SaaS (o Cloudflare
   # emite o certificado do cliente). Desligado enquanto REGRA_DOMINIOS_CLIENTES
   # não for definida; ver docs/DEPLOYMENT.md, "Domínio próprio dos clientes".

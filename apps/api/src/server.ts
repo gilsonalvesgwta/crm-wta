@@ -16,6 +16,12 @@ export async function createApp(cfg: Config, opts: { logger?: boolean } = {}): P
     // Endereços assinados de arquivo passam do limite padrão de 100 caracteres.
     maxParamLength: 400,
     genReqId: () => randomUUID(),
+    // Endereço dos formulários (f.wtatech.com.br): o Traefik manda todo caminho para a API;
+    // o que não começa com /api é a página pública do formulário.
+    rewriteUrl: (req) => {
+      const url = req.url ?? '/';
+      return url === '/api' || url.startsWith('/api/') || url.startsWith('/api?') ? url : `/api/p/page${url === '/' ? '' : url}`;
+    },
     logger: opts.logger === false || cfg.LOG_LEVEL === 'silent' ? false : { level: cfg.LOG_LEVEL },
   });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.register(cfg), adapter, {
@@ -39,7 +45,8 @@ export async function createApp(cfg: Config, opts: { logger?: boolean } = {}): P
     if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
     reply.header('x-content-type-options', 'nosniff');
     reply.header('referrer-policy', 'same-origin');
-    reply.header('x-frame-options', 'DENY');
+    // Página pública do formulário pode ser incorporada (iframe): ela mesma diz onde, pelo frame-ancestors.
+    if (!/frame-ancestors/.test(String(reply.getHeader('content-security-policy') ?? ''))) reply.header('x-frame-options', 'DENY');
   });
   // Avisos da Evolution trazem a mídia em base64: limite do tamanho de arquivo, com folga para a codificação.
   fastify.addHook('onRoute', (route) => {

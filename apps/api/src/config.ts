@@ -69,6 +69,8 @@ const schema = z.object({
   BACKUP_UPLOAD_MAX_MB: z.coerce.number().int().min(10).max(50_000).default(8192),
   /** Só desenvolvimento e testes: permite servidor SMTP de empresa em endereço interno. */
   CHANNEL_ALLOW_PRIVATE_HOSTS: bool,
+  /** Endereço público dos formulários do CRM (página separada do CRM, sem o login do CRM). */
+  FORMS_URL: z.string().optional().transform((v) => (v && /^https?:\/\/[^\s/]+$/.test(v.trim()) ? v.trim() : 'https://f.wtatech.com.br')),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'silent']).default('info'),
 });
 

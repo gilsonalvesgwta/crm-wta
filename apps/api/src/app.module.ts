@@ -69,6 +69,9 @@ import { InboundService } from './integrations/inbound.service.js';
 import { IntegrationsController } from './integrations/integrations.controller.js';
 import { LeadFormsController, LeadFormsPublicController } from './integrations/lead-forms.controller.js';
 import { LeadFormsService } from './integrations/lead-forms.service.js';
+import { FormsController, FormsPublicController } from './forms/forms.controller.js';
+import { FormsPublicService } from './forms/forms-public.service.js';
+import { FormsService } from './forms/forms.service.js';
 import {
   ActivitiesController, CatalogController, ContactsController, DashboardController, DealsController, ImportsController,
   LeadsController, OrganizationsController, PipelinesController, PrivacyController, RecordsController,
@@ -82,7 +85,7 @@ export class AppModule {
       controllers: [
         HealthController, AuthController, AdminController, PlatformController, WebhooksController, TenantFeaturesController, ContactsController, OrganizationsController,
         CatalogController, PipelinesController, DealsController, LeadsController, ActivitiesController, RecordsController,
-        ImportsController, PrivacyController, DashboardController, KpisController, IgFlowsController, WaFlowsController, ChannelsController, MessagesController, ConversationsController, QuickRepliesController, CampaignsController, UnsubscribeController, VoiceController, VoiceWebhookController, AftersaleController, ContactTrashController, WhatsappNamesController, ScheduledController, EvolutionWebhookController, MetaController, MetaWebhookController, BackupsController, TenantBackupsController, AutomationsController, IntegrationsController, LeadFormsController, LeadFormsPublicController,
+        ImportsController, PrivacyController, DashboardController, KpisController, IgFlowsController, WaFlowsController, ChannelsController, MessagesController, ConversationsController, QuickRepliesController, CampaignsController, UnsubscribeController, VoiceController, VoiceWebhookController, AftersaleController, ContactTrashController, WhatsappNamesController, ScheduledController, EvolutionWebhookController, MetaController, MetaWebhookController, BackupsController, TenantBackupsController, AutomationsController, IntegrationsController, LeadFormsController, LeadFormsPublicController, FormsController, FormsPublicController,
       ],
       providers: [
         { provide: CONFIG, useValue: cfg },
@@ -114,6 +117,8 @@ export class AppModule {
         ApiKeysService,
         InboundService,
         LeadFormsService,
+        FormsPublicService,
+        FormsService,
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: APP_FILTER, useClass: ProblemFilter },
       ],
