@@ -19,6 +19,12 @@ export const trigger = z.discriminatedUnion('type', [
   ...FORM_TRIGGERS.map((t) => z.object({ type: z.literal(t), formId: uuid.nullable().optional() })),
   z.object({ type: z.literal('birthday'), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Use HH:MM.' }).default('09:00') }),
   z.object({ type: z.literal('deal.inactive'), days: z.number().int().min(1, { message: 'Mínimo 1 dia.' }).max(365) }),
+  // X minutos antes de um compromisso da Agenda (reunião, ligação, visita ou qualquer um com horário).
+  z.object({
+    type: z.literal('activity.before'),
+    minutes: z.number().int().min(5, { message: 'Mínimo 5 minutos.' }).max(20160, { message: 'Até 14 dias antes.' }),
+    activityType: z.enum(['meeting', 'call', 'visit', 'any']).default('meeting'),
+  }),
 ]);
 export type Trigger = z.infer<typeof trigger>;
 
@@ -70,7 +76,7 @@ export type RuleInput = z.infer<typeof ruleBody>;
 /** Gatilhos que não têm negócio: ações de negócio não fazem sentido neles. */
 export function dealActionsAllowed(t: Trigger): boolean {
   // Formulário com destino no funil também tem negócio.
-  return t.type.startsWith('deal.') || t.type.startsWith('form.');
+  return t.type.startsWith('deal.') || t.type.startsWith('form.') || t.type === 'activity.before';
 }
 
 export const VARIABLES: { key: string; label: string }[] = [
@@ -82,6 +88,10 @@ export const VARIABLES: { key: string; label: string }[] = [
   { key: 'valor', label: 'Valor do negócio' },
   { key: 'responsavel', label: 'Responsável pelo contato ou negócio' },
   { key: 'link', label: 'Link do negócio ou contato no CRM' },
+  { key: 'compromisso_data', label: 'Data do próximo compromisso (ex.: quinta-feira, 11/12)' },
+  { key: 'compromisso_hora', label: 'Horário do próximo compromisso (ex.: 14:30)' },
+  { key: 'compromisso_titulo', label: 'Título do próximo compromisso' },
+  { key: 'compromisso_local', label: 'Local ou link do próximo compromisso' },
 ];
 
 /** "Bom dia", "Boa tarde" ou "Boa noite" pela hora no fuso da empresa (5h–12h, 12h–18h, 18h–5h). */

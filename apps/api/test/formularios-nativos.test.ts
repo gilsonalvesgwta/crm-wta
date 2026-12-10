@@ -16,6 +16,7 @@ import { csvSafe } from '../src/forms/forms-responses.service.js';
 import { FormsCrmService } from '../src/forms/forms-crm.service.js';
 import { FormsHooksService } from '../src/forms/forms-hooks.service.js';
 import { DispatcherService } from '../src/crm/dispatcher.service.js';
+import { AutomationsService, appointmentVars } from '../src/automations/automations.service.js';
 import { Browser, createDatabase, createUser, dropDatabase, startApi, type Fixture } from './helpers.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -1021,5 +1022,95 @@ describe('formulários do CRM: token do Calendly com permissões escolhidas', ()
     assert.equal(r.body.calendlyConfigured, true);
     const bad = await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm: {}, calendlyToken: 'h.e30.s' });
     assert.match(bad.body.calendlyError, /scheduled_events:read/);
+  });
+});
+
+describe('formulários do CRM: agenda do CRM e lembrete antes do compromisso', () => {
+  let form: any;
+  let adminMember = '';
+  const q1 = async <T = any>(sql: string, params: unknown[] = []) => (await f.admin.query<any>(sql, params)).rows as T[];
+  const full = (nome: string, fone: string) => ({
+    q_contato: { nome, whatsapp: fone }, q_objetivo: 'o_casa', q_prazo: 'p_agora', q_patrimonio: 'v_1m', q_parcela: 'pa_4', q_reserva: 'r_nao',
+    q_consorcio: 'c_nunca', q_estado: 'SC', q_decisor: 'd_conjuge',
+  });
+  async function answer(nome: string, fone: string, from: string) {
+    const a: any = full(nome, fone);
+    const c = await visitor('POST', `/api/p/${form.id}/responses`, { answers: a, last: null, final: true }, from);
+    assert.equal(c.status, 201, JSON.stringify(c.body));
+    assert.equal(c.body.ending, 'e_agenda');
+    return c.body as { id: string; token: string };
+  }
+
+  test('tela final com a agenda do CRM: horários livres do responsável', async () => {
+    adminMember = (await q1(`select m.id from memberships m join users u on u.id = m.user_id where u.email = 'admin@a.test' and m.tenant_id = $1`, [f.tenantA]))[0].id;
+    const cfg = servocar().config;
+    const end = cfg.endings.find((e: any) => e.id === 'e_agenda');
+    end.calendar = { provider: 'crm', crm: { duration: 60, buffer: 0, notice: 0, days: 7, step: 60, weekdays: [1, 2, 3, 4, 5, 6, 7], from: '00:00', to: '23:59', title: 'Consultoria – {{nome}}', location: 'https://meet.test/x' } };
+    form = (await admin.post('/api/v1/forms/import', { config: cfg, form: { name: 'Agenda CRM', slug: 'agenda-crm' } })).body;
+    assert.equal((await admin.post(`/api/v1/forms/${form.id}/publish`)).status, 200);
+    assert.equal((await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm: { owner: { mode: 'fixed', membershipIds: [adminMember] } } })).status, 200);
+  });
+
+  test('reserva: compromisso na Agenda, agendado, sem marcar o mesmo horário duas vezes', async () => {
+    const r1 = await answer('Bia Agenda', '+55 (48) 93333-1111', '203.0.113.70');
+    assert.equal((await visitor('POST', `/api/p/responses/${r1.id}/slots`, { token: 'errado' }, '203.0.113.70')).status, 404);
+    const s1 = await visitor('POST', `/api/p/responses/${r1.id}/slots`, { token: r1.token }, '203.0.113.70');
+    assert.equal(s1.status, 200, JSON.stringify(s1.body));
+    const all = s1.body.days.flatMap((d: any) => d.slots.map((x: any) => x.start));
+    assert.ok(all.length > 20, 'vários horários nos próximos dias');
+    assert.match(s1.body.days[0].slots[0].label, /^\d{2}:\d{2}$/);
+
+    // Horário com reunião na Agenda do responsável some da lista.
+    const busy = all[3];
+    await q1(`insert into activities (tenant_id, type, title, starts_at, ends_at, owner_membership_id) values ($1, 'meeting', 'Ocupado', $2, $3, $4)`,
+      [f.tenantA, busy, new Date(new Date(busy).getTime() + 60 * 60_000).toISOString(), adminMember]);
+    const s2 = await visitor('POST', `/api/p/responses/${r1.id}/slots`, { token: r1.token }, '203.0.113.70');
+    const all2 = s2.body.days.flatMap((d: any) => d.slots.map((x: any) => x.start));
+    assert.ok(!all2.includes(busy), 'horário ocupado não aparece');
+
+    assert.equal((await visitor('POST', `/api/p/responses/${r1.id}/scheduled`, { token: r1.token, provider: 'crm' }, '203.0.113.70')).status, 422, 'só pela agenda');
+    assert.equal((await visitor('POST', `/api/p/responses/${r1.id}/book`, { token: r1.token, start: busy }, '203.0.113.70')).status, 409);
+    const pick = all2[5];
+    const b = await visitor('POST', `/api/p/responses/${r1.id}/book`, { token: r1.token, start: pick }, '203.0.113.70');
+    assert.equal(b.status, 200, JSON.stringify(b.body));
+    assert.equal(b.body.meeting.provider, 'crm');
+    assert.equal(b.body.meeting.start_time, pick);
+    const row = (await q1('select scheduled_at, contact_id, deal_id from qual_form_responses where id = $1', [r1.id]))[0];
+    assert.ok(row.scheduled_at);
+    const act = (await q1(`select title, type, starts_at, ends_at, owner_membership_id, contact_id, status, description from activities where id = $1`, [b.body.meeting.activity_id]))[0];
+    assert.equal(act.title, 'Consultoria – Bia Agenda');
+    assert.equal(act.type, 'meeting');
+    assert.equal(new Date(act.starts_at).toISOString(), pick);
+    assert.equal(new Date(act.ends_at).getTime() - new Date(act.starts_at).getTime(), 60 * 60_000);
+    assert.equal(act.owner_membership_id, adminMember);
+    assert.equal(act.contact_id, row.contact_id, 'ligado ao contato');
+    assert.match(act.description, /Local: https:\/\/meet\.test\/x/);
+    const again = await visitor('POST', `/api/p/responses/${r1.id}/book`, { token: r1.token, start: all2[6] }, '203.0.113.70');
+    assert.equal(again.body.meeting.start_time, pick, 'já agendado: não marca outro');
+    const ev = await q1(`select count(*)::int as n from qual_form_events where response_id = $1 and type = 'meeting.scheduled'`, [r1.id]);
+    assert.equal(ev[0].n, 1);
+
+    // Outra pessoa não consegue o mesmo horário.
+    const r2 = await answer('Caio Agenda', '+55 (48) 93333-2222', '203.0.113.71');
+    const s3 = await visitor('POST', `/api/p/responses/${r2.id}/slots`, { token: r2.token }, '203.0.113.71');
+    assert.ok(!s3.body.days.flatMap((d: any) => d.slots.map((x: any) => x.start)).includes(pick));
+    assert.equal((await visitor('POST', `/api/p/responses/${r2.id}/book`, { token: r2.token, start: pick }, '203.0.113.71')).status, 409);
+  });
+
+  test('automação "antes do compromisso" com data e hora na mensagem', async () => {
+    const v = appointmentVars({ title: 'Consultoria', starts_at: new Date('2026-12-11T17:30:00Z'), location: 'https://meet.test/x' }, 'America/Sao_Paulo');
+    assert.equal(v.compromisso_hora, '14:30');
+    assert.match(v.compromisso_data, /sexta-feira, 11\/12/);
+    const tag = (await q1(`insert into tags (tenant_id, name) values ($1, 'Lembrete enviado') returning id`, [f.tenantA]))[0].id;
+    const rule = await admin.post('/api/v1/automations', {
+      name: 'Lembrete', active: true, trigger: { type: 'activity.before', minutes: 20160, activityType: 'meeting' }, filters: {},
+      actions: [{ type: 'add_tag', tagId: tag }],
+    });
+    assert.equal(rule.status, 201, JSON.stringify(rule.body));
+    assert.equal((await admin.post('/api/v1/automations', { name: 'x', active: true, trigger: { type: 'activity.before', minutes: 1 }, filters: {}, actions: [{ type: 'add_tag', tagId: tag }] })).status, 422);
+    await app.get(AutomationsService).dispatch(5000);
+    const contact = (await q1(`select contact_id from qual_form_responses r join qual_forms f on f.id = r.form_id where f.slug = 'agenda-crm' and r.name = 'Bia Agenda'`))[0].contact_id;
+    const tagged = await q1('select 1 from contact_tags where contact_id = $1 and tag_id = $2', [contact, tag]);
+    assert.equal(tagged.length, 1, 'a automação agiu para o contato do compromisso');
   });
 });

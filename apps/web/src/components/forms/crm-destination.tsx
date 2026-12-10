@@ -199,7 +199,11 @@ export function CrmDestination({ form, onSaved }: { form: QualForm; onSaved: (f:
           ) : null}
         </Section>
 
-        <Section title="Agenda (Calendly)">
+        <Section title="Agenda">
+          <p className="text-[13px] text-muted">
+            Com a <b>Agenda do CRM</b> na tela final (Editar formulário › Telas finais › Agendamento › Ferramenta), a pessoa escolhe um horário livre do responsável
+            e o compromisso entra na Agenda na hora, com o lembrete abaixo. Não precisa de token.
+          </p>
           <p className="text-[13px] text-muted">
             Com o token do Calendly, cada reunião marcada vira um compromisso na Agenda do responsável, ligado ao contato e ao negócio.
             Remarcações e cancelamentos no Calendly também atualizam a Agenda. Gere o token no Calendly em Integrações › API e webhooks.

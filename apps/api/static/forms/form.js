@@ -651,8 +651,73 @@
     return url;
   }
 
+  /* ---------- agenda do CRM (horários livres do responsável, reserva na própria Agenda) ---------- */
+  function previewSlots(a) {
+    a = a || {};
+    const wd = Array.isArray(a.weekdays) && a.weekdays.length ? a.weekdays.map(Number) : [1, 2, 3, 4, 5];
+    const [fh, fm] = String(a.from || '09:00').split(':').map(Number), [th, tm] = String(a.to || '18:00').split(':').map(Number);
+    const dur = Number(a.duration) || 45, step = Number(a.step) || 30, days = [];
+    for (let i = 1; days.length < 5 && i < 30; i++) {
+      const d = new Date(); d.setDate(d.getDate() + i); d.setHours(0, 0, 0, 0);
+      if (!wd.includes(((d.getDay() + 6) % 7) + 1)) continue;
+      const slots = [];
+      for (let m = fh * 60 + fm; m + dur <= th * 60 + tm; m += step) { const t = new Date(d.getTime() + m * 60000); slots.push({ start: t.toISOString(), label: t.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }); }
+      days.push({ date: d.toISOString().slice(0, 10), label: d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' }).replace(/\./g, ''), slots });
+    }
+    return { days };
+  }
+
+  function renderAgenda(ending, ctx) {
+    const c = ending.calendar || {};
+    mount(`<div class="stagger">
+      <h1 class="q-title">${md(ending.title || 'Escolha o melhor horário')}</h1>
+      ${ending.text ? `<p class="end-text">${md(ending.text)}</p>` : ''}
+      ${noticesHtml(ending, ctx)}
+      <div class="agenda" data-ag><div class="loading">Carregando horários disponíveis...</div></div>
+    </div>`, {
+      cardClass: 'cal-card', after: (card) => {
+        const box = $('[data-ag]', card);
+        let data = null, day = 0, pick = null, busy = false;
+        const paint = (msg) => {
+          if (!data || !data.days.length) { box.innerHTML = `<div class="loading">${esc(msg || 'Nenhum horário livre nos próximos dias. Fale com a gente pelo WhatsApp.')}</div>`; return; }
+          const d = data.days[day] || data.days[0];
+          box.innerHTML = `${msg ? `<p class="ag-msg" role="alert">${esc(msg)}</p>` : ''}
+            <div class="ag-days" role="group" aria-label="Dia">${data.days.map((x, i) => `<button type="button" class="ag-day${i === day ? ' on' : ''}" aria-pressed="${i === day}" data-day="${i}">${esc(x.label)}</button>`).join('')}</div>
+            <div class="ag-times" role="group" aria-label="Horário">${d.slots.map((x) => `<button type="button" class="ag-time${pick === x.start ? ' on' : ''}" aria-pressed="${pick === x.start}" data-start="${esc(x.start)}">${esc(x.label)}</button>`).join('')}</div>
+            <div class="actions"><button class="btn" type="button" data-act="book" ${pick ? '' : 'disabled'}>${esc(c.crm && c.crm.confirmLabel || 'Confirmar horário')} ${I.check}</button></div>`;
+          box.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => { day = Number(b.dataset.day); pick = null; paint(); }));
+          box.querySelectorAll('[data-start]').forEach((b) => b.addEventListener('click', () => { pick = b.dataset.start; paint(); }));
+          const go = $('[data-act="book"]', box);
+          if (go) go.addEventListener('click', () => book());
+        };
+        const load = async (msg) => {
+          if (PREVIEW || !S.rid) { data = previewSlots(c.crm); return paint(msg); }
+          await chain;
+          data = await api('POST', `/api/p/responses/${S.rid}/slots`, { token: S.token, endingId: ending.id });
+          if (data && data.scheduled && data.meeting) { S.screen = 'confirm'; S.meeting = data.meeting; persist(); return renderConfirmation(ending, data.meeting); }
+          paint(data ? msg : 'Não foi possível carregar a agenda. Tente de novo em instantes.');
+        };
+        const book = async () => {
+          if (!pick || busy) return;
+          busy = true;
+          if (PREVIEW || !S.rid) { S.screen = 'confirm'; return renderConfirmation(ending, { start_time: pick, title: ending.title }); }
+          await chain;
+          const r = await api('POST', `/api/p/responses/${S.rid}/book`, { token: S.token, endingId: ending.id, start: pick });
+          busy = false;
+          if (!r || !r.meeting) { pick = null; return load('Este horário acabou de ser ocupado. Escolha outro.'); }
+          S.screen = 'confirm';
+          if (!S.fired.schedule) { S.fired.schedule = 1; fire('schedule'); }
+          S.meeting = r.meeting; persist();
+          renderConfirmation(ending, r.meeting);
+        };
+        load();
+      }
+    });
+  }
+
   function renderCalendar(ending, ctx) {
     const c = ending.calendar || {};
+    if (c.provider === 'crm') return renderAgenda(ending, ctx);
     const url = calendarUrl(ending);
     const contact = E.extractContact(cfg, S.answers);
     const showDone = c.provider !== 'calendly' || c.showDoneButton;

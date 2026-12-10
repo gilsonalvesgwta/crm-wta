@@ -170,7 +170,8 @@ function EndingEditor({ e, ctx, select }: { e: any; ctx: Ctx; select: (id: strin
         <>
           <Box title="Agenda">
             <SelectIn obj={cal} k="provider" label="Ferramenta" ctx={ctx}
-              options={[['calendly', 'Calendly (detecta o agendamento sozinho)'], ['google', 'Google Agenda (página de agendamento)'], ['iframe', 'Outra (Cal.com, TidyCal etc. pelo link)']]} />
+              options={[['crm', 'Agenda do CRM (horários livres do responsável)'], ['calendly', 'Calendly (detecta o agendamento sozinho)'], ['google', 'Google Agenda (página de agendamento)'], ['iframe', 'Outra (Cal.com, TidyCal etc. pelo link)']]} />
+            {cal.provider === 'crm' ? <CrmAgenda cal={cal} ctx={ctx} /> : <>
             <TextIn obj={cal} k="url" label="Link da agenda" mono ctx={ctx}
               placeholder={cal.provider === 'calendly' ? 'https://calendly.com/seu-usuario/consultoria' : cal.provider === 'google' ? 'https://calendar.app.google/...' : 'https://...'}
               hint={cal.provider === 'calendly'
@@ -182,6 +183,7 @@ function EndingEditor({ e, ctx, select }: { e: any; ctx: Ctx; select: (id: strin
               <TextIn obj={cal} k="doneLabel" label="Texto do botão de confirmação" placeholder="Já escolhi meu horário" ctx={ctx} />
             </div>
             {cal.provider === 'calendly' ? <Toggle obj={cal} k="showDoneButton" label='Mostrar também o botão "Já escolhi meu horário"' hint="Normalmente não precisa: o Calendly avisa sozinho." ctx={ctx} /> : null}
+            </>}
           </Box>
           <Box title="Avisos"><Notices arr={e.notices} fields={fields} ctx={ctx} /></Box>
           <Box title="Tela de confirmação (depois de agendar)" aside={<SmallButton onClick={() => ctx.preview(`confirm:${e.id}`)}><Eye size={14} aria-hidden />Ver na pré-visualização</SmallButton>}>
@@ -197,3 +199,45 @@ function EndingEditor({ e, ctx, select }: { e: any; ctx: Ctx; select: (id: strin
     </div>
   );
 }
+
+const WEEKDAYS: [number, string][] = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [7, 'Dom']];
+
+/** Agenda do CRM: regras dos horários livres (o responsável vem do Destino no CRM). */
+function CrmAgenda({ cal, ctx }: { cal: any; ctx: Ctx }) {
+  cal.crm = cal.crm || { duration: 45, buffer: 15, notice: 120, days: 14, step: 30, weekdays: [1, 2, 3, 4, 5], from: '09:00', to: '18:00', title: 'Reunião – {{nome}}', location: '' };
+  const a = cal.crm;
+  const wd: number[] = Array.isArray(a.weekdays) ? a.weekdays : [1, 2, 3, 4, 5];
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-[13px] text-muted">
+        A pessoa escolhe o dia e o horário aqui mesmo. O compromisso entra na Agenda do CRM do responsável (o mesmo do Destino no CRM; no rodízio, quem estiver livre),
+        ligado ao contato e ao negócio, e o negócio vai para a etapa de “agendar”. Horários com reunião, ligação ou visita na Agenda não aparecem.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <TextIn obj={a} k="duration" label="Duração (minutos)" type="number" ctx={ctx} />
+        <TextIn obj={a} k="buffer" label="Intervalo entre reuniões (min)" type="number" ctx={ctx} />
+        <TextIn obj={a} k="step" label="Opções a cada (minutos)" type="number" hint="Ex.: 30 = 9:00, 9:30, 10:00…" ctx={ctx} />
+        <TextIn obj={a} k="notice" label="Antecedência mínima (minutos)" type="number" hint="120 = só a partir de 2 horas depois de agora" ctx={ctx} />
+        <TextIn obj={a} k="days" label="Mostrar quantos dias à frente" type="number" ctx={ctx} />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] font-medium">Dias da semana</span>
+        <div role="group" aria-label="Dias da semana" className="flex flex-wrap gap-1.5">
+          {WEEKDAYS.map(([n, l]) => (
+            <button key={n} type="button" aria-pressed={wd.includes(n)}
+              onClick={() => { a.weekdays = wd.includes(n) ? wd.filter((x) => x !== n) : [...wd, n].sort(); ctx.changed(); }}
+              className={`h-9 min-w-[52px] rounded-[6px] border px-2 text-[13px] font-medium ${wd.includes(n) ? 'border-primary bg-primary text-primary-fg' : 'border-line bg-surface text-ink'}`}>{l}</button>
+          ))}
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextIn obj={a} k="from" label="Das (HH:MM)" placeholder="09:00" ctx={ctx} />
+        <TextIn obj={a} k="to" label="Até (HH:MM)" placeholder="18:00" ctx={ctx} />
+      </div>
+      <TextIn obj={a} k="title" label="Título do compromisso" placeholder="Reunião – {{nome}}" hint="{{nome}} = nome do lead" ctx={ctx} />
+      <TextIn obj={a} k="location" label="Local ou link da reunião (opcional)" placeholder="https://meet.google.com/... ou endereço" ctx={ctx} />
+      <TextIn obj={a} k="confirmLabel" label="Texto do botão" placeholder="Confirmar horário" ctx={ctx} />
+    </div>
+  );
+}
+

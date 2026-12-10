@@ -27,9 +27,23 @@ type Ctx = {
   deal: { id: string; title: string; pipeline_id: string; stage_id: string; stage: string; value_cents: number; currency: string; owner: string | null; owner_name: string | null } | null;
   lead: { id: string; source: string | null; owner: string | null } | null;
   event: { kind: string; data: Record<string, unknown> } | null;
+  /** Compromisso do gatilho "antes do compromisso", ou o próximo do negócio/contato. */
+  appointment?: { title: string; starts_at: Date; location: string | null } | null;
 };
 
 const MESSAGE_THROTTLE_HOURS = 12;
+
+/** {{compromisso_data}}, {{compromisso_hora}}, {{compromisso_titulo}} e {{compromisso_local}} no fuso da empresa. */
+export function appointmentVars(a: { title: string; starts_at: Date; location: string | null } | null, timezone: string): Record<string, string> {
+  if (!a) return { compromisso_data: '', compromisso_hora: '', compromisso_titulo: '', compromisso_local: '' };
+  const d = new Date(a.starts_at);
+  return {
+    compromisso_data: new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', timeZone: timezone }).format(d),
+    compromisso_hora: new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: timezone }).format(d),
+    compromisso_titulo: a.title,
+    compromisso_local: a.location ?? '',
+  };
+}
 
 /** Erro de uma ação: a execução para e o motivo fica registrado. */
 class ActionError extends Error {}
@@ -220,7 +234,16 @@ export class AutomationsService {
          from contacts c where c.id = $1 and c.anonymized_at is null`, [contactId])).rows[0] ?? null : null;
     const evId = /^evento:([0-9a-f-]{36})$/.exec(run.source_key)?.[1];
     const event = evId ? (await q.query<{ kind: string; data: Record<string, unknown> }>('select kind, data from timeline_entries where id = $1', [evId])).rows[0] ?? null : null;
-    return { tenantName, timezone, contact, deal, lead, event };
+    // Compromisso: o do gatilho "antes do compromisso" ou o próximo (reunião, ligação, visita) do negócio ou do contato.
+    const actId = /^antes:([0-9a-f-]{36}):/.exec(run.source_key)?.[1];
+    const appointment = actId
+      ? (await q.query<{ title: string; starts_at: Date; location: string | null }>(
+        `select title, starts_at, substring(description from 'Local: ([^\n]+)') as location from activities where id = $1`, [actId])).rows[0] ?? null
+      : (run.deal_id || contactId) ? (await q.query<{ title: string; starts_at: Date; location: string | null }>(
+        `select title, starts_at, substring(description from 'Local: ([^\n]+)') as location from activities
+          where status = 'open' and starts_at > now() and not all_day and type in ('meeting', 'call', 'visit')
+            and (deal_id = $1 or contact_id = $2) order by starts_at limit 1`, [run.deal_id ?? null, contactId])).rows[0] ?? null : null;
+    return { tenantName, timezone, contact, deal, lead, event, appointment };
   }
 
   /** Motivo para não executar, ou null se os filtros da regra aceitam. */
@@ -263,6 +286,7 @@ export class AutomationsService {
       valor: ctx.deal ? (ctx.deal.value_cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: ctx.deal.currency || 'BRL' }) : '',
       responsavel: ctx.deal?.owner_name ?? ctx.contact?.owner_name ?? '',
       link: ctx.deal ? `${this.cfg.APP_URL}/negocios/${ctx.deal.id}` : ctx.contact ? `${this.cfg.APP_URL}/contatos/${ctx.contact.id}` : '',
+      ...appointmentVars(ctx.appointment ?? null, ctx.timezone || 'America/Sao_Paulo'),
     };
   }
 

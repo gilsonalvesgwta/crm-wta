@@ -24,7 +24,8 @@ type Trigger =
   | { type: FormTrigger; formId?: string | null }
   | { type: 'deal.stage_changed'; stageId?: string | null }
   | { type: 'birthday'; time: string }
-  | { type: 'deal.inactive'; days: number };
+  | { type: 'deal.inactive'; days: number }
+  | { type: 'activity.before'; minutes: number; activityType: 'meeting' | 'call' | 'visit' | 'any' };
 type Action =
   | { type: 'send_whatsapp'; accountId: string; text: string }
   | { type: 'send_email'; accountId: string; subject: string; text: string }
@@ -62,6 +63,7 @@ const TRIGGERS: { type: Trigger['type']; label: string }[] = [
   { type: 'deal.inactive', label: 'Negócio parado há alguns dias (follow-up)' },
   { type: 'message.received', label: 'Mensagem de WhatsApp recebida' },
   { type: 'birthday', label: 'Aniversário do contato' },
+  { type: 'activity.before', label: 'Antes de um compromisso da Agenda (lembrete)' },
   { type: 'form.lead_created', label: 'Formulário: lead criado (informou o contato)' },
   { type: 'form.answered', label: 'Formulário: respondeu mais uma pergunta' },
   { type: 'form.qualified', label: 'Formulário: lead qualificado' },
@@ -96,6 +98,11 @@ const TEMPLATES: { title: string; draft: (ids: { wa?: string; mail?: string }) =
     title: 'Parabéns no aniversário',
     draft: ({ wa }) => ({ name: 'Parabéns', active: true, trigger: { type: 'birthday', time: '09:00' }, filters: {},
       actions: [{ type: 'send_whatsapp', accountId: wa ?? '', text: 'Feliz aniversário, {{primeiro_nome}}! Um abraço de toda a equipe da {{empresa}}.' }] }),
+  },
+  {
+    title: 'Lembrete por WhatsApp 1 dia antes da reunião',
+    draft: ({ wa }) => ({ name: 'Lembrete da reunião', active: true, trigger: { type: 'activity.before', minutes: 1440, activityType: 'meeting' }, filters: {},
+      actions: [{ type: 'send_whatsapp', accountId: wa ?? '', text: '{{saudacao}}, {{primeiro_nome}}! Passando para lembrar da nossa reunião {{compromisso_data}} às {{compromisso_hora}}. {{compromisso_local}}' }] }),
   },
   {
     title: 'Follow-up de negócio parado',
@@ -205,7 +212,7 @@ function Automations() {
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 font-medium">{r.name} {r.active ? <Badge tone="ok">Ligada</Badge> : <Badge>Desligada</Badge>}</p>
                   <p className="text-[13px] text-muted">
-                    Quando: {label(TRIGGERS, r.trigger.type)}{r.trigger.type === 'deal.inactive' ? ` (${r.trigger.days} dias)` : ''}{r.trigger.type === 'birthday' ? ` às ${r.trigger.time}` : ''}
+                    Quando: {label(TRIGGERS, r.trigger.type)}{r.trigger.type === 'deal.inactive' ? ` (${r.trigger.days} dias)` : ''}{r.trigger.type === 'birthday' ? ` às ${r.trigger.time}` : ''}{r.trigger.type === 'activity.before' ? ` (${waitText(r.trigger.minutes)} antes)` : ''}
                     {' · '}Faz: {r.actions.map((a) => (a.type === 'wait' ? `esperar ${waitText(a.minutes)}` : label(ACTIONS, a.type).toLowerCase())).join(', depois ')}
                   </p>
                   <p className="text-[12px] text-muted">
@@ -317,8 +324,8 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
           <Select label="Acontecimento" value={d.trigger.type}
             onChange={(e) => {
               const t = e.target.value as Trigger['type'];
-              const trigger: Trigger = t === 'birthday' ? { type: t, time: '09:00' } : t === 'deal.inactive' ? { type: t, days: 3 } : t === 'deal.stage_changed' ? { type: t, stageId: null } : isFormTrigger(t) ? { type: t, formId: null } : { type: t } as Trigger;
-              setD({ ...d, trigger, actions: t.startsWith('deal.') || isFormTrigger(t) ? d.actions : d.actions.filter((a) => a.type !== 'move_stage') });
+              const trigger: Trigger = t === 'activity.before' ? { type: t, minutes: 1440, activityType: 'meeting' } : t === 'birthday' ? { type: t, time: '09:00' } : t === 'deal.inactive' ? { type: t, days: 3 } : t === 'deal.stage_changed' ? { type: t, stageId: null } : isFormTrigger(t) ? { type: t, formId: null } : { type: t } as Trigger;
+              setD({ ...d, trigger, actions: t.startsWith('deal.') || isFormTrigger(t) || t === 'activity.before' ? d.actions : d.actions.filter((a) => a.type !== 'move_stage') });
             }}>
             {TRIGGERS.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}
           </Select>
@@ -344,6 +351,26 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
               onChange={(e) => setD({ ...d, trigger: { type: 'deal.inactive', days: Number(e.target.value) || 1 } })}
               hint="Conta desde a última nota, tarefa ou mensagem do negócio. Age uma vez a cada período parado." />
           ) : null}
+          {d.trigger.type === 'activity.before' ? (() => {
+            const tr = d.trigger;
+            const hours = tr.minutes % 60 === 0;
+            return (
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Field label={hours ? 'Quantas horas antes' : 'Quantos minutos antes'} type="number" min={hours ? 1 : 5} max={hours ? 336 : 20160}
+                  value={String(hours ? tr.minutes / 60 : tr.minutes)}
+                  onChange={(e) => setD({ ...d, trigger: { ...tr, minutes: Math.max(5, (Number(e.target.value) || 1) * (hours ? 60 : 1)) } })} />
+                <Select label="Contar em" value={hours ? 'h' : 'm'} onChange={(e) => setD({ ...d, trigger: { ...tr, minutes: e.target.value === 'h' ? Math.max(60, Math.round(tr.minutes / 60) * 60) : 30 } })}>
+                  <option value="h">Horas</option><option value="m">Minutos</option>
+                </Select>
+                <Select label="Compromisso" value={tr.activityType} onChange={(e) => setD({ ...d, trigger: { ...tr, activityType: e.target.value as 'meeting' } })}>
+                  <option value="meeting">Reunião</option><option value="call">Ligação</option><option value="visit">Visita</option><option value="any">Qualquer um com horário</option>
+                </Select>
+                <p className="text-[13px] text-muted sm:col-span-3">
+                  Age uma vez por compromisso (de novo se for remarcado), para o contato e o negócio ligados a ele. Use {'{{compromisso_data}}'} e {'{{compromisso_hora}}'} na mensagem.
+                </p>
+              </div>
+            );
+          })() : null}
           {d.trigger.type === 'message.received' ? <p className="text-[13px] text-muted">Para não virar conversa entre robôs, responde o mesmo contato no máximo a cada 12 horas.</p> : null}
           <details className="text-sm">
             <summary className="cursor-pointer text-[13px] font-medium text-accent">Só para alguns (filtros)</summary>
