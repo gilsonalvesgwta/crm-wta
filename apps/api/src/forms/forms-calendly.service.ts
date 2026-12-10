@@ -7,6 +7,9 @@ import type { Q } from '../infra/db.js';
 
 const CANON = 'https://api.calendly.com';
 
+/** O que fica cifrado em qual_forms.secrets. */
+export type FormSecrets = { calendlyToken?: string; metaCapiToken?: string; webhookHeaders?: Record<string, Record<string, string>> };
+
 export type CalendlyBooking = {
   eventUri: string; inviteeUri: string | null; title: string | null; startTime: string | null; endTime: string | null; status: 'active' | 'canceled';
   location: string | null; eventTypeUri: string | null; name: string | null; email: string | null; phone: string | null;
@@ -29,14 +32,25 @@ export class FormsCalendlyService {
     this.box = new SecretBox(cfg.masterKeys, cfg.currentKey);
   }
 
-  /** Segredos do formulário (token do Calendly), cifrados com o identificador do formulário. */
-  seal(formId: string, secrets: { calendlyToken?: string | null }): Buffer | null {
-    const clean = { calendlyToken: secrets.calendlyToken?.trim() || undefined };
-    if (!clean.calendlyToken) return null;
+  /**
+   * Segredos do formulário (tokens do Calendly e da API de Conversões, valores dos
+   * cabeçalhos dos webhooks), cifrados com o identificador do formulário. Vazio = nada guardado.
+   */
+  seal(formId: string, secrets: FormSecrets): Buffer | null {
+    const clean: FormSecrets = {};
+    if (secrets.calendlyToken?.trim()) clean.calendlyToken = secrets.calendlyToken.trim();
+    if (secrets.metaCapiToken?.trim()) clean.metaCapiToken = secrets.metaCapiToken.trim();
+    const hh: Record<string, Record<string, string>> = {};
+    for (const [w, h] of Object.entries(secrets.webhookHeaders ?? {})) {
+      const vals = Object.fromEntries(Object.entries(h ?? {}).filter(([k, v]) => k && typeof v === 'string' && v));
+      if (Object.keys(vals).length) hh[w] = vals;
+    }
+    if (Object.keys(hh).length) clean.webhookHeaders = hh;
+    if (!Object.keys(clean).length) return null;
     return this.box.seal(Buffer.from(JSON.stringify(clean), 'utf8'), `qual_form:${formId}`);
   }
 
-  open(formId: string, sealed: Buffer | null): { calendlyToken?: string } {
+  open(formId: string, sealed: Buffer | null): FormSecrets {
     if (!sealed) return {};
     try {
       return JSON.parse(this.box.open(sealed, `qual_form:${formId}`).toString('utf8'));

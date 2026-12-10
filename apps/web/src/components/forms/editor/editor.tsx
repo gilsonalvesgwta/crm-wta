@@ -10,6 +10,7 @@ import { EndingsTab } from './endings';
 import { clone, type Ctx } from './kit';
 import { QualifyTab } from './qualify';
 import { QuestionsTab } from './questions';
+import { TrackingTab } from './tracking';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -32,10 +33,12 @@ function migrate(c: any) {
   return c;
 }
 
-const TABS = [['questions', 'Perguntas'], ['qualify', 'Qualificação'], ['endings', 'Telas finais'], ['design', 'Design']] as const;
+const TABS = [['questions', 'Perguntas'], ['qualify', 'Qualificação'], ['endings', 'Telas finais'], ['design', 'Design'], ['tracking', 'Rastreamento']] as const;
 type Tab = (typeof TABS)[number][0];
 
-export function FormEditor({ form, onSaved, flushRef }: { form: QualForm; onSaved: (f: QualForm) => void; flushRef: MutableRefObject<(() => Promise<void>) | null> }) {
+export function FormEditor({ form, onSaved, flushRef, onIntegrations }: {
+  form: QualForm; onSaved: (f: QualForm) => void; flushRef: MutableRefObject<(() => Promise<void>) | null>; onIntegrations?: () => void;
+}) {
   const cfgRef = useRef<any>(migrate(clone(form.config)));
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const [tab, setTab] = useState<Tab>('questions');
@@ -127,6 +130,7 @@ export function FormEditor({ form, onSaved, flushRef }: { form: QualForm; onSave
         {tab === 'qualify' ? <QualifyTab ctx={ctx} /> : null}
         {tab === 'endings' ? <EndingsTab ctx={ctx} sel={eSel} setSel={setESel} /> : null}
         {tab === 'design' ? <DesignTab ctx={ctx} /> : null}
+        {tab === 'tracking' ? <TrackingTab ctx={ctx} onIntegrations={onIntegrations} /> : null}
       </div>
       <section aria-label="Pré-visualização ao vivo" className="2xl:sticky 2xl:top-4 flex flex-col gap-2 rounded-[10px] border border-line bg-surface p-3">
         <div className="flex items-center gap-2">

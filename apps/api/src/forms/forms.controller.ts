@@ -9,6 +9,7 @@ import { CurrentActor, ExternalWebhook, Public, Require } from '../access/decora
 import { parse } from '../http/validate.js';
 import { readUpload } from '../crm/crm.controller.js';
 import { CONFIG, type Config } from '../config.js';
+import { FormsHooksService, integrationsBody, testBody } from './forms-hooks.service.js';
 import { FormsPublicService } from './forms-public.service.js';
 import { FormsService } from './forms.service.js';
 
@@ -37,7 +38,11 @@ const listQuery = z.object({
 /** Formulários de qualificação do CRM (menu Formulários). */
 @Controller('v1/forms')
 export class FormsController {
-  constructor(@Inject(FormsService) private readonly svc: FormsService, @Inject(CONFIG) private readonly cfg: Config) {}
+  constructor(
+    @Inject(FormsService) private readonly svc: FormsService,
+    @Inject(FormsHooksService) private readonly hooks: FormsHooksService,
+    @Inject(CONFIG) private readonly cfg: Config,
+  ) {}
 
   @Require('integrations:admin', 'tenant')
   @Get()
@@ -74,6 +79,52 @@ export class FormsController {
   updateCrm(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
     const body = parse(crmBody, b);
     return this.svc.updateCrm(a, parse(uuid, id), { crm: body.crm, calendlyToken: body.calendlyToken });
+  }
+
+  /** Integrações: webhooks, API de Conversões do Meta e histórico de envios. */
+  @Require('integrations:admin', 'tenant')
+  @Get(':id/integrations')
+  integrations(@CurrentActor() a: Actor, @Param('id') id: string) {
+    return this.hooks.get(a, parse(uuid, id));
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Put(':id/integrations')
+  updateIntegrations(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
+    return this.hooks.update(a, parse(uuid, id), parse(integrationsBody, b));
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Post(':id/webhooks/test')
+  @HttpCode(200)
+  testWebhook(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
+    return this.hooks.test(a, parse(uuid, id), parse(testBody, b));
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Get(':id/payload-sample')
+  payloadSample(@CurrentActor() a: Actor, @Param('id') id: string) {
+    return this.hooks.sample(a, parse(uuid, id));
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Get(':id/deliveries')
+  deliveries(@CurrentActor() a: Actor, @Param('id') id: string, @Query() q: unknown) {
+    const { status } = parse(z.object({ status: z.enum(['pending', 'success', 'failed']).optional() }), q ?? {});
+    return this.hooks.deliveries(a, parse(uuid, id), status ?? null);
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Get(':id/deliveries/:deliveryId')
+  delivery(@CurrentActor() a: Actor, @Param('id') id: string, @Param('deliveryId') d: string) {
+    return this.hooks.delivery(a, parse(uuid, id), parse(uuid, d));
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Post(':id/deliveries/:deliveryId/retry')
+  @HttpCode(200)
+  retry(@CurrentActor() a: Actor, @Param('id') id: string, @Param('deliveryId') d: string) {
+    return this.hooks.retry(a, parse(uuid, id), parse(uuid, d));
   }
 
   @Require('integrations:admin', 'tenant')
@@ -223,7 +274,7 @@ export class FormsPublicController {
   @Post(':formId/view')
   @HttpCode(204)
   async view(@Param('formId') formId: string, @Body() b: unknown, @Req() req: FastifyRequest) {
-    await this.svc.view(formId, b ?? {}, FormsPublicController.ip(req));
+    await this.svc.view(formId, b ?? {}, FormsPublicController.ip(req), String(req.headers['user-agent'] ?? ''));
   }
 
   @Public()

@@ -41,6 +41,8 @@ test('formulários do CRM: importar do WTA Forms, publicar, responder e ver a re
   await expect(page.getByRole('navigation', { name: 'Telas finais' })).toContainText('Agendamento (qualificado)');
   await page.getByRole('tab', { name: 'Design' }).click();
   await expect(page.getByRole('button', { name: /Noite dourada/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('tab', { name: 'Rastreamento' }).click();
+  await expect(page.getByLabel('ID do Pixel', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Publicar', exact: true }).click();
   await expect(page.getByText('No ar', { exact: true })).toBeVisible();
@@ -49,6 +51,16 @@ test('formulários do CRM: importar do WTA Forms, publicar, responder e ver a re
   expect(link).toMatch(/^https:\/\/f\.wtatech\.com\.br\/[a-z0-9-]+\/consultoria-consorcio$/);
   await expectAccessible(page);
   await shot(page, '61-formularios-crm');
+
+  // Integrações: API de Conversões e webhooks (n8n, Make, Zapier) com histórico de envios.
+  await page.getByRole('tab', { name: 'Integrações' }).click();
+  await expect(page.getByLabel('Token da API de Conversões (opcional)')).toBeVisible();
+  await page.getByRole('button', { name: 'Adicionar webhook' }).click();
+  await page.getByRole('button', { name: 'n8n', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Webhook n8n' })).toBeVisible();
+  await expect(page.getByText('Nenhum envio ainda.')).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '64-formulario-integracoes');
 
   // Quem responde: a página pública (no ar fica em f.wtatech.com.br; aqui, pelo mesmo caminho na API).
   const visitor = await browser.newContext();

@@ -25,6 +25,8 @@ export type FormRow = { id: string; tenant_id: string; name: string; slug: strin
 /** Eventos de uma resposta (lead.created, lead.updated…), entregues depois de gravar a resposta. */
 export type FormEvents = { tenantId: string; formId: string; responseId: string; events: string[] };
 export type FormEventListener = (e: FormEvents) => Promise<void>;
+/** Visita da página publicada (PageView pela API de Conversões, com o mesmo ID do pixel). */
+export type PageView = { tenantId: string; formId: string; eventId: string; pageUrl: string; fbp: string; fbc: string; ip: string; ua: string };
 
 const RESERVED = new Set(['admin', 'api', 'assets', 'shared', 'uploads', 'f', 'preview', 'health', 'login', 'favicon.ico', 'robots.txt', 'sitemap.xml']);
 const SLUG = /^[a-z0-9][a-z0-9-]{1,60}$/;
@@ -71,12 +73,18 @@ export class FormsPublicService {
   private readonly log = new Logger('formularios');
   private readonly hits = new Map<string, number[]>();
   private readonly listeners: FormEventListener[] = [];
+  private readonly viewers: ((v: PageView) => Promise<void>)[] = [];
 
   constructor(@Inject(Db) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config) {}
 
   /** Quem age sobre os eventos (CRM, webhooks…): roda depois de a resposta estar gravada. */
   onEvents(fn: FormEventListener) {
     this.listeners.push(fn);
+  }
+
+  /** Quem age sobre as visitas (API de Conversões). */
+  onPageView(fn: (v: PageView) => Promise<void>) {
+    this.viewers.push(fn);
   }
 
   /** Entrega os eventos aos interessados. Falha no CRM nunca desfaz a resposta: fica no registro. */
@@ -150,16 +158,23 @@ export class FormsPublicService {
     return form;
   }
 
-  /** Visita (e PageView pela API de Conversões, na entrega de rastreamento). */
-  async view(formId: string, body: any, ip: string) {
+  /** Visita (conta uma por sessão) e PageView pela API de Conversões, com o mesmo ID do pixel do navegador. */
+  async view(formId: string, body: any, ip: string, ua = '') {
     this.rateLimit(`view:${ip}`, 120);
     const tenantId = await this.owner(formId, null).catch(() => null);
     if (!tenantId) return;
-    await this.db.app(this.ctx(tenantId), async (q) => {
-      const ok = (await q.query(`select 1 from qual_forms where id = $1 and status = 'published'`, [formId])).rowCount;
-      if (!ok || body?.count === false) return;
-      await this.bump(q, formId, 'views');
+    const ok = await this.db.app(this.ctx(tenantId), async (q) => {
+      const live = (await q.query(`select 1 from qual_forms where id = $1 and status = 'published'`, [formId])).rowCount;
+      if (live && body?.count !== false) await this.bump(q, formId, 'views');
+      return !!live;
     });
+    const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '');
+    const eventId = str(body?.event_id, 80);
+    if (!ok || !eventId) return;
+    const v: PageView = { tenantId, formId, eventId, pageUrl: str(body?.page_url, 900), fbp: str(body?.fbp, 200), fbc: str(body?.fbc, 300), ip, ua: ua.slice(0, 400) };
+    for (const fn of this.viewers) {
+      void fn(v).catch((err) => this.log.warn(`PageView do formulário ${formId}: ${err instanceof Error ? err.message : String(err)}`));
+    }
   }
 
   private async bump(q: Q, formId: string, col: 'views' | 'starts') {

@@ -54,3 +54,22 @@ update qual_form_responses set abandoned_at = now() where tenant_id = t.a();
 set role crm_dispatch;
 select t.ok((select count(*) from app.qual_form_abandon_due(10) where tenant_id = t.a()) = 0, 'avisa uma vez só');
 reset role;
+
+-- Entrega 4: fila de envios (webhooks e API de Conversões).
+set role crm_app;
+select t.ctx(t.a(), t.ua());
+select t.ok((select count(*) from qual_form_deliveries) = 1, 'a empresa vê os próprios envios');
+select t.throws($$insert into qual_form_deliveries (tenant_id, form_id, kind, target_name, event, url, payload)
+  values (t.a(), (select id from qual_forms limit 1), 'webhook', 'x', 'lead.created', 'file:///etc/passwd', '{}')$$, '23514', 'só endereços http(s)');
+select t.throws($$insert into qual_form_deliveries (tenant_id, form_id, kind, target_name, event, url, payload)
+  values (t.b(), (select id from qual_forms limit 1), 'webhook', 'x', 'lead.created', 'https://x.test', '{}')$$, '42501', 'não grava envio de outra empresa');
+select t.throws($$select * from app.qual_form_deliveries_due(10)$$, '42501', 'a aplicação não lê a fila de todas as empresas');
+select t.ctx(null, null);
+reset role;
+set role crm_dispatch;
+select t.ok((select count(*) from app.qual_form_deliveries_due(10) where tenant_id = t.a()) = 1, 'despachante acha os envios na fila');
+reset role;
+update qual_form_deliveries set status = 'success' where tenant_id = t.a();
+set role crm_dispatch;
+select t.ok((select count(*) from app.qual_form_deliveries_due(10) where tenant_id = t.a()) = 0, 'enviado não volta para a fila');
+reset role;

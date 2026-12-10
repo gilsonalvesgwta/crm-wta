@@ -191,12 +191,14 @@ export class FormsService {
       if (!calendly.ok) token = undefined;
     }
     await this.db.app(tenantCtx(actor), async (q) => {
-      const cur = (await q.query<{ id: string }>('select id from qual_forms where id = $1 and status <> $2 for update', [id, 'archived'])).rows[0];
+      const cur = (await q.query<{ id: string; secrets: Buffer | null }>('select id, secrets from qual_forms where id = $1 and status <> $2 for update', [id, 'archived'])).rows[0];
       if (!cur) throw Problem.notFound('Formulário não encontrado.');
       await this.checkCrm(q, crm);
       await q.query('update qual_forms set crm = $2 where id = $1', [id, JSON.stringify(crm)]);
       if (token !== undefined) {
-        await q.query('update qual_forms set secrets = $2 where id = $1', [id, token ? this.calendly.seal(id, { calendlyToken: token }) : null]);
+        // Os outros segredos do formulário (API de Conversões, cabeçalhos dos webhooks) continuam.
+        const secrets = { ...this.calendly.open(id, cur.secrets), calendlyToken: token || undefined };
+        await q.query('update qual_forms set secrets = $2 where id = $1', [id, this.calendly.seal(id, secrets)]);
       }
       await audit(q, actor, 'qual_form.crm_updated', 'qual_form', id, { calendly: token === undefined ? 'mantido' : token ? 'definido' : 'removido' });
     });

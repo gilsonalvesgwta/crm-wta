@@ -1,5 +1,6 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -12,6 +13,7 @@ import * as E0 from '../src/forms/engine/engine.js';
 import * as T0 from '../src/forms/engine/templates.js';
 import { readImport } from '../src/forms/forms.service.js';
 import { FormsCrmService } from '../src/forms/forms-crm.service.js';
+import { FormsHooksService } from '../src/forms/forms-hooks.service.js';
 import { DispatcherService } from '../src/crm/dispatcher.service.js';
 import { Browser, createDatabase, createUser, dropDatabase, startApi, type Fixture } from './helpers.js';
 
@@ -283,10 +285,34 @@ function calEvent(id: string, start: string, opts: { status?: string; type?: str
   return ev;
 }
 
+// Destino dos webhooks e API de Conversões de mentira: guarda o que chegou.
+type Hit = { path: string; query: URLSearchParams; headers: Record<string, unknown>; body: any };
+const hits: Hit[] = [];
+const hookState = { failing: true };
+let hookServer: Server;
+let hookUrl = '';
+function hookFake(): Promise<string> {
+  hookServer = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; });
+    req.on('end', () => {
+      const u = new URL(req.url ?? '/', 'http://x');
+      let body: any = null;
+      try { body = JSON.parse(raw); } catch { /* vazio */ }
+      hits.push({ path: u.pathname, query: u.searchParams, headers: req.headers, body });
+      const fail = u.pathname === '/hook-500' && hookState.failing;
+      res.writeHead(fail ? 500 : 200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(u.pathname.endsWith('/events') ? { events_received: 1 } : { ok: !fail }));
+    });
+  });
+  return new Promise((ok) => hookServer.listen(0, '127.0.0.1', () => ok(`http://127.0.0.1:${(hookServer.address() as AddressInfo).port}`)));
+}
+
 before(async () => {
   f = await createDatabase();
   const calUrl = await calendlyFake();
-  ({ app } = await startApi(f, { CALENDLY_API_URL: calUrl }));
+  hookUrl = await hookFake();
+  ({ app } = await startApi(f, { CALENDLY_API_URL: calUrl, META_GRAPH_URL: hookUrl, CHANNEL_ALLOW_PRIVATE_HOSTS: 'true' }));
   await createUser(f, 'admin@a.test', [{ tenant: f.tenantA, role: 'admin' }]);
   await createUser(f, 'vendas@a.test', [{ tenant: f.tenantA, role: 'sales' }]);
   await createUser(f, 'admin@b.test', [{ tenant: f.tenantB, role: 'admin' }]);
@@ -299,6 +325,7 @@ before(async () => {
 after(async () => {
   await app?.close();
   calServer?.close();
+  hookServer?.close();
   await dropDatabase(f);
 });
 
@@ -712,5 +739,150 @@ describe('formulários do CRM: painel de edição', () => {
     const svg = await admin.upload(`/api/v1/forms/${f0.id}/uploads`, 'logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', 'image/svg+xml');
     assert.equal(svg.status, 422, 'SVG não entra');
     assert.equal((await sales.upload(`/api/v1/forms/${f0.id}/uploads`, 'foto.png', png, 'image/png')).status, 403);
+  });
+});
+
+describe('formulários do CRM: rastreamento e integrações', () => {
+  let form: any;
+  const sha = (v: string) => createHash('sha256').update(v).digest('hex');
+  const wait = async (pred: () => boolean, ms = 4000) => {
+    const t0 = Date.now();
+    while (!pred() && Date.now() - t0 < ms) await new Promise((ok) => setTimeout(ok, 25));
+    return pred();
+  };
+  const hooks = () => app.get(FormsHooksService);
+  const graph = (name: string) => hits.filter((h) => h.path.endsWith('/123456789012345/events') && h.body?.data?.[0]?.event_name === name);
+
+  test('configura webhooks e a API de Conversões (token e cabeçalhos cifrados)', async () => {
+    const imp = await admin.post('/api/v1/forms/import', { ...servocar(), form: { name: 'Rastreio', slug: 'rastreio' } });
+    form = imp.body;
+    const cfg = JSON.parse(JSON.stringify(form.config));
+    cfg.tracking.metaPixelId = '123456789012345';
+    assert.equal((await admin.req('PUT', `/api/v1/forms/${form.id}`, { config: cfg })).status, 200);
+    assert.equal((await admin.post(`/api/v1/forms/${form.id}/publish`)).status, 200);
+
+    const body = {
+      metaCapiToken: 'capi-tok', metaTestCode: 'TEST1',
+      webhooks: [
+        { id: 'w_ok', name: 'n8n', url: `${hookUrl}/hook-ok`, events: [], active: true, headers: [{ key: 'Authorization', value: 'Bearer seg' }] },
+        { id: 'w_500', name: 'Make', url: `${hookUrl}/hook-500`, events: ['lead.created'], active: true, headers: [] },
+      ],
+    };
+    assert.equal((await sales.req('PUT', `/api/v1/forms/${form.id}/integrations`, body)).status, 403);
+    assert.equal((await adminB.get(`/api/v1/forms/${form.id}/integrations`)).status, 404, 'outra empresa não vê');
+    const bad = await admin.req('PUT', `/api/v1/forms/${form.id}/integrations`, { webhooks: [{ name: 'x', url: 'file:///etc/passwd' }] });
+    assert.equal(bad.status, 422);
+    const r = await admin.req('PUT', `/api/v1/forms/${form.id}/integrations`, body);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.capiConfigured, true);
+    assert.equal(r.body.pixelId, '123456789012345');
+    assert.equal(r.body.metaTestCode, 'TEST1');
+    assert.deepEqual(r.body.webhooks[0].headers, [{ key: 'Authorization', hasValue: true }]);
+    assert.ok(!JSON.stringify(r.body).includes('capi-tok') && !JSON.stringify(r.body).includes('Bearer seg'), 'segredos não voltam para a tela');
+    const row = (await f.admin.query<any>('select hooks, secrets from qual_forms where id = $1', [form.id])).rows[0];
+    assert.ok(!JSON.stringify(row.hooks).includes('Bearer seg'));
+    assert.ok(!row.secrets.toString('latin1').includes('capi-tok'), 'token guardado cifrado');
+
+    // Salvar de novo sem o valor do cabeçalho e sem o token mantém os dois; o Calendly não apaga a API de Conversões.
+    const again = await admin.req('PUT', `/api/v1/forms/${form.id}/integrations`, { ...body, metaCapiToken: undefined, webhooks: body.webhooks.map((w) => ({ ...w, headers: w.headers.map((h) => ({ key: h.key, value: null })) })) });
+    assert.equal(again.body.webhooks[0].headers[0].hasValue, true);
+    assert.equal(again.body.capiConfigured, true);
+    const crm = await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm: {}, calendlyToken: 'tok-ok' });
+    assert.equal(crm.status, 200, JSON.stringify(crm.body));
+    assert.equal(crm.body.calendlyConfigured, true);
+    assert.equal((await admin.get(`/api/v1/forms/${form.id}/integrations`)).body.capiConfigured, true);
+    const page = await visitor('GET', `/${tenantSlug}/rastreio`);
+    assert.ok(!String(page.body).includes('capi-tok') && !String(page.body).includes('hook-ok'), 'nada disso vai para a página pública');
+    assert.match(String(page.body), /fbq\('init','123456789012345'\)/);
+  });
+
+  test('PageView pela API de Conversões com o mesmo ID do pixel', async () => {
+    const v = await visitor('POST', `/api/p/${form.id}/view`, { count: true, event_id: 'pv.abc', page_url: 'https://f.test/rastreio?utm_source=fb', fbp: 'fb.1.1.2' }, '203.0.113.50');
+    assert.equal(v.status, 204);
+    assert.ok(await wait(() => graph('PageView').length === 1), 'PageView enviado');
+    const h = graph('PageView')[0]!;
+    assert.equal(h.query.get('access_token'), 'capi-tok');
+    assert.equal(h.body.test_event_code, 'TEST1');
+    assert.equal(h.body.data[0].event_id, 'pv.abc');
+    assert.equal(h.body.data[0].user_data.fbp, 'fb.1.1.2');
+    assert.equal(h.body.data[0].user_data.client_ip_address, '203.0.113.50');
+  });
+
+  test('cada evento vai aos webhooks e ao Meta, em ordem, sem duplicar', async () => {
+    const a: any = { q_contato: { nome: 'Joana Rastreio', whatsapp: '+55 (48) 96666-2222' } };
+    const c1 = await visitor('POST', `/api/p/${form.id}/responses`, { answers: a, last: 'q_objetivo', tracking: { utm_campaign: 'dez', fbp: 'fb.1.1.9', page_url: 'https://f.test/rastreio' } }, '203.0.113.51');
+    assert.equal(c1.status, 201);
+    const { id, token } = c1.body;
+    await hooks().idle();
+    const ok = () => hits.filter((h) => h.path === '/hook-ok');
+    assert.deepEqual(ok().map((h) => h.body.event), ['lead.created'], 'response.started não está nos eventos padrão');
+    const first = ok()[0]!;
+    assert.equal(first.headers.authorization, 'Bearer seg');
+    assert.equal(first.body.response_id, id);
+    assert.equal(first.body.name, 'Joana Rastreio');
+    assert.equal(first.body.whatsapp, '5548966662222');
+    assert.equal(first.body.utm_campaign, 'dez');
+    assert.equal(first.body.event_id, `${id}-lead`);
+    const lead = graph('Lead');
+    assert.equal(lead.length, 1);
+    assert.equal(lead[0]!.body.data[0].event_id, `${id}-lead`, 'mesmo ID do pixel do navegador');
+    assert.deepEqual(lead[0]!.body.data[0].user_data.ph, [sha('5548966662222')]);
+    assert.deepEqual(lead[0]!.body.data[0].user_data.fn, [sha('joana')]);
+    assert.equal(lead[0]!.body.data[0].user_data.fbp, 'fb.1.1.9');
+    assert.equal(lead[0]!.body.data[0].custom_data.utm_campaign, 'dez');
+
+    a.q_objetivo = 'o_casa';
+    assert.equal((await visitor('PATCH', `/api/p/responses/${id}`, { token, answers: a, last: 'q_prazo' }, '203.0.113.51')).status, 200);
+    await hooks().idle();
+    assert.deepEqual(ok().map((h) => h.body.event), ['lead.created', 'lead.updated']);
+    assert.equal(ok()[1]!.body.answers_text.includes('Comprar meu imóvel'), true, 'payload com as respostas até ali');
+    assert.equal(graph('Lead').length, 1, 'atualização não vai ao Meta');
+
+    const list = await admin.get(`/api/v1/forms/${form.id}/deliveries`);
+    assert.equal(list.status, 200);
+    const failed = list.body.items.find((d: any) => d.targetName === 'Make');
+    assert.equal(failed.status, 'pending', 'erro 500: tenta de novo mais tarde');
+    assert.equal(failed.attempts, 1);
+    assert.equal(failed.lastError, 'HTTP 500');
+    assert.equal(failed.name, 'Joana Rastreio');
+    const capi = list.body.items.find((d: any) => d.kind === 'capi' && d.event === 'lead.created');
+    const det = await admin.get(`/api/v1/forms/${form.id}/deliveries/${capi.id}`);
+    assert.equal(det.body.status, 'success');
+    assert.ok(!JSON.stringify(det.body).includes('capi-tok'), 'o token não fica no histórico');
+    assert.equal((await sales.get(`/api/v1/forms/${form.id}/deliveries`)).status, 403);
+
+    // "Reenviar": o destino voltou a responder.
+    hookState.failing = false;
+    assert.equal((await admin.post(`/api/v1/forms/${form.id}/deliveries/${failed.id}/retry`)).status, 200);
+    await hooks().idle();
+    const after = (await admin.get(`/api/v1/forms/${form.id}/deliveries/${failed.id}`)).body;
+    assert.equal(after.status, 'success');
+    assert.equal(after.attempts, 2);
+
+    // Despachante: novas tentativas cuja hora chegou.
+    hookState.failing = true;
+    const c2 = await visitor('POST', `/api/p/${form.id}/responses`, { answers: { q_contato: { nome: 'Rui Fila', whatsapp: '+55 (48) 95555-3333' } }, last: 'q_objetivo' }, '203.0.113.52');
+    assert.equal(c2.status, 201);
+    await hooks().idle();
+    const pend = (await f.admin.query<any>(`select id from qual_form_deliveries where response_id = $1 and target_id = 'w_500'`, [c2.body.id])).rows[0];
+    hookState.failing = false;
+    await f.admin.query(`update qual_form_deliveries set next_attempt_at = now() - interval '1 minute' where id = $1`, [pend.id]);
+    assert.ok((await hooks().dispatch()) >= 1);
+    assert.equal((await f.admin.query<any>('select status from qual_form_deliveries where id = $1', [pend.id])).rows[0].status, 'success');
+  });
+
+  test('"Enviar teste" e exemplo dos dados', async () => {
+    const before = hits.length;
+    const t = await admin.req('POST', `/api/v1/forms/${form.id}/webhooks/test`, { url: `${hookUrl}/hook-ok`, webhookId: 'w_ok', event: 'lead.qualified', headers: [{ key: 'Authorization', value: null }] });
+    assert.equal(t.status, 200, JSON.stringify(t.body));
+    assert.equal(t.body.ok, true);
+    assert.equal(t.body.status, 200);
+    const h = hits.slice(before).find((x) => x.path === '/hook-ok')!;
+    assert.equal(h.headers.authorization, 'Bearer seg', 'usa o valor guardado');
+    assert.equal(h.body.test, true);
+    assert.equal(h.body.event, 'lead.qualified');
+    const s = await admin.get(`/api/v1/forms/${form.id}/payload-sample`);
+    assert.equal(s.status, 200);
+    assert.ok(s.body.response_id && s.body.answers && 'utm_source' in s.body);
   });
 });
