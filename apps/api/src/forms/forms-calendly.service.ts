@@ -109,7 +109,7 @@ export class FormsCalendlyService {
       const r = await fetch(url, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) });
       if (r.status === 404) return false;
       if (!r.ok) return null;
-      const ev = (await r.json())?.resource;
+      const ev = ((await r.json()) as any)?.resource;
       return ev?.status !== 'canceled';
     } catch {
       return null;
