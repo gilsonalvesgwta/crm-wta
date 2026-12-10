@@ -5,7 +5,7 @@ import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
 import { normalizeEmail, normalizePhone } from '../domain/contact-data.js';
-import { extractLeadForm, leadFormNote, type FormExtract } from '../domain/lead-form.js';
+import { extractLeadForm, leadFormNote, leadFormResponseKey, type FormExtract } from '../domain/lead-form.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
 import { actorForMembership } from '../crm/system-actor.js';
@@ -38,6 +38,8 @@ export class LeadFormsService {
   private readonly keys: Buffer[];
   /** Limite de envios por formulário (por minuto) e por IP (por minuto): protege contra robôs. */
   private readonly hits = new Map<string, number[]>();
+  /** Avisos da mesma resposta, um de cada vez (chegam quase juntos: qualificado + concluído). */
+  private readonly queue = new Map<string, Promise<unknown>>();
 
   constructor(
     @Inject(Db) private readonly db: Db,
@@ -181,7 +183,9 @@ export class LeadFormsService {
     if (!form) throw Problem.notFound();
     const redirect = form.redirect_url;
     if (!found.active) return { ok: false, status: 410, message: 'Este formulário não está recebendo respostas.', redirect: null };
-    if (this.limited(`f:${id}`, 120) || this.limited(`i:${id}:${ip}`, 10)) {
+    // Resposta enviada aos poucos (vários avisos do mesmo servidor do formulário): limite por resposta, não por IP.
+    const key = leadFormResponseKey(body, query);
+    if (this.limited(`f:${id}`, 300) || (key ? this.limited(`r:${id}:${key}`, 30) : this.limited(`i:${id}:${ip}`, 10))) {
       return { ok: false, status: 429, message: 'Muitos envios seguidos. Tente de novo em instantes.', redirect: null };
     }
 
@@ -205,18 +209,106 @@ export class LeadFormsService {
       ?? (form.owner_membership_id ? await actorForMembership(q, found.tenant_id, form.owner_membership_id) : null));
     if (!actor) return fail('Quem criou o formulário não está mais ativo na empresa. Edite e salve o formulário de novo.', 409);
 
+    // Formulário que manda a resposta aos poucos (mesmo identificador em todos os avisos): atualiza em vez de repetir.
     try {
-      const r = await this.deliver(actor, form, x, email, phone);
+      const r = key
+        ? await this.serial(`${id}:${key}`, () => this.deliverResponse(actor, form, x, email, phone, key))
+        : { ...(await this.deliver(actor, form, x, email, phone)), created: true };
       await this.db.app(ctx, (q) => q.query(
-        `update lead_forms set received_count = received_count + 1, last_received_at = now(), last_error = null, last_fields = $2 where id = $1`,
-        [id, JSON.stringify(fields)]));
-      return { ok: true, redirect, ...r };
+        `update lead_forms set received_count = received_count + $3, last_received_at = now(), last_error = null, last_fields = $2 where id = $1`,
+        [id, JSON.stringify(fields), r.created === false ? 0 : 1]));
+      return { ok: true, redirect, contactId: r.contactId, dealId: r.dealId };
     } catch (err) {
       const p = err instanceof Problem ? err : null;
       if (!p) this.log.error(`formulário ${id}: ${err instanceof Error ? err.message : String(err)}`);
       const detail = p?.errors?.map((e) => e.message).join(' ') || '';
       return fail(p ? `${p.title}${detail ? ` ${detail}` : ''}` : 'Falha inesperada ao cadastrar o lead.', p?.status ?? 500);
     }
+  }
+
+  /** Executa uma tarefa por vez para a mesma chave. */
+  private async serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.queue.get(key) ?? Promise.resolve();
+    const run = prev.catch(() => undefined).then(fn);
+    this.queue.set(key, run);
+    try {
+      return await run;
+    } finally {
+      if (this.queue.get(key) === run) this.queue.delete(key);
+    }
+  }
+
+  /**
+   * Resposta enviada aos poucos: o primeiro aviso cria contato, negócio e nota; os seguintes
+   * completam o contato (e-mail/telefone novos, etiquetas) e atualizam a mesma nota com tudo
+   * o que a pessoa respondeu até ali. Aviso atrasado com menos respostas não apaga a nota.
+   */
+  private async deliverResponse(actor: Actor, form: Row, x: FormExtract, email: string | null, phone: string | null, key: string) {
+    const ctx = tenantCtx(actor);
+    const size = x.fields.length;
+    type Resp = { id: string; contact_id: string | null; deal_id: string | null; note_id: string | null; field_count: number; alive: boolean };
+    const load = () => this.db.app(ctx, async (q) => (await q.query<Resp>(
+      `select r.id, r.contact_id, r.deal_id, r.note_id, r.field_count,
+              exists (select 1 from contacts c where c.id = r.contact_id and c.deleted_at is null) as alive
+         from lead_form_responses r where r.form_id = $1 and r.response_key = $2`, [form.id, key])).rows[0] ?? null);
+    const save = (rid: string, r: { contactId: string; dealId: string | null; noteId: string | null }) => this.db.app(ctx, (q) => q.query(
+      `update lead_form_responses set contact_id = $2, deal_id = $3, note_id = $4, field_count = $5, updates = updates + 1 where id = $1`,
+      [rid, r.contactId, r.dealId, r.noteId, size]));
+
+    let row = await load();
+    if (!row) {
+      // Reserva o identificador: se outro servidor reservou primeiro, espera ele terminar.
+      const claimed = await this.db.app(ctx, async (q) => (await q.query<{ id: string }>(
+        `insert into lead_form_responses (tenant_id, form_id, response_key) values (app.tenant_id(), $1, $2)
+         on conflict do nothing returning id`, [form.id, key])).rows[0]?.id ?? null);
+      if (claimed) {
+        try {
+          const r = await this.deliver(actor, form, x, email, phone);
+          await save(claimed, r);
+          return { ...r, created: true };
+        } catch (err) {
+          await this.db.app(ctx, (q) => q.query('delete from lead_form_responses where id = $1 and contact_id is null', [claimed]));
+          throw err;
+        }
+      }
+      for (let i = 0; i < 20 && !row?.contact_id; i++) {
+        await new Promise((ok) => setTimeout(ok, 500));
+        row = await load();
+      }
+      if (!row?.contact_id) throw new Problem(503, 'O primeiro envio desta resposta ainda está sendo cadastrado. Tente de novo.');
+    }
+    // Contato excluído (ou na lixeira) depois do primeiro aviso: cadastra de novo.
+    if (!row.contact_id || !row.alive) {
+      const r = await this.deliver(actor, form, x, email, phone);
+      await save(row.id, r);
+      return { ...r, created: false };
+    }
+
+    const contactId = row.contact_id;
+    let noteId = row.note_id;
+    await this.db.app(ctx, async (q) => {
+      // Completa o contato, sem apagar nada.
+      if (email) await q.query('insert into contact_emails (tenant_id, contact_id, email) values (app.tenant_id(), $1, $2) on conflict do nothing', [contactId, email]);
+      if (phone) await q.query('insert into contact_phones (tenant_id, contact_id, e164) values (app.tenant_id(), $1, $2) on conflict do nothing', [contactId, phone]);
+      for (const t of form.tag_ids) {
+        await q.query(`insert into contact_tags (tenant_id, contact_id, tag_id) select app.tenant_id(), $1, id from tags where id = $2
+                       on conflict do nothing`, [contactId, t]);
+      }
+      if (size >= row!.field_count) {
+        const body = leadFormNote(form.name, x);
+        const upd = noteId ? await q.query('update notes set body = $2 where id = $1 returning id', [noteId, body]) : null;
+        if (!upd?.rowCount) {
+          const dealAlive = row!.deal_id ? (await q.query('select 1 from deals where id = $1', [row!.deal_id])).rowCount : 0;
+          noteId = (await q.query<{ id: string }>(
+            `insert into notes (tenant_id, body, author_membership_id, ${dealAlive ? 'deal_id' : 'contact_id'}) values (app.tenant_id(), $1, $2, $3) returning id`,
+            [body, actor.membershipId, dealAlive ? row!.deal_id : contactId])).rows[0]!.id;
+        }
+      }
+      await q.query(
+        `update lead_form_responses set note_id = $2, field_count = greatest(field_count, $3), updates = updates + 1 where id = $1`,
+        [row!.id, noteId, size]);
+    });
+    return { contactId, dealId: row.deal_id, noteId, created: false };
   }
 
   /** Contato, negócio (ou nota no negócio em andamento) e etiquetas. */
@@ -244,15 +336,15 @@ export class LeadFormsService {
         email, phone, tags: tagNames, ownerEmail: owner,
       },
       deal: form.pipeline_id && !existing ? { title, pipelineId: form.pipeline_id, stageId: stage, ownerEmail: owner, tags: tagNames } : null,
-      note: existing ? null : leadFormNote(form.name, x),
+      note: null,
       touch: { source: x.touch.source ?? 'formulario', medium: x.touch.medium, campaign: x.touch.campaign, term: x.touch.term, content: x.touch.content,
         landingPage: x.touch.landingPage, referrer: x.touch.referrer },
     });
-    if (existing) {
-      await this.db.app(ctx, (q) => q.query(
-        'insert into notes (tenant_id, body, author_membership_id, deal_id) values (app.tenant_id(), $1, $2, $3)',
-        [leadFormNote(form.name, x), actor.membershipId, existing]));
-    }
-    return { contactId: r.contactId, dealId: r.dealId ?? existing };
+    // Nota com as respostas: no negócio (novo ou em andamento) ou, sem negócio, no contato.
+    const dealId = r.dealId ?? existing;
+    const noteId = await this.db.app(ctx, async (q) => (await q.query<{ id: string }>(
+      `insert into notes (tenant_id, body, author_membership_id, ${dealId ? 'deal_id' : 'contact_id'}) values (app.tenant_id(), $1, $2, $3) returning id`,
+      [leadFormNote(form.name, x), actor.membershipId, dealId ?? r.contactId])).rows[0]!.id);
+    return { contactId: r.contactId, dealId, noteId };
   }
 }

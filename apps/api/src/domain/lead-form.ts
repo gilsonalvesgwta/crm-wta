@@ -92,6 +92,35 @@ function collect(body: unknown): { label: string; value: string }[] {
   if (!body || typeof body !== 'object') return out;
   const b = body as Record<string, unknown>;
 
+  // WTA Forms: answers_list (pergunta → resposta já formatada), contato, origem e situação da resposta.
+  if (Array.isArray(b.answers_list) && 'response_id' in b) {
+    push('name', text(b.name));
+    push('email', text(b.email));
+    push('phone', text(b.phone_e164) ?? text(b.phone));
+    for (const a of b.answers_list as Record<string, unknown>[]) {
+      if (!a || typeof a !== 'object') continue;
+      // Pergunta de contato (valor em objeto): nome, e-mail e WhatsApp já vieram acima.
+      if (a.value && typeof a.value === 'object' && !Array.isArray(a.value)) continue;
+      const answer = text(a.answer) ?? text(a.value);
+      const extra = text(a.extra);
+      push(String(a.question ?? a.key ?? 'Resposta'), answer && extra ? `${answer} — ${extra}` : answer ?? extra);
+    }
+    push('Estado', text(b.state));
+    for (const [k, v] of Object.entries((b.tracking ?? {}) as Record<string, unknown>)) push(k, text(v));
+    for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) if (!out.some((o) => o.label === k)) push(k, text(b[k]));
+    push('Classificação', text(b.classification));
+    if (typeof b.score === 'number' && b.score) push('Pontuação', String(b.score));
+    if (b.completed || b.is_qualified) push('Lead qualificado', b.is_qualified ? 'Sim' : 'Não');
+    if (b.scheduled || b.meeting) {
+      const mt = (b.meeting ?? {}) as Record<string, unknown>;
+      push('Reunião agendada', text(mt.start_time) ?? text(mt.start) ?? text(mt.when) ?? 'Sim');
+    }
+    push('Situação', b.completed ? 'Concluiu o formulário'
+      : b.event === 'lead.abandoned' ? `Parou de responder${text(b.last_question) ? ` (última pergunta: ${text(b.last_question)})` : ''}`
+      : `Respondendo${text(b.last_question) ? ` (última pergunta: ${text(b.last_question)})` : ''}`);
+    return out;
+  }
+
   // Typeform: form_response.answers + definition.fields (títulos das perguntas) + hidden (UTMs).
   const fr = b.form_response as Record<string, unknown> | undefined;
   if (fr && Array.isArray(fr.answers)) {
@@ -190,6 +219,23 @@ export function extractLeadForm(body: unknown, query: Record<string, unknown> = 
     if (i >= 0) r.name = take(i, 'nome').slice(0, 240);
   }
   return r;
+}
+
+/**
+ * Identificador da resposta, quando o formulário manda vários avisos da mesma pessoa
+ * (WTA Forms: um a cada pergunta, com response_id). Os avisos seguintes atualizam o mesmo
+ * contato, negócio e nota.
+ */
+export function leadFormResponseKey(body: unknown, query: Record<string, unknown> = {}): string | null {
+  const b = (body && typeof body === 'object' && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
+  const data = (b.data && typeof b.data === 'object' ? b.data : {}) as Record<string, unknown>;
+  const fr = (b.form_response && typeof b.form_response === 'object' ? b.form_response : {}) as Record<string, unknown>;
+  for (const v of [b.response_id, b.responseId, b.submission_id, b.submissionId, b.entry_id, b.entryId,
+    data.responseId, data.response_id, data.submissionId, fr.token, query.response_id, query.responseId]) {
+    const t = typeof v === 'number' ? String(v) : typeof v === 'string' ? v.trim() : '';
+    if (t && t.length <= 200) return t;
+  }
+  return null;
 }
 
 /** Nota com as respostas do formulário. */

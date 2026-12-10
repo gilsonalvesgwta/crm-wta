@@ -170,11 +170,12 @@ Testado com um servidor local no lugar do n8n. **Falta o teste com o n8n da VPS.
 
 Configurações › Formulários (permissão `integrations:admin`). Cada formulário tem um endereço exclusivo assinado pela aplicação (identificador + versão; "Novo endereço" invalida o anterior), que vai no webhook da ferramenta (Elementor, WordPress, Typeform, Tally, Jotform) ou no `action` de um formulário HTML. Não usa chave de API nem n8n e não depende do recurso "API" do plano.
 
-- Aceita JSON e `application/x-www-form-urlencoded`. Lê os formatos simples (nome do campo = pergunta), Elementor (dados avançados), Typeform (`form_response`) e Tally (`data.fields`).
+- Aceita JSON e `application/x-www-form-urlencoded`. Lê os formatos simples (nome do campo = pergunta), Elementor (dados avançados), Typeform (`form_response`), Tally (`data.fields`) e WTA Forms (`answers_list`, com classificação, pontuação, qualificado, reunião e situação na nota).
+- **Resposta enviada aos poucos** (WTA Forms: `lead.created`, `lead.updated` a cada pergunta, `lead.qualified`, `response.completed`…): os avisos com o mesmo identificador da resposta (`response_id`, `submission_id`, `form_response.token`…) atualizam o mesmo contato, negócio e nota (`lead_form_responses`, migração 0042). O primeiro cria; os seguintes acrescentam e-mail/telefone novos e etiquetas e reescrevem a nota com tudo o que foi respondido até ali. Aviso atrasado com menos campos não volta a nota para trás; avisos simultâneos da mesma resposta são processados um de cada vez. "Recebidos" conta respostas, não avisos.
 - Reconhece nome, sobrenome, e-mail, telefone/WhatsApp e UTMs (`utm_*`, página); campos técnicos (form_id, recaptcha, fbclid…) ficam de fora; o resto vai para a nota com o nome da pergunta.
 - Contato pelo e-mail ou telefone (reaproveitado e completado), negócio no funil/etapa, responsável e etiquetas escolhidos; contato com negócio em andamento no funil recebe só a nota (opção). Sem funil: só o contato.
 - Formulário HTML enviado pelo navegador recebe a página de obrigado (ou vai para a página escolhida, 303). CORS liberado para o endereço.
-- Proteções: campo isca (`_gotcha`, `honeypot`…) descarta robôs sem avisar; até 10 envios por minuto por IP e 120 por formulário; corpo até 64 KB (formulário) ou 1 MB (JSON); formulário pausado responde 410.
+- Proteções: campo isca (`_gotcha`, `honeypot`…) descarta robôs sem avisar; até 10 envios por minuto por IP (ou 30 por resposta, quando o envio traz o identificador da resposta) e 300 por formulário; corpo até 64 KB (formulário) ou 1 MB (JSON); formulário pausado responde 410.
 - A tela mostra os campos do último envio e como cada um foi usado, e o último erro.
 
 ## Greenn
