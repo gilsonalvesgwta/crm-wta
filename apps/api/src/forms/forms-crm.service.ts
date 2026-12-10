@@ -143,7 +143,7 @@ export class FormsCrmService implements OnModuleInit {
       }
     }
     if (!created) {
-      if (email) await q.query('insert into contact_emails (tenant_id, contact_id, email) values (app.tenant_id(), $1, $2) on conflict do nothing', [contactId, email]);
+      if (email) await this.addEmail(q, contactId, email);
       if (phone) await q.query('insert into contact_phones (tenant_id, contact_id, e164) values (app.tenant_id(), $1, $2) on conflict do nothing', [contactId, phone]);
       // Nome informado no formulário entra só se o cadastro estiver sem nome de verdade (o nome do WhatsApp não passa por cima dele).
       if (c.name) {
@@ -408,7 +408,20 @@ export class FormsCrmService implements OnModuleInit {
         [formId, b.eventUri, b.inviteeUri, link.responseId ?? cur?.response_id ?? old?.response_id ?? null, contactId, dealId, activityId, b.status,
           b.startTime, b.endTime, b.name?.slice(0, 300) ?? null, b.email?.slice(0, 320) ?? null]);
       if (old) await q.query(`update calendly_bookings set status = 'canceled' where id = $1`, [old.id]);
+      // E-mail informado no Calendly: entra no contato (principal, se ele ainda não tiver) e na resposta.
+      const em = b.status === 'active' && b.email ? normalizeEmail(b.email) : null;
+      if (em && contactId) await this.addEmail(q, contactId, em);
+      const rid = link.responseId ?? cur?.response_id ?? old?.response_id ?? null;
+      if (em && rid) await q.query('update qual_form_responses set email = coalesce(email, $2) where id = $1', [rid, em]);
     });
+  }
+
+  /** Acrescenta o e-mail ao contato (sem repetir); vira o principal se o contato ainda não tiver um. */
+  private async addEmail(q: Q, contactId: string, email: string) {
+    await q.query(
+      `insert into contact_emails (tenant_id, contact_id, email, is_primary)
+       select app.tenant_id(), $1, $2, not exists (select 1 from contact_emails where contact_id = $1 and is_primary)
+       on conflict do nothing`, [contactId, email]);
   }
 
   /**
