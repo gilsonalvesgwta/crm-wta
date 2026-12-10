@@ -12,6 +12,7 @@ import * as BR0 from '../src/forms/engine/br.js';
 import * as E0 from '../src/forms/engine/engine.js';
 import * as T0 from '../src/forms/engine/templates.js';
 import { readImport } from '../src/forms/forms.service.js';
+import { csvSafe } from '../src/forms/forms-responses.service.js';
 import { FormsCrmService } from '../src/forms/forms-crm.service.js';
 import { FormsHooksService } from '../src/forms/forms-hooks.service.js';
 import { DispatcherService } from '../src/crm/dispatcher.service.js';
@@ -884,5 +885,120 @@ describe('formulários do CRM: rastreamento e integrações', () => {
     const s = await admin.get(`/api/v1/forms/${form.id}/payload-sample`);
     assert.equal(s.status, 200);
     assert.ok(s.body.response_id && s.body.answers && 'utm_source' in s.body);
+  });
+});
+
+describe('formulários do CRM: respostas e análise', () => {
+  let form: any;
+  let joana = '';
+  let rui = '';
+  let today = '';
+
+  test('lista com busca, período e contagens', async () => {
+    form = (await admin.get('/api/v1/forms')).body.items.find((x: any) => x.slug === 'rastreio');
+    today = (await f.admin.query<any>(`select to_char((now() at time zone timezone)::date, 'YYYY-MM-DD') as d from tenants where id = $1`, [f.tenantA])).rows[0].d;
+    const all = await admin.get(`/api/v1/forms/${form.id}/responses`);
+    assert.equal(all.status, 200);
+    assert.equal(all.body.counts.all, 2);
+    assert.equal(all.body.counts.leads, 2);
+    const byName = await admin.get(`/api/v1/forms/${form.id}/responses?q=joana`);
+    assert.equal(byName.body.total, 1);
+    joana = byName.body.items[0].id;
+    assert.ok(byName.body.items[0].progress > 0 && byName.body.items[0].progress < 100);
+    const byPhone = await admin.get(`/api/v1/forms/${form.id}/responses?q=95555`);
+    assert.equal(byPhone.body.total, 1, 'busca pelos números do WhatsApp');
+    rui = byPhone.body.items[0].id;
+    assert.equal((await admin.get(`/api/v1/forms/${form.id}/responses?from=${today}&to=${today}`)).body.total, 2);
+    assert.equal((await admin.get(`/api/v1/forms/${form.id}/responses?from=2020-01-01&to=2020-01-31`)).body.total, 0);
+    assert.equal((await admin.get(`/api/v1/forms/${form.id}/responses?q=%25`)).body.total, 0, '% é texto, não curinga');
+  });
+
+  test('detalhe: respostas, origem, linha do tempo e envios', async () => {
+    const d = await admin.get(`/api/v1/forms/${form.id}/responses/${joana}`);
+    assert.equal(d.status, 200, JSON.stringify(d.body));
+    assert.equal(d.body.name, 'Joana Rastreio');
+    assert.equal(d.body.tracking.utm_campaign, 'dez');
+    const obj = d.body.qa.find((x: any) => x.id === 'q_objetivo');
+    assert.equal(obj.answer, 'Comprar meu imóvel e sair do aluguel');
+    assert.equal(obj.points, 10);
+    assert.ok(d.body.qa.some((x: any) => !x.answered), 'perguntas ainda não respondidas aparecem');
+    assert.ok(d.body.events.some((e: any) => e.type === 'lead.created'));
+    assert.ok(d.body.deliveries.length >= 2);
+    assert.equal((await sales.get(`/api/v1/forms/${form.id}/responses/${joana}`)).status, 403);
+    assert.equal((await adminB.get(`/api/v1/forms/${form.id}/responses/${joana}`)).status, 404);
+  });
+
+  test('reenviar às integrações', async () => {
+    const before = hits.filter((h) => h.path === '/hook-ok').length;
+    const r = await admin.post(`/api/v1/forms/${form.id}/responses/${joana}/resend`, {});
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.event, 'lead.created');
+    assert.ok(r.body.queued >= 2);
+    await app.get(FormsHooksService).idle();
+    const ok = hits.filter((h) => h.path === '/hook-ok');
+    assert.equal(ok.length, before + 1);
+    assert.equal(ok[ok.length - 1]!.body.response_id, joana);
+  });
+
+  test('planilha (CSV) com os filtros, sem fórmulas', async () => {
+    assert.equal(csvSafe('=HYPERLINK("x")'), `'=HYPERLINK("x")`);
+    assert.equal(csvSafe('+5548966662222'), '+5548966662222');
+    assert.equal(csvSafe('-texto'), `'-texto`);
+    const r = await admin.raw(`/api/v1/forms/${form.id}/export.csv?q=joana`);
+    const text = r.body.toString('utf8');
+    assert.equal(r.status, 200, text);
+    assert.match(String(r.headers['content-type']), /text\/csv/);
+    assert.match(String(r.headers['content-disposition']), /respostas-rastreio-/);
+    assert.ok(text.startsWith('\uFEFF'));
+    const lines = text.trim().split('\r\n');
+    assert.equal(lines.length, 2, 'cabeçalho + 1 resposta');
+    assert.ok(lines[0]!.includes('WhatsApp (E.164)') && lines[0]!.includes('utm_campaign'));
+    assert.ok(lines[1]!.includes('Joana Rastreio') && lines[1]!.includes('+5548966662222') && lines[1]!.includes('Comprar meu imóvel'));
+  });
+
+  test('análise do período', async () => {
+    const a = await admin.get(`/api/v1/forms/${form.id}/analytics`);
+    assert.equal(a.status, 200, JSON.stringify(a.body));
+    assert.equal(a.body.to, today);
+    assert.equal(a.body.series.length, 30);
+    assert.equal(a.body.totals.starts, 2);
+    assert.equal(a.body.totals.leads, 2);
+    assert.ok(a.body.totals.views >= 1);
+    assert.equal(a.body.funnel.length, servocar().config.questions.length);
+    assert.ok(a.body.dimensions.utm_campaign.some((x: any) => x.value === 'dez' && x.leads === 1));
+    const obj = a.body.distribution.find((x: any) => x.id === 'q_objetivo');
+    assert.equal(obj.options.find((o: any) => o.label === 'Comprar meu imóvel e sair do aluguel').count, 1);
+    assert.equal((await admin.get(`/api/v1/forms/${form.id}/analytics?from=2026-12-10&to=2026-01-01`)).status, 422);
+    assert.equal((await admin.get(`/api/v1/forms/${form.id}/analytics?from=2020-01-01&to=2026-01-01`)).status, 422, 'até 1 ano');
+  });
+
+  test('excluir a resposta (o contato continua)', async () => {
+    assert.equal((await sales.req('DELETE', `/api/v1/forms/${form.id}/responses/${rui}`)).status, 403);
+    const contact = (await f.admin.query<any>('select contact_id from qual_form_responses where id = $1', [rui])).rows[0].contact_id;
+    assert.equal((await admin.req('DELETE', `/api/v1/forms/${form.id}/responses/${rui}`)).status, 204);
+    assert.equal((await admin.get(`/api/v1/forms/${form.id}/responses/${rui}`)).status, 404);
+    assert.equal((await admin.get(`/api/v1/forms/${form.id}/responses`)).body.total, 1);
+    if (contact) assert.equal((await f.admin.query('select 1 from contacts where id = $1', [contact])).rowCount, 1);
+    assert.equal((await f.admin.query('select 1 from qual_form_deliveries where response_id = $1', [rui])).rowCount, 0, 'histórico fica, sem a ligação');
+  });
+});
+
+describe('formulários do CRM: agendamento só com a reunião marcada', () => {
+  test('Calendly sem o evento, ou com reunião que não existe, não conta como agendado', async () => {
+    const form = (await admin.get('/api/v1/forms')).body.items.find((x: any) => x.slug === 'rastreio');
+    const c = await visitor('POST', `/api/p/${form.id}/responses`, { answers: { q_contato: { nome: 'Ana Agenda', whatsapp: '+55 (48) 94444-1212' } }, last: 'q_objetivo' }, '203.0.113.60');
+    assert.equal(c.status, 201);
+    const { id, token } = c.body;
+    const sched = async () => (await f.admin.query<any>('select scheduled_at from qual_form_responses where id = $1', [id])).rows[0].scheduled_at;
+    assert.equal((await visitor('POST', `/api/p/responses/${id}/scheduled`, { token, provider: 'calendly' }, '203.0.113.60')).status, 422, 'só abrir a agenda não é agendar');
+    assert.equal(await sched(), null);
+    const missing = await visitor('POST', `/api/p/responses/${id}/scheduled`, { token, provider: 'calendly', event_uri: `${CAL}/scheduled_events/NAO-EXISTE` }, '203.0.113.60');
+    assert.equal(missing.status, 422, 'o Calendly (com o token do formulário) diz que a reunião não existe');
+    assert.equal(await sched(), null);
+    calEvent('E9', new Date(Date.now() + 3 * 86_400_000).toISOString());
+    const ok = await visitor('POST', `/api/p/responses/${id}/scheduled`, { token, provider: 'calendly', event_uri: `${CAL}/scheduled_events/E9` }, '203.0.113.60');
+    assert.equal(ok.status, 200);
+    assert.ok(await sched(), 'reunião confirmada: agendado');
+    await app.get(FormsHooksService).idle();
   });
 });

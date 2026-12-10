@@ -323,35 +323,4 @@ export class FormsService {
     if (!f) throw Problem.notFound('Formulário não encontrado.');
     return this.pub.previewHtml(f, f.config);
   }
-
-  /** Respostas (parciais e concluídas), da mais nova para a mais antiga. */
-  async responses(actor: Actor, id: string, opts: { filter?: string; limit: number; offset: number }) {
-    const where: Record<string, string> = {
-      all: 'true', leads: 'r.is_lead', qualified: 'r.is_lead and r.is_qualified', not_qualified: `r.is_lead and not r.is_qualified and r.status = 'completed'`,
-      scheduled: 'r.scheduled_at is not null', partial_lead: `r.is_lead and r.status <> 'completed'`, completed: `r.status = 'completed'`, no_contact: 'not r.is_lead',
-    };
-    const cond = where[opts.filter ?? 'all'] ?? 'true';
-    return this.db.app(tenantCtx(actor), async (q) => {
-      const f = (await q.query<{ config: any; published: any }>('select config, published from qual_forms where id = $1', [id])).rows[0];
-      if (!f) throw Problem.notFound('Formulário não encontrado.');
-      const cfg = f.published ?? f.config;
-      const qs = new Map<string, string>(((cfg.questions ?? []) as any[]).map((x) => [x.id, x.title]));
-      const total = (await q.query<{ n: number }>(`select count(*)::int as n from qual_form_responses r where r.form_id = $1 and ${cond}`, [id])).rows[0]!.n;
-      const rows = (await q.query<any>(
-        `select r.id, r.status, r.name, r.email, r.phone, r.phone_e164, r.state, r.score, r.classification, r.is_lead, r.is_qualified,
-                r.last_question_id, r.scheduled_at, r.created_at, r.updated_at, r.completed_at, r.contact_id, r.deal_id,
-                r.tracking ->> 'utm_content' as utm_content, r.tracking ->> 'utm_campaign' as utm_campaign
-           from qual_form_responses r where r.form_id = $1 and ${cond}
-          order by r.created_at desc limit $2 offset $3`, [id, opts.limit, opts.offset])).rows;
-      return {
-        total,
-        items: rows.map((r) => ({
-          id: r.id, status: r.status, name: r.name, email: r.email, phone: r.phone, phoneE164: r.phone_e164, state: r.state, score: r.score,
-          classification: r.classification, isLead: r.is_lead, isQualified: r.is_qualified, lastQuestion: r.last_question_id ? qs.get(r.last_question_id) ?? null : null,
-          scheduledAt: r.scheduled_at, createdAt: r.created_at, updatedAt: r.updated_at, completedAt: r.completed_at,
-          contactId: r.contact_id, dealId: r.deal_id, utmContent: r.utm_content, utmCampaign: r.utm_campaign,
-        })),
-      };
-    });
-  }
 }

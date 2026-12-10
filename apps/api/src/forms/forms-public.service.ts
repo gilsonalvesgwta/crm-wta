@@ -4,6 +4,7 @@ import { CONFIG, type Config } from '../config.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
 import * as EngineModule from './engine/engine.js';
+import { FormsCalendlyService } from './forms-calendly.service.js';
 import { renderForm, renderMessage } from './render.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -75,7 +76,11 @@ export class FormsPublicService {
   private readonly listeners: FormEventListener[] = [];
   private readonly viewers: ((v: PageView) => Promise<void>)[] = [];
 
-  constructor(@Inject(Db) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config) {}
+  constructor(
+    @Inject(Db) private readonly db: Db,
+    @Inject(CONFIG) private readonly cfg: Config,
+    @Inject(FormsCalendlyService) private readonly calendly: FormsCalendlyService,
+  ) {}
 
   /** Quem age sobre os eventos (CRM, webhooks…): roda depois de a resposta estar gravada. */
   onEvents(fn: FormEventListener) {
@@ -243,6 +248,19 @@ export class FormsPublicService {
   async scheduled(responseId: string, body: any, ip: string) {
     this.rateLimit(`sched:${ip}`, 20);
     const tenantId = await this.owner(null, responseId);
+    const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : null);
+    const provider = str(body?.provider, 20) ?? 'manual';
+    const eventUri = str(body?.event_uri, 300);
+    // Calendly: só conta como agendado com a reunião marcada de verdade (o aviso do Calendly traz o
+    // endereço do evento; com o token, o CRM ainda confere no Calendly se ela existe e não foi cancelada).
+    if (provider === 'calendly') {
+      if (!FormsCalendlyService.isApiUri(eventUri)) throw Problem.badRequest('Agendamento não confirmado pelo Calendly.');
+      const token = await this.db.app(this.ctx(tenantId), async (q) => {
+        const r = (await q.query<{ form_id: string }>('select form_id from qual_form_responses where id = $1', [responseId])).rows[0];
+        return r ? this.calendly.token(q, r.form_id) : null;
+      });
+      if (token && (await this.calendly.confirmed(token, eventUri)) === false) throw Problem.badRequest('Esta reunião não existe no Calendly (ou foi cancelada).');
+    }
     const sink: string[] = [];
     let formId = '';
     const out = await this.db.app(this.ctx(tenantId), async (q) => {
@@ -250,8 +268,7 @@ export class FormsPublicService {
       formId = row.form_id;
       let meeting = row.meeting;
       if (!row.scheduled_at) {
-        const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : null);
-        meeting = { provider: str(body?.provider, 20) ?? 'manual', event_uri: str(body?.event_uri, 300), invitee_uri: str(body?.invitee_uri, 300), start_time: null };
+        meeting = { provider, event_uri: eventUri, invitee_uri: str(body?.invitee_uri, 300), start_time: null };
         await q.query('update qual_form_responses set meeting = $2, scheduled_at = now() where id = $1', [row.id, JSON.stringify(meeting)]);
         await this.emit(q, 'meeting.scheduled', row.id, sink);
       }

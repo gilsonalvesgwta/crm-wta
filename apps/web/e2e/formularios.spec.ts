@@ -89,4 +89,19 @@ test('formulários do CRM: importar do WTA Forms, publicar, responder e ver a re
   await expect(row).toContainText('Parou no meio');
   await expect(row).toContainText('(48) 98888-7777');
   await expect(row).toContainText('P2-A');
+
+  // Detalhe da resposta e análise do formulário.
+  await row.getByRole('button', { name: 'Maria Teste' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Maria Teste' });
+  await expect(dlg.getByText('Comprar meu imóvel e sair do aluguel')).toBeVisible();
+  await expect(dlg.getByRole('heading', { name: 'Linha do tempo' })).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '65-formulario-resposta');
+  await dlg.getByRole('button', { name: 'Fechar' }).click();
+  await expect(page.getByRole('link', { name: /Exportar planilha/ })).toHaveAttribute('href', /export\.csv\?filter=all/);
+  await page.getByRole('tab', { name: 'Análise' }).click();
+  await expect(page.getByRole('heading', { name: 'Funil por pergunta' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'P2-A', exact: true })).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '66-formulario-analise');
 });

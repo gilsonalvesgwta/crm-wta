@@ -11,6 +11,7 @@ import { readUpload } from '../crm/crm.controller.js';
 import { CONFIG, type Config } from '../config.js';
 import { FormsHooksService, integrationsBody, testBody } from './forms-hooks.service.js';
 import { FormsPublicService } from './forms-public.service.js';
+import { FormsResponsesService, analyticsQuery, listQuery, resendBody, responseFilter } from './forms-responses.service.js';
 import { FormsService } from './forms.service.js';
 
 const uuid = z.string().uuid();
@@ -29,11 +30,6 @@ const crmBody = z.object({
   crm: z.unknown(),
   calendlyToken: z.string().trim().max(2000).nullable().optional(),
 });
-const listQuery = z.object({
-  filter: z.enum(['all', 'leads', 'qualified', 'not_qualified', 'scheduled', 'partial_lead', 'completed', 'no_contact']).default('all'),
-  limit: z.coerce.number().int().min(1).max(200).default(50),
-  offset: z.coerce.number().int().min(0).default(0),
-});
 
 /** Formulários de qualificação do CRM (menu Formulários). */
 @Controller('v1/forms')
@@ -41,6 +37,7 @@ export class FormsController {
   constructor(
     @Inject(FormsService) private readonly svc: FormsService,
     @Inject(FormsHooksService) private readonly hooks: FormsHooksService,
+    @Inject(FormsResponsesService) private readonly resp: FormsResponsesService,
     @Inject(CONFIG) private readonly cfg: Config,
   ) {}
 
@@ -185,7 +182,41 @@ export class FormsController {
   @Require('integrations:admin', 'tenant')
   @Get(':id/responses')
   responses(@CurrentActor() a: Actor, @Param('id') id: string, @Query() q: unknown) {
-    return this.svc.responses(a, parse(uuid, id), parse(listQuery, q));
+    return this.resp.list(a, parse(uuid, id), parse(listQuery, q ?? {}));
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Get(':id/export.csv')
+  async exportCsv(@CurrentActor() a: Actor, @Param('id') id: string, @Query() q: unknown, @Res() reply: FastifyReply) {
+    const r = await this.resp.csv(a, parse(uuid, id), parse(responseFilter, q ?? {}));
+    const date = new Date().toISOString().slice(0, 10);
+    void reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', `attachment; filename="${r.name}-${date}.csv"`).send(r.data);
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Get(':id/analytics')
+  analytics(@CurrentActor() a: Actor, @Param('id') id: string, @Query() q: unknown) {
+    return this.resp.analytics(a, parse(uuid, id), parse(analyticsQuery, q ?? {}));
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Get(':id/responses/:responseId')
+  response(@CurrentActor() a: Actor, @Param('id') id: string, @Param('responseId') rid: string) {
+    return this.resp.get(a, parse(uuid, id), parse(uuid, rid));
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Post(':id/responses/:responseId/resend')
+  @HttpCode(200)
+  resend(@CurrentActor() a: Actor, @Param('id') id: string, @Param('responseId') rid: string, @Body() b: unknown) {
+    return this.resp.resend(a, parse(uuid, id), parse(uuid, rid), parse(resendBody, b ?? {}).event);
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Delete(':id/responses/:responseId')
+  @HttpCode(204)
+  async removeResponse(@CurrentActor() a: Actor, @Param('id') id: string, @Param('responseId') rid: string) {
+    await this.resp.remove(a, parse(uuid, id), parse(uuid, rid));
   }
 
   /** Pré-visualização do rascunho, no endereço do CRM (sem rastreamento e sem gravar). */

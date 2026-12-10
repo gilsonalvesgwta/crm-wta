@@ -108,6 +108,16 @@ export function CrmDestination({ form, onSaved }: { form: QualForm; onSaved: (f:
                 {stageSelect('Quando não qualificar, mover para', d.stages.notQualified, (v) => set({ stages: { ...d.stages, notQualified: v } }), 'Não mover')}
                 {stageSelect('Quando agendar, mover para', d.stages.scheduled, (v) => set({ stages: { ...d.stages, scheduled: v } }), 'Não mover')}
               </div>
+              {d.stages.scheduled && (d.stages.qualified === d.stages.scheduled || d.stages.notQualified === d.stages.scheduled) ? (
+                <Alert tone="warning">
+                  A etapa de “agendar” é a mesma de “{d.stages.qualified === d.stages.scheduled ? 'qualificar' : 'não qualificar'}”. Assim o negócio vai para ela assim que a pessoa
+                  termina o formulário (quando a agenda aparece), antes de marcar o horário. Escolha outra etapa para quem qualificou (ex.: “Qualificado”).
+                </Alert>
+              ) : (
+                <p className="text-[12px] text-muted">
+                  Com o Calendly, “agendar” só vale quando a reunião é marcada de verdade (o Calendly confirma). Só abrir a agenda não conta.
+                </p>
+              )}
               <Field label="Título do negócio (opcional)" value={d.dealTitle ?? ''} onChange={(e) => set({ dealTitle: e.target.value || null })} maxLength={200}
                 placeholder={`${form.name} – {{nome}}`} hint="Use {{nome}} para o nome do lead." />
               <Check checked={d.reuseOpenDeal} onChange={(v) => set({ reuseOpenDeal: v })}>

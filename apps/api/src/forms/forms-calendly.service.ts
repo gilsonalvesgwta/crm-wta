@@ -99,6 +99,23 @@ export class FormsCalendlyService {
     };
   }
 
+  /**
+   * A reunião existe no Calendly? true (marcada), false (não existe ou foi cancelada) ou null
+   * (não deu para conferir agora: Calendly fora do ar ou token recusado).
+   */
+  async confirmed(token: string, eventUri: string): Promise<boolean | null> {
+    const url = this.cfg.CALENDLY_API_URL + eventUri.slice(CANON.length);
+    try {
+      const r = await fetch(url, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) });
+      if (r.status === 404) return false;
+      if (!r.ok) return null;
+      const ev = ((await r.json()) as any)?.resource;
+      return ev?.status !== 'canceled';
+    } catch {
+      return null;
+    }
+  }
+
   /** Reunião marcada pelo formulário (o Calendly avisa o navegador com os endereços do evento e do convidado). */
   async booking(token: string, eventUri: string, inviteeUri: string | null): Promise<CalendlyBooking | null> {
     try {
