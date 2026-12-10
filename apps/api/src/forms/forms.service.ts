@@ -204,7 +204,7 @@ export class FormsService {
     });
     return {
       ...(await this.get(actor, id)), calendlyAccount: calendly?.ok ? calendly.name : null,
-      calendlyError: calendly && !calendly.ok ? 'O Calendly não aceitou este token, então ele não foi guardado. O resto do destino foi salvo.' : null,
+      calendlyError: calendly && !calendly.ok ? 'O Calendly não aceitou este token, então ele não foi guardado (confira se ele tem a permissão de ler as reuniões, scheduled_events:read). O resto do destino foi salvo.' : null,
     };
   }
 

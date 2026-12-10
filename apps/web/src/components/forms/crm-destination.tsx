@@ -68,10 +68,11 @@ export function CrmDestination({ form, onSaved }: { form: QualForm; onSaved: (f:
       if (token.trim()) body.calendlyToken = token.trim();
       else if (clearToken) body.calendlyToken = null;
       const r = await api<QualForm>('PUT', `/api/v1/forms/${form.id}/crm`, body);
+      const connected = !!body.calendlyToken && r.calendlyConfigured && !r.calendlyError;
       onSaved(r);
       setToken('');
       setClearToken(false);
-      setOk(r.calendlyAccount ? `Salvo. Calendly conectado (${r.calendlyAccount}).` : 'Salvo. Vale para as próximas respostas.');
+      setOk(r.calendlyAccount ? `Salvo. Calendly conectado (${r.calendlyAccount}).` : connected ? 'Salvo. Calendly conectado.' : 'Salvo. Vale para as próximas respostas.');
       setWarn(r.calendlyError ?? null);
     } catch (x) { setErr(x instanceof ApiError ? x : null); } finally { setBusy(false); }
   }

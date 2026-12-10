@@ -256,12 +256,18 @@ async function visitor(method: 'GET' | 'POST' | 'PATCH', url: string, body?: unk
 const CAL = 'https://api.calendly.com';
 const cal: { events: any[]; invitees: Record<string, any> } = { events: [], invitees: {} };
 let calServer: Server;
+const SCOPED = `h.${Buffer.from(JSON.stringify({ user_uuid: 'U1', scope: 'scheduled_events:read event_types:read' })).toString('base64url')}.s`;
 function calendlyFake(): Promise<string> {
   calServer = createServer((req, res) => {
     const send = (code: number, body: unknown) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
-    if (req.headers.authorization !== 'Bearer tok-ok') return send(401, { title: 'Unauthenticated' });
     const url = new URL(req.url ?? '/', 'http://x');
     const p = url.pathname;
+    // Token com permissões escolhidas (sem users:read): só lê as reuniões do próprio usuário.
+    if (req.headers.authorization === `Bearer ${SCOPED}`) {
+      if (p === '/scheduled_events' && url.searchParams.get('user') === `${CAL}/users/U1`) return send(200, { collection: [], pagination: { next_page: null } });
+      return send(403, { title: 'Permission Denied' });
+    }
+    if (req.headers.authorization !== 'Bearer tok-ok') return send(401, { title: 'Unauthenticated' });
     if (p === '/users/me') return send(200, { resource: { uri: `${CAL}/users/U1`, name: 'Rhus Moreira' } });
     if (p === '/event_types/T1') return send(200, { resource: { uri: `${CAL}/event_types/T1`, scheduling_url: 'https://calendly.com/servocarconsorcios/consultoriapatrimonial' } });
     if (p === '/event_types/T2') return send(200, { resource: { uri: `${CAL}/event_types/T2`, scheduling_url: 'https://calendly.com/servocarconsorcios/outra-coisa' } });
@@ -1000,5 +1006,17 @@ describe('formulários do CRM: agendamento só com a reunião marcada', () => {
     assert.equal(ok.status, 200);
     assert.ok(await sched(), 'reunião confirmada: agendado');
     await app.get(FormsHooksService).idle();
+  });
+});
+
+describe('formulários do CRM: token do Calendly com permissões escolhidas', () => {
+  test('token sem users:read é aceito pelas reuniões do próprio usuário', async () => {
+    const form = (await admin.get('/api/v1/forms')).body.items.find((x: any) => x.slug === 'rastreio');
+    const r = await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm: {}, calendlyToken: SCOPED });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.calendlyError, null);
+    assert.equal(r.body.calendlyConfigured, true);
+    const bad = await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm: {}, calendlyToken: 'h.e30.s' });
+    assert.match(bad.body.calendlyError, /scheduled_events:read/);
   });
 });
