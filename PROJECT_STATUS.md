@@ -16,6 +16,7 @@ Atualizado em 9 de novembro de 2026.
 - **Detalhe da resposta**: situação, pontos e faixa; chamar no WhatsApp, e-mail, abrir o negócio e o contato; cada pergunta com a resposta e os pontos (ou "viu, mas não respondeu" / "não chegou"); reunião; origem e rastreamento (UTMs, IDs de clique, aparelho, IP); linha do tempo; envios às integrações; **Reenviar às integrações** (webhooks e API de Conversões; não repete as automações do CRM) e **Excluir** (o contato e o negócio continuam).
 - Aba **Análise** (7, 30, 90 dias ou período escolhido, até 1 ano): visitas, iniciaram, leads, qualificados, concluíram e agendaram com as taxas; gráfico por dia; de onde vêm os melhores leads (anúncio, campanha, conjunto, origem, aparelho, estado) com a melhor taxa de qualificação e "Ver leads"; funil por pergunta com a queda; como as pessoas responderam.
 - `GET /api/v1/forms/{id}/responses` (q, from, to, utmContent, counts), `GET …/responses/{rid}`, `POST …/responses/{rid}/resend`, `DELETE …/responses/{rid}`, `GET …/export.csv`, `GET …/analytics`. Sem migração. Testes de API e ponta a ponta.
+- Agendamento pelo Calendly só conta com a reunião marcada de verdade: o aviso do Calendly precisa trazer o evento e, com o token, o CRM confere no Calendly (reunião inexistente ou cancelada é recusada). No Destino no CRM, aviso quando a etapa de "agendar" é a mesma de "qualificar" (o negócio iria para ela antes de marcar o horário).
 
 ### Formulários do CRM, entrega 4: rastreamento, API de Conversões e webhooks (10 dez 2026)
 

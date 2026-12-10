@@ -982,3 +982,23 @@ describe('formulários do CRM: respostas e análise', () => {
     assert.equal((await f.admin.query('select 1 from qual_form_deliveries where response_id = $1', [rui])).rowCount, 0, 'histórico fica, sem a ligação');
   });
 });
+
+describe('formulários do CRM: agendamento só com a reunião marcada', () => {
+  test('Calendly sem o evento, ou com reunião que não existe, não conta como agendado', async () => {
+    const form = (await admin.get('/api/v1/forms')).body.items.find((x: any) => x.slug === 'rastreio');
+    const c = await visitor('POST', `/api/p/${form.id}/responses`, { answers: { q_contato: { nome: 'Ana Agenda', whatsapp: '+55 (48) 94444-1212' } }, last: 'q_objetivo' }, '203.0.113.60');
+    assert.equal(c.status, 201);
+    const { id, token } = c.body;
+    const sched = async () => (await f.admin.query<any>('select scheduled_at from qual_form_responses where id = $1', [id])).rows[0].scheduled_at;
+    assert.equal((await visitor('POST', `/api/p/responses/${id}/scheduled`, { token, provider: 'calendly' }, '203.0.113.60')).status, 422, 'só abrir a agenda não é agendar');
+    assert.equal(await sched(), null);
+    const missing = await visitor('POST', `/api/p/responses/${id}/scheduled`, { token, provider: 'calendly', event_uri: `${CAL}/scheduled_events/NAO-EXISTE` }, '203.0.113.60');
+    assert.equal(missing.status, 422, 'o Calendly (com o token do formulário) diz que a reunião não existe');
+    assert.equal(await sched(), null);
+    calEvent('E9', new Date(Date.now() + 3 * 86_400_000).toISOString());
+    const ok = await visitor('POST', `/api/p/responses/${id}/scheduled`, { token, provider: 'calendly', event_uri: `${CAL}/scheduled_events/E9` }, '203.0.113.60');
+    assert.equal(ok.status, 200);
+    assert.ok(await sched(), 'reunião confirmada: agendado');
+    await app.get(FormsHooksService).idle();
+  });
+});
