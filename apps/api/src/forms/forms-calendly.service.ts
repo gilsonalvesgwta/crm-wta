@@ -75,11 +75,45 @@ export class FormsCalendlyService {
     return r.json();
   }
 
+  /**
+   * Usuário dono do token. Tokens com permissões escolhidas podem não ter `users:read`:
+   * nesse caso o usuário sai do próprio token (campo user_uuid), sem precisar ler /users/me.
+   */
+  private async userUri(token: string): Promise<{ uri: string; name: string | null }> {
+    const hit = this.users.get(token);
+    if (hit) return { uri: hit, name: null };
+    try {
+      const me = (await this.get(token, `${CANON}/users/me`)).resource;
+      this.users.set(token, me.uri);
+      return { uri: me.uri as string, name: me?.name ?? null };
+    } catch (err) {
+      const uuid = FormsCalendlyService.tokenUser(token);
+      if (!uuid) throw err;
+      const uri = `${CANON}/users/${uuid}`;
+      // Confere que o token vale e pode ler as reuniões (scheduled_events:read).
+      await this.get(token, `${CANON}/scheduled_events?user=${encodeURIComponent(uri)}&count=1`);
+      this.users.set(token, uri);
+      return { uri, name: null };
+    }
+  }
+
+  /** user_uuid de um token pessoal do Calendly (JWT); só identifica, quem confere é o Calendly. */
+  static tokenUser(token: string): string | null {
+    try {
+      const part = token.split('.')[1];
+      if (!part) return null;
+      const uuid = JSON.parse(Buffer.from(part, 'base64url').toString('utf8'))?.user_uuid;
+      return typeof uuid === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(uuid) ? uuid : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Confere o token (para avisar na tela se estiver errado). */
   async check(token: string): Promise<{ ok: boolean; name: string | null }> {
     try {
-      const me = (await this.get(token, `${CANON}/users/me`)).resource;
-      return { ok: true, name: me?.name ?? null };
+      const u = await this.userUri(token);
+      return { ok: true, name: u.name };
     } catch {
       return { ok: false, name: null };
     }
@@ -132,11 +166,7 @@ export class FormsCalendlyService {
 
   /** Reuniões do usuário do token a partir de `since` (marcadas e canceladas), com o convidado. */
   async recent(token: string, since: Date): Promise<CalendlyBooking[]> {
-    let user = this.users.get(token);
-    if (!user) {
-      user = (await this.get(token, `${CANON}/users/me`)).resource.uri as string;
-      this.users.set(token, user);
-    }
+    const user = (await this.userUri(token)).uri;
     const out: CalendlyBooking[] = [];
     let next: string | null = `${CANON}/scheduled_events?user=${encodeURIComponent(user)}&min_start_time=${encodeURIComponent(since.toISOString())}&count=100&sort=start_time:asc`;
     for (let page = 0; next && page < 5; page++) {
