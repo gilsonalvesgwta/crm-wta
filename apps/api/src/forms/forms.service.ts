@@ -4,6 +4,7 @@ import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
 import { assertWithin } from '../crm/limits.js';
+import { FilesService } from '../crm/files.service.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
 import * as Templates from './engine/templates.js';
@@ -58,6 +59,7 @@ export class FormsService {
     @Inject(CONFIG) private readonly cfg: Config,
     @Inject(FormsPublicService) private readonly pub: FormsPublicService,
     @Inject(FormsCalendlyService) private readonly calendly: FormsCalendlyService,
+    @Inject(FilesService) private readonly files: FilesService,
   ) {}
 
   private async tenantSlug(q: Q): Promise<string> {
@@ -181,22 +183,27 @@ export class FormsService {
       throw Problem.badRequest('Confira o destino no CRM.', parsed.error.issues.map((i) => ({ field: `crm.${i.path.join('.')}`, message: i.message })));
     }
     const crm = parsed.data;
+    // O token do Calendly é opcional: token recusado não impede salvar o resto (só não é guardado).
     let calendly: { ok: boolean; name: string | null } | null = null;
-    if (body.calendlyToken) {
-      calendly = await this.calendly.check(body.calendlyToken.trim());
-      if (!calendly.ok) throw Problem.badRequest('Token do Calendly inválido.', [{ field: 'calendlyToken', message: 'O Calendly não aceitou este token. Gere outro em Integrações › API e webhooks.' }]);
+    let token = body.calendlyToken;
+    if (token) {
+      calendly = await this.calendly.check(token.trim());
+      if (!calendly.ok) token = undefined;
     }
     await this.db.app(tenantCtx(actor), async (q) => {
       const cur = (await q.query<{ id: string }>('select id from qual_forms where id = $1 and status <> $2 for update', [id, 'archived'])).rows[0];
       if (!cur) throw Problem.notFound('Formulário não encontrado.');
       await this.checkCrm(q, crm);
       await q.query('update qual_forms set crm = $2 where id = $1', [id, JSON.stringify(crm)]);
-      if (body.calendlyToken !== undefined) {
-        await q.query('update qual_forms set secrets = $2 where id = $1', [id, body.calendlyToken ? this.calendly.seal(id, { calendlyToken: body.calendlyToken }) : null]);
+      if (token !== undefined) {
+        await q.query('update qual_forms set secrets = $2 where id = $1', [id, token ? this.calendly.seal(id, { calendlyToken: token }) : null]);
       }
-      await audit(q, actor, 'qual_form.crm_updated', 'qual_form', id, { calendly: body.calendlyToken === undefined ? 'mantido' : body.calendlyToken ? 'definido' : 'removido' });
+      await audit(q, actor, 'qual_form.crm_updated', 'qual_form', id, { calendly: token === undefined ? 'mantido' : token ? 'definido' : 'removido' });
     });
-    return { ...(await this.get(actor, id)), calendlyAccount: calendly?.name ?? null };
+    return {
+      ...(await this.get(actor, id)), calendlyAccount: calendly?.ok ? calendly.name : null,
+      calendlyError: calendly && !calendly.ok ? 'O Calendly não aceitou este token, então ele não foi guardado. O resto do destino foi salvo.' : null,
+    };
   }
 
   /** Funil, etapas (em andamento, do mesmo funil), pessoas ativas, etiquetas e campos existentes. */
@@ -228,6 +235,41 @@ export class FormsService {
         throw bad('fields', 'Escolha campos que existem no CRM.');
       }
     }
+  }
+
+  /** Descarta as alterações do rascunho: volta a ficar igual à versão publicada. */
+  async discard(actor: Actor, id: string) {
+    await this.db.app(tenantCtx(actor), async (q) => {
+      const r = await q.query(`update qual_forms set config = published where id = $1 and published is not null and status <> 'archived'`, [id]);
+      if (!r.rowCount) throw Problem.badRequest('Nada para descartar.', [{ field: 'config', message: 'O formulário ainda não foi publicado.' }]);
+      await audit(q, actor, 'qual_form.discarded', 'qual_form', id);
+    });
+    return this.get(actor, id);
+  }
+
+  /** Cópia do formulário (rascunho), com o destino no CRM; sem respostas, sem link curto e sem token. */
+  async duplicate(actor: Actor, id: string) {
+    const newId = await this.db.app(tenantCtx(actor), async (q) => {
+      const f = (await q.query<any>('select name, slug, config, crm from qual_forms where id = $1 and status <> $2', [id, 'archived'])).rows[0];
+      if (!f) throw Problem.notFound('Formulário não encontrado.');
+      const nid = await this.insert(q, actor, `${f.name} (cópia)`.slice(0, 200), `${f.slug}-copia`, f.config, null);
+      await q.query('update qual_forms set crm = $2 where id = $1', [nid, JSON.stringify(f.crm ?? {})]);
+      return nid;
+    });
+    return this.get(actor, newId);
+  }
+
+  /** Imagem ou vídeo das telas do formulário: endereço público permanente (sem SVG nem HTML). */
+  async upload(actor: Actor, id: string, file: { name: string; data: Buffer }) {
+    return this.db.app(tenantCtx(actor), async (q) => {
+      if (!(await q.query(`select 1 from qual_forms where id = $1 and status <> 'archived'`, [id])).rowCount) throw Problem.notFound('Formulário não encontrado.');
+      const type = await this.files.detectType(file.name, file.data);
+      const image = /^image\/(png|jpeg|webp|gif)$/.test(type);
+      const video = /^video\/(mp4|webm)$/.test(type);
+      if (!image && !video) throw Problem.badRequest('Tipo de arquivo não aceito.', [{ field: 'file', message: 'Envie uma imagem (JPG, PNG, WebP, GIF) ou um vídeo MP4.' }]);
+      const fid = await this.files.storeIn(q, actor, { name: file.name, data: file.data, purpose: 'branding', maxBytes: (image ? 8 : 25) * 1024 * 1024 });
+      return { url: this.files.publicUrl(actor.tenantId!, fid, 10 * 365 * 86_400), contentType: type };
+    });
   }
 
   /** Publica o rascunho: é o que o público passa a ver. */

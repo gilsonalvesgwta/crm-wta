@@ -10,7 +10,7 @@ export type QualForm = {
   id: string; name: string; slug: string; shortSlug: string | null; status: 'draft' | 'published';
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   config: any; published: any; publishedAt: string | null; hasDraftChanges: boolean; url: string; shortUrl: string | null;
-  crm: CrmConfig; calendlyConfigured: boolean; calendlyAccount?: string | null;
+  crm: CrmConfig; calendlyConfigured: boolean; calendlyAccount?: string | null; calendlyError?: string | null;
 };
 
 /** Destino no CRM (mesmo formato da API, apps/api/src/forms/crm-config.ts). */

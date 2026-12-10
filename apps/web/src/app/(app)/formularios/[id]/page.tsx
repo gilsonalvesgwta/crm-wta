@@ -1,7 +1,7 @@
 'use client';
-import { use, useState, type FormEvent } from 'react';
+import { use, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Archive, ExternalLink, Pause, Play, RotateCcw, Upload } from 'lucide-react';
+import { Archive, ExternalLink, MoreHorizontal, Pause, Play, RotateCcw, Upload } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { dateTime } from '@/lib/admin-types';
@@ -16,11 +16,13 @@ import { LoadError, Loading } from '@/components/ui/states';
 import { PageHeader } from '@/components/ui/misc';
 import { CopyLink, FormStatus, linkButton } from '@/components/forms/bits';
 import { CrmDestination } from '@/components/forms/crm-destination';
+import { FormEditor } from '@/components/forms/editor/editor';
 import Link from 'next/link';
 
 const PAGE = 50;
 
 function LinksPanel({ form, onSaved }: { form: QualForm; onSaved: (f: QualForm) => void }) {
+  const [name, setName] = useState(form.name);
   const [slug, setSlug] = useState(form.slug);
   const [shortSlug, setShortSlug] = useState(form.shortSlug ?? '');
   const [busy, setBusy] = useState(false);
@@ -35,13 +37,13 @@ function LinksPanel({ form, onSaved }: { form: QualForm; onSaved: (f: QualForm) 
     setErr(null);
     setSaved(false);
     try {
-      onSaved(await api<QualForm>('PUT', `/api/v1/forms/${form.id}`, { slug, shortSlug: shortSlug.trim() || null }));
+      onSaved(await api<QualForm>('PUT', `/api/v1/forms/${form.id}`, { name, slug, shortSlug: shortSlug.trim() || null }));
       setSaved(true);
     } catch (x) { setErr(x instanceof ApiError ? x : null); } finally { setBusy(false); }
   }
 
   return (
-    <Panel title="Links para divulgar" description="Use o link nos anúncios. Com os parâmetros do Meta, cada lead chega com a campanha, o conjunto e o anúncio de origem.">
+    <Panel title="Nome e links para divulgar" description="Use o link nos anúncios. Com os parâmetros do Meta, cada lead chega com a campanha, o conjunto e o anúncio de origem.">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <code className="min-w-0 flex-1 break-all rounded-[6px] border border-line bg-surface-2 px-3 py-2 text-[13px]">{link}</code>
@@ -51,12 +53,13 @@ function LinksPanel({ form, onSaved }: { form: QualForm; onSaved: (f: QualForm) 
         {form.status !== 'published' ? <Alert tone="info">O link só abre depois de publicar.</Alert> : null}
         <form onSubmit={save} className="grid gap-3 md:grid-cols-2">
           {err && !err.errors.length ? <div className="md:col-span-2"><Alert tone="error">{err.title}</Alert></div> : null}
+          <Field label="Nome do formulário" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required error={err?.fieldError('name')} className="md:col-span-2" />
           <Field label="Final do link" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} maxLength={61} required error={err?.fieldError('slug')}
             hint={`${form.url.slice(0, form.url.lastIndexOf('/') + 1)}${slug || '…'}`} />
           <Field label="Link curto (opcional)" value={shortSlug} onChange={(e) => setShortSlug(e.target.value.toLowerCase())} maxLength={61} error={err?.fieldError('shortSlug')}
             hint="Único em toda a plataforma. Ex.: consultoria-consorcio" />
           <div className="flex items-center gap-3 md:col-span-2">
-            <Button type="submit" variant="secondary" loading={busy}>Salvar links</Button>
+            <Button type="submit" variant="secondary" loading={busy}>Salvar</Button>
             {saved ? <span role="status" className="text-[13px] text-ok">Salvo</span> : null}
           </div>
         </form>
@@ -141,22 +144,55 @@ function ResponsesPanel({ formId }: { formId: string }) {
   );
 }
 
+const PAGE_TABS = [['editar', 'Editar formulário'], ['destino', 'Destino no CRM'], ['compartilhar', 'Compartilhar'], ['respostas', 'Respostas']] as const;
+type PageTab = (typeof PAGE_TABS)[number][0];
+
 export default function FormPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const form = useLoad(() => api<QualForm>('GET', `/api/v1/forms/${id}`), [id]);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
   const [archive, setArchive] = useState(false);
-  const [previewKey, setPreviewKey] = useState(0);
+  const [discard, setDiscard] = useState(false);
+  const [tab, setTab] = useState<PageTab>('editar');
+  const [editorKey, setEditorKey] = useState(0);
+  const flush = useRef<(() => Promise<void>) | null>(null);
 
-  async function act(path: string, label: string) {
+  async function act(path: string, label: string, done?: string) {
     setBusy(label);
     setErr(null);
+    setOk(null);
     try {
+      await flush.current?.();
       form.setData(await api<QualForm>('POST', `/api/v1/forms/${id}/${path}`));
-      setPreviewKey((k) => k + 1);
-    } catch (e) { setErr(e instanceof ApiError ? e.title : 'Não foi possível concluir.'); } finally { setBusy(null); }
+      if (path === 'discard') setEditorKey((k) => k + 1);
+      if (done) setOk(done);
+    } catch (e) { setErr(e instanceof ApiError ? (e.errors[0]?.message ?? e.title) : 'Não foi possível concluir.'); } finally { setBusy(null); }
+  }
+
+  async function duplicate() {
+    setErr(null);
+    try {
+      await flush.current?.();
+      const r = await api<QualForm>('POST', `/api/v1/forms/${id}/duplicate`);
+      router.push(`/formularios/${r.id}`);
+    } catch (e) { setErr(e instanceof ApiError ? e.title : 'Não foi possível duplicar.'); }
+  }
+
+  async function exportJson(f: QualForm) {
+    await flush.current?.();
+    const cfg = JSON.parse(JSON.stringify(form.data?.config ?? f.config));
+    if (cfg.tracking) { delete cfg.tracking.metaCapiToken; delete cfg.tracking.metaTestCode; }
+    if (cfg.integrations) { cfg.integrations.webhooks = []; delete cfg.integrations.calendlyToken; }
+    const data = { source: 'wta-forms', version: 1, exported_at: new Date().toISOString(), form: { name: f.name, slug: f.slug }, config: cfg };
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    a.download = `formulario-${f.slug}.json`;
+    document.body.append(a);
+    a.click();
+    a.remove();
   }
 
   if (form.error) return <LoadError error={form.error} retry={form.reload} />;
@@ -167,33 +203,48 @@ export default function FormPage({ params }: { params: Promise<{ id: string }> }
     <div className="flex flex-col gap-5">
       <PageHeader back={{ href: '/formularios', label: 'Formulários' }}
         title={<span className="flex flex-wrap items-center gap-2">{f.name} <FormStatus status={f.status} closed={closed} /></span>}
-        subtitle={f.publishedAt ? `Publicado em ${dateTime.format(new Date(f.publishedAt))}${f.hasDraftChanges ? ' · há alterações no rascunho ainda não publicadas' : ''}` : 'Rascunho: confira a pré-visualização e publique.'}
+        subtitle={f.publishedAt ? `Publicado em ${dateTime.format(new Date(f.publishedAt))}${f.hasDraftChanges ? ' · há alterações no rascunho ainda não publicadas' : ''}` : 'Rascunho: edite, confira a pré-visualização e publique.'}
         actions={(
           <>
             {f.status !== 'published' || f.hasDraftChanges ? (
-              <Button loading={busy === 'publish'} onClick={() => void act('publish', 'publish')}><Upload size={16} aria-hidden />{f.status === 'published' ? 'Publicar alterações' : 'Publicar'}</Button>
+              <Button loading={busy === 'publish'} onClick={() => void act('publish', 'publish', 'Publicado: as alterações já valem no link.')}><Upload size={16} aria-hidden />{f.status === 'published' ? 'Publicar alterações' : 'Publicar'}</Button>
             ) : null}
             {f.status === 'published' ? (
               closed
                 ? <Button variant="secondary" loading={busy === 'resume'} onClick={() => void act('resume', 'resume')}><Play size={16} aria-hidden />Voltar a receber</Button>
                 : <Button variant="secondary" loading={busy === 'pause'} onClick={() => void act('pause', 'pause')}><Pause size={16} aria-hidden />Pausar</Button>
             ) : null}
-            {f.status === 'published' ? <Button variant="secondary" loading={busy === 'unpublish'} onClick={() => void act('unpublish', 'unpublish')}>Tirar do ar</Button> : null}
-            <Button variant="danger" aria-label="Arquivar formulário" onClick={() => setArchive(true)}><Archive size={16} aria-hidden /></Button>
+            <details className="relative">
+              <summary className="inline-flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-[6px] border border-line bg-surface px-3 text-sm font-medium hover:bg-surface-2">
+                <MoreHorizontal size={16} aria-hidden />Mais
+              </summary>
+              <div className="absolute right-0 z-20 mt-1 flex w-64 flex-col rounded-[8px] border border-line bg-surface p-1 shadow-lg">
+                <button type="button" className="rounded px-3 py-2 text-left text-sm hover:bg-surface-2" onClick={() => void duplicate()}>Duplicar formulário</button>
+                <button type="button" className="rounded px-3 py-2 text-left text-sm hover:bg-surface-2" onClick={() => void exportJson(f)}>Exportar configuração (JSON)</button>
+                {f.status === 'published' && f.hasDraftChanges ? <button type="button" className="rounded px-3 py-2 text-left text-sm hover:bg-surface-2" onClick={() => setDiscard(true)}>Descartar alterações não publicadas</button> : null}
+                {f.status === 'published' ? <button type="button" className="rounded px-3 py-2 text-left text-sm hover:bg-surface-2" onClick={() => void act('unpublish', 'unpublish')}>Tirar do ar</button> : null}
+                <button type="button" className="rounded px-3 py-2 text-left text-sm text-bad hover:bg-bad-soft" onClick={() => setArchive(true)}><Archive size={14} aria-hidden className="mr-1.5 inline" />Arquivar</button>
+              </div>
+            </details>
           </>
         )} />
       {err ? <Alert tone="error">{err}</Alert> : null}
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <div className="flex flex-col gap-5">
-          <LinksPanel form={f} onSaved={(x) => form.setData(x)} />
-          <CrmDestination key={f.id} form={f} onSaved={(x) => form.setData(x)} />
-          <ResponsesPanel formId={f.id} />
-        </div>
-        <Panel title="Pré-visualização" description="Rascunho, sem gravar respostas e sem disparar eventos.">
-          <iframe key={previewKey} src={`/api/v1/forms/${f.id}/preview`} title={`Pré-visualização de ${f.name}`}
-            className="h-[720px] w-full rounded-[8px] border border-line bg-surface-2" />
-        </Panel>
+      {ok ? <Alert tone="success">{ok}</Alert> : null}
+      <div role="tablist" aria-label="Seções do formulário" className="flex flex-wrap gap-1 border-b border-line">
+        {PAGE_TABS.map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { void flush.current?.(); setTab(k); }}
+            className={`-mb-px h-10 border-b-2 px-3 text-sm font-medium ${tab === k ? 'border-primary text-ink' : 'border-transparent text-muted hover:text-ink'}`}>{l}</button>
+        ))}
       </div>
+      {tab === 'editar' ? <FormEditor key={`${f.id}-${editorKey}`} form={f} onSaved={(x) => form.setData(x)} flushRef={flush} /> : null}
+      {tab === 'destino' ? <CrmDestination key={f.id} form={f} onSaved={(x) => form.setData(x)} /> : null}
+      {tab === 'compartilhar' ? <LinksPanel form={f} onSaved={(x) => form.setData(x)} /> : null}
+      {tab === 'respostas' ? <ResponsesPanel formId={f.id} /> : null}
+      <Confirm open={discard} title="Descartar as alterações não publicadas?" confirmLabel="Descartar"
+        onConfirm={() => { setDiscard(false); void act('discard', 'discard', 'O rascunho voltou a ficar igual à versão publicada.'); }}
+        onCancel={() => setDiscard(false)}>
+        O rascunho volta a ficar igual à versão que está no ar.
+      </Confirm>
       <Confirm open={archive} title={`Arquivar ${f.name}?`} confirmLabel="Arquivar"
         onConfirm={async () => {
           setArchive(false);

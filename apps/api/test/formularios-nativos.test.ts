@@ -498,11 +498,17 @@ describe('formulários do CRM: destino no CRM', () => {
     };
     assert.equal((await sales.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm })).status, 403);
     assert.equal((await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm: { ...crm, stageId: st['Ganho'] } })).status, 422, 'etapa de ganho não serve');
-    assert.equal((await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm, calendlyToken: 'tok-errado' })).status, 422, 'token conferido no Calendly');
+    const wrong = await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm, calendlyToken: 'tok-errado' });
+    assert.equal(wrong.status, 200, 'token recusado não impede salvar o destino');
+    assert.equal(wrong.body.calendlyConfigured, false, 'token recusado não é guardado');
+    assert.match(wrong.body.calendlyError, /não aceitou/);
+    assert.equal(wrong.body.crm.pipelineId, pipelineId);
+    assert.equal((await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm })).status, 200, 'sem token: salva normalmente');
     const r = await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm, calendlyToken: 'tok-ok' });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.calendlyConfigured, true);
     assert.equal(r.body.calendlyAccount, 'Rhus Moreira');
+    assert.equal(r.body.calendlyError, null);
     assert.equal(r.body.crm.stages.scheduled, st['Reunião agendada']);
     assert.ok(!JSON.stringify(r.body).includes('tok-ok'), 'o token não volta para a tela');
     const secret = (await q1('select secrets from qual_forms where id = $1', [form.id]))[0].secrets as Buffer;
@@ -658,5 +664,53 @@ describe('formulários do CRM: destino no CRM', () => {
     assert.equal((await q1(`select 1 from timeline_entries where contact_id = $1 and kind = 'form.abandoned'`, [contactId])).length, 1, 'uma vez só');
     const list = await admin.get(`/api/v1/forms/${form.id}/responses?filter=partial_lead`);
     assert.ok(list.body.items.some((x: any) => x.contactId === contactId && x.dealId), 'na lista, com o contato e o negócio');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Entrega 3: painel de edição (rascunho, descartar, duplicar e imagens/vídeos das telas).
+// ---------------------------------------------------------------------------
+describe('formulários do CRM: painel de edição', () => {
+  test('rascunho salvo, publicar alterações e descartar', async () => {
+    const f0 = (await admin.post('/api/v1/forms/import', { ...servocar(), form: { name: 'Edição', slug: 'edicao' } })).body;
+    await admin.post(`/api/v1/forms/${f0.id}/publish`);
+    const cfg = JSON.parse(JSON.stringify(f0.config));
+    cfg.questions[1].title = 'Qual é o seu principal objetivo hoje?';
+    const r = await admin.req('PUT', `/api/v1/forms/${f0.id}`, { config: cfg });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.hasDraftChanges, true, 'rascunho diferente do publicado');
+    assert.equal(r.body.published.questions[1].title, 'Qual é o seu principal objetivo?', 'o público continua vendo a versão publicada');
+    const d = await admin.post(`/api/v1/forms/${f0.id}/discard`);
+    assert.equal(d.status, 200);
+    assert.equal(d.body.hasDraftChanges, false);
+    assert.equal(d.body.config.questions[1].title, 'Qual é o seu principal objetivo?');
+    const bad = await admin.req('PUT', `/api/v1/forms/${f0.id}`, { config: { semPerguntas: true } });
+    assert.equal(bad.status, 422);
+  });
+
+  test('duplicar leva a configuração e o destino no CRM (sem link curto e sem token)', async () => {
+    const src = (await admin.get('/api/v1/forms')).body.items.find((x: any) => x.slug === 'destino-crm');
+    const r = await admin.post(`/api/v1/forms/${src.id}/duplicate`);
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.name, 'Destino CRM (cópia)');
+    assert.equal(r.body.status, 'draft');
+    assert.equal(r.body.shortSlug, null);
+    assert.equal(r.body.calendlyConfigured, false);
+    assert.ok(r.body.crm.pipelineId, 'destino no CRM copiado');
+    assert.equal(r.body.config.questions.length, 9);
+  });
+
+  test('imagens e vídeos das telas: endereço público, sem SVG', async () => {
+    const f0 = (await admin.get('/api/v1/forms')).body.items[0];
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const up = await admin.upload(`/api/v1/forms/${f0.id}/uploads`, 'foto.png', png, 'image/png');
+    assert.equal(up.status, 201, JSON.stringify(up.body));
+    assert.match(up.body.url, /\/api\/v1\/files\/download\/[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+    const got = await app.inject({ method: 'GET', url: new URL(up.body.url).pathname });
+    assert.equal(got.statusCode, 200, 'abre sem login (página pública do formulário)');
+    assert.match(String(got.headers['content-type']), /image\/png/);
+    const svg = await admin.upload(`/api/v1/forms/${f0.id}/uploads`, 'logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', 'image/svg+xml');
+    assert.equal(svg.status, 422, 'SVG não entra');
+    assert.equal((await sales.upload(`/api/v1/forms/${f0.id}/uploads`, 'foto.png', png, 'image/png')).status, 403);
   });
 });
