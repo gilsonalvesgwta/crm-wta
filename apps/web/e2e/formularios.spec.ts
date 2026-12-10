@@ -23,8 +23,30 @@ test('formulários do CRM: importar do WTA Forms, publicar, responder e ver a re
 
   await page.getByRole('link', { name: 'Consultoria de Consórcio — Servocar' }).click();
   await expect(page.getByText('Rascunho', { exact: true })).toBeVisible();
+
+  // Editor: muda a pergunta, o rascunho é salvo sozinho e a pré-visualização mostra na hora.
+  const preview = page.frameLocator('iframe[title="Pré-visualização do formulário"]');
+  await expect(preview.getByRole('heading', { name: /Sua estratégia personalizada/ })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Perguntas do formulário' }).getByRole('button', { name: /Qual é o seu principal objetivo/ }).click();
+  const title = page.getByLabel('Pergunta', { exact: true });
+  await title.fill('Qual é o seu principal objetivo hoje?');
+  await expect(page.getByText('Rascunho salvo')).toBeVisible();
+  await expect(preview.getByRole('heading', { name: 'Qual é o seu principal objetivo hoje?' })).toBeVisible();
+  await page.waitForTimeout(900); // animação da tela na pré-visualização
+  await expectAccessible(page);
+  await shot(page, '63-formulario-editor');
+  await page.getByRole('tab', { name: 'Qualificação' }).click();
+  await expect(page.getByRole('region', { name: 'Simulador' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Telas finais' }).click();
+  await expect(page.getByRole('navigation', { name: 'Telas finais' })).toContainText('Agendamento (qualificado)');
+  await page.getByRole('tab', { name: 'Design' }).click();
+  await expect(page.getByRole('button', { name: /Noite dourada/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(900);
+  await expectAccessible(page);
+
   await page.getByRole('button', { name: 'Publicar', exact: true }).click();
   await expect(page.getByText('No ar', { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Compartilhar' }).click();
   const link = (await page.locator('code').first().innerText()).trim();
   expect(link).toMatch(/^https:\/\/f\.wtatech\.com\.br\/[a-z0-9-]+\/consultoria-consorcio$/);
   await expectAccessible(page);
@@ -46,13 +68,13 @@ test('formulários do CRM: importar do WTA Forms, publicar, responder e ver a re
   await expectAccessible(p);
   await shot(p, '62-formulario-publico');
   await p.getByRole('button', { name: /Continuar/ }).click();
-  await expect(p.getByRole('heading', { name: 'Qual é o seu principal objetivo?' })).toBeVisible();
+  await expect(p.getByRole('heading', { name: 'Qual é o seu principal objetivo hoje?' })).toBeVisible();
   await p.getByRole('radio', { name: /Comprar meu imóvel/ }).click();
   await expect(p.getByRole('heading', { name: 'Em quanto tempo pretende começar?' })).toBeVisible();
   await visitor.close();
 
   // A resposta parcial já está no CRM, com o anúncio de origem.
-  await page.getByRole('button', { name: 'Atualizar' }).click();
+  await page.getByRole('tab', { name: 'Respostas' }).click();
   const row = page.getByRole('row').filter({ hasText: 'Maria Teste' });
   await expect(row).toContainText('Parou no meio');
   await expect(row).toContainText('(48) 98888-7777');

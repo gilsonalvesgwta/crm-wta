@@ -117,7 +117,11 @@ jobs:
           pnpm -r ls --depth 0 > "$SAIDA/1-versoes.txt" 2>&1 || true
 
       - name: Cópias sincronizadas
-        run: diff <(tail -n +2 apps/web/src/lib/theme-build.ts) apps/api/src/domain/theme.ts
+        run: |
+          diff <(tail -n +2 apps/web/src/lib/theme-build.ts) apps/api/src/domain/theme.ts
+          # Motor dos formulários: o mesmo arquivo na API (página pública) e no painel (simulador).
+          diff apps/web/src/lib/forms-engine/engine.ts <(sed "s#from './br.js'#from './br'#" apps/api/src/forms/engine/engine.ts)
+          diff apps/web/src/lib/forms-engine/br.ts apps/api/src/forms/engine/br.ts
 
       - name: Checar tipos
         id: typecheck

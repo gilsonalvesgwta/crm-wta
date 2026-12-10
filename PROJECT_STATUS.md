@@ -10,6 +10,19 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Formulários do CRM, entrega 3: painel de edição (10 dez 2026)
+
+- Tela do formulário com abas **Editar formulário**, **Destino no CRM**, **Compartilhar** (nome, final do link, link curto, parâmetros do Meta, incorporação) e **Respostas**; menu Mais com duplicar, exportar a configuração (JSON, sem tokens e webhooks), descartar alterações não publicadas, tirar do ar e arquivar.
+- Editor (réplica do painel do WTA Forms), com rascunho salvo sozinho e pré-visualização ao vivo (computador/celular) pela mesma página pública:
+  - Perguntas: abertura (selo, título com negrito, texto, aviso de público, foto, bloco de autoridade, botão, tempo), lista com arrastar para reordenar, os 19 tipos, trocar tipo, duplicar, mover, excluir (limpando as regras que usavam a pergunta), opções com pontos e valor, colar várias de uma vez, campos de contato, campo extra, mínimo/máximo, estrelas, NPS, chave no CRM/webhook.
+  - Lógica: lógica rápida por resposta, regras avançadas E/OU com grupos (pontuação e qualificado), destino padrão e "exibir somente se".
+  - Qualificação: regra de lead qualificado, quando disparar, pontuação por resposta, faixas e simulador (pontuação, faixa, qualificado, tela final e caminho, com o mesmo motor).
+  - Telas finais: mensagem, agendamento (Calendly, Google Agenda, outro link) e redirecionar, com condição e prioridade, botões com repasse de dados, avisos condicionais e tela de confirmação com vídeo.
+  - Design: 6 estilos prontos, cores, fontes, cantos, alinhamento, imagem de fundo com escurecimento e desfoque, logotipo, progresso, auto-avanço, voltar, retomar, dica de teclado, textos padrão, compartilhamento (OG) e pausa.
+- Imagens e vídeos das telas enviados ao CRM (`POST /api/v1/forms/{id}/uploads`): só JPG, PNG, WebP, GIF e MP4/WebM (sem SVG), endereço público para a página do formulário.
+- O motor do formulário é o mesmo arquivo no painel (cópia conferida no CI) e na API.
+- `POST /api/v1/forms/{id}/discard` e `/duplicate`. Testes de API (rascunho, descartar, duplicar, envio de imagem, SVG recusado) e ponta a ponta (editar a pergunta e ver na pré-visualização, abas, acessibilidade).
+
 ### Formulários do CRM, entrega 2: destino no CRM, automações, parou no meio e Calendly → Agenda (10 dez 2026)
 
 - **Destino no CRM** (aba no formulário, `PUT /api/v1/forms/{id}/crm`): criar/atualizar o contato quando vira lead (achado pelo WhatsApp em E.164, depois e-mail; contato na lixeira não é reaproveitado; nome já cadastrado não é trocado), negócio no funil/etapa escolhidos (ou o em andamento do contato), responsável fixo ou rodízio, etapas automáticas ao qualificar, não qualificar e agendar (cada uma uma vez), etiquetas por regra (lead, qualificado, não qualificado, agendou, parou no meio, por faixa, com o nome do anúncio) no contato e no negócio, perguntas ligadas a campos do contato/negócio (inclusive listas de opções), nota única atualizada a cada resposta, origem (UTMs, fbclid, ad_id) no contato e no negócio.

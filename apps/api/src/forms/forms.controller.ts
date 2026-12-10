@@ -7,6 +7,8 @@ import { z } from 'zod';
 import type { Actor } from '../access/actor.js';
 import { CurrentActor, ExternalWebhook, Public, Require } from '../access/decorators.js';
 import { parse } from '../http/validate.js';
+import { readUpload } from '../crm/crm.controller.js';
+import { CONFIG, type Config } from '../config.js';
 import { FormsPublicService } from './forms-public.service.js';
 import { FormsService } from './forms.service.js';
 
@@ -35,7 +37,7 @@ const listQuery = z.object({
 /** Formulários de qualificação do CRM (menu Formulários). */
 @Controller('v1/forms')
 export class FormsController {
-  constructor(@Inject(FormsService) private readonly svc: FormsService) {}
+  constructor(@Inject(FormsService) private readonly svc: FormsService, @Inject(CONFIG) private readonly cfg: Config) {}
 
   @Require('integrations:admin', 'tenant')
   @Get()
@@ -72,6 +74,26 @@ export class FormsController {
   updateCrm(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
     const body = parse(crmBody, b);
     return this.svc.updateCrm(a, parse(uuid, id), { crm: body.crm, calendlyToken: body.calendlyToken });
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Post(':id/discard')
+  @HttpCode(200)
+  discard(@CurrentActor() a: Actor, @Param('id') id: string) {
+    return this.svc.discard(a, parse(uuid, id));
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Post(':id/duplicate')
+  duplicate(@CurrentActor() a: Actor, @Param('id') id: string) {
+    return this.svc.duplicate(a, parse(uuid, id));
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Post(':id/uploads')
+  async upload(@CurrentActor() a: Actor, @Param('id') id: string, @Req() req: FastifyRequest) {
+    const f = await readUpload(req, Math.max(this.cfg.UPLOAD_MAX_MB, 25));
+    return this.svc.upload(a, parse(uuid, id), f);
   }
 
   @Require('integrations:admin', 'tenant')

@@ -1,4 +1,4 @@
-/* WTA Forms — runtime do formulário público (portado para o CRM WTA; única mudança: rótulos ligados aos campos, para acessibilidade) */
+/* WTA Forms — runtime do formulário público (portado para o CRM WTA; mudanças: rótulos ligados aos campos, para acessibilidade, e vídeo enviado pelo CRM) */
 (function () {
   'use strict';
   const boot = JSON.parse(document.getElementById('boot').textContent);
@@ -639,7 +639,7 @@
       return `<div class="video${vertical ? ' vertical' : ''}"><iframe src="https://www.youtube-nocookie.com/embed/${m[1]}?rel=0&modestbranding=1&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`;
     }
     if ((m = /vimeo\.com\/(?:video\/)?(\d+)/.exec(url))) return `<div class="video"><iframe src="https://player.vimeo.com/video/${m[1]}?dnt=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`;
-    if (/\.(mp4|webm)(\?|$)/i.test(url) || url.startsWith('/uploads/')) return `<div class="video"><video src="${esc(url)}" controls playsinline preload="metadata"></video></div>`;
+    if (/\.(mp4|webm)(\?|$)/i.test(url) || url.startsWith('/uploads/') || url.includes('/files/download/')) return `<div class="video"><video src="${esc(url)}" controls playsinline preload="metadata"></video></div>`;
     return '';
   }
 

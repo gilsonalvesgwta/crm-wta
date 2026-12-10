@@ -4,6 +4,7 @@ import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
 import { assertWithin } from '../crm/limits.js';
+import { FilesService } from '../crm/files.service.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
 import * as Templates from './engine/templates.js';
@@ -58,6 +59,7 @@ export class FormsService {
     @Inject(CONFIG) private readonly cfg: Config,
     @Inject(FormsPublicService) private readonly pub: FormsPublicService,
     @Inject(FormsCalendlyService) private readonly calendly: FormsCalendlyService,
+    @Inject(FilesService) private readonly files: FilesService,
   ) {}
 
   private async tenantSlug(q: Q): Promise<string> {
@@ -228,6 +230,41 @@ export class FormsService {
         throw bad('fields', 'Escolha campos que existem no CRM.');
       }
     }
+  }
+
+  /** Descarta as alterações do rascunho: volta a ficar igual à versão publicada. */
+  async discard(actor: Actor, id: string) {
+    await this.db.app(tenantCtx(actor), async (q) => {
+      const r = await q.query(`update qual_forms set config = published where id = $1 and published is not null and status <> 'archived'`, [id]);
+      if (!r.rowCount) throw Problem.badRequest('Nada para descartar.', [{ field: 'config', message: 'O formulário ainda não foi publicado.' }]);
+      await audit(q, actor, 'qual_form.discarded', 'qual_form', id);
+    });
+    return this.get(actor, id);
+  }
+
+  /** Cópia do formulário (rascunho), com o destino no CRM; sem respostas, sem link curto e sem token. */
+  async duplicate(actor: Actor, id: string) {
+    const newId = await this.db.app(tenantCtx(actor), async (q) => {
+      const f = (await q.query<any>('select name, slug, config, crm from qual_forms where id = $1 and status <> $2', [id, 'archived'])).rows[0];
+      if (!f) throw Problem.notFound('Formulário não encontrado.');
+      const nid = await this.insert(q, actor, `${f.name} (cópia)`.slice(0, 200), `${f.slug}-copia`, f.config, null);
+      await q.query('update qual_forms set crm = $2 where id = $1', [nid, JSON.stringify(f.crm ?? {})]);
+      return nid;
+    });
+    return this.get(actor, newId);
+  }
+
+  /** Imagem ou vídeo das telas do formulário: endereço público permanente (sem SVG nem HTML). */
+  async upload(actor: Actor, id: string, file: { name: string; data: Buffer }) {
+    return this.db.app(tenantCtx(actor), async (q) => {
+      if (!(await q.query(`select 1 from qual_forms where id = $1 and status <> 'archived'`, [id])).rowCount) throw Problem.notFound('Formulário não encontrado.');
+      const type = await this.files.detectType(file.name, file.data);
+      const image = /^image\/(png|jpeg|webp|gif)$/.test(type);
+      const video = /^video\/(mp4|webm)$/.test(type);
+      if (!image && !video) throw Problem.badRequest('Tipo de arquivo não aceito.', [{ field: 'file', message: 'Envie uma imagem (JPG, PNG, WebP, GIF) ou um vídeo MP4.' }]);
+      const fid = await this.files.storeIn(q, actor, { name: file.name, data: file.data, purpose: 'branding', maxBytes: (image ? 8 : 25) * 1024 * 1024 });
+      return { url: this.files.publicUrl(actor.tenantId!, fid, 10 * 365 * 86_400), contentType: type };
+    });
   }
 
   /** Publica o rascunho: é o que o público passa a ver. */
