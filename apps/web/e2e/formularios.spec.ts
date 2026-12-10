@@ -1,8 +1,13 @@
 import { fileURLToPath } from 'node:url';
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { expectAccessible, loginAdmin, shot } from './util';
 
 test.describe.configure({ mode: 'serial' });
+
+/** As telas do formulário entram com animação (opacidade): espera terminar antes de medir o contraste. */
+async function settled(p: Page) {
+  await p.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+}
 
 // Configuração exportada do WTA Forms (o formulário "Consultoria de Consórcio" que está no ar).
 const EXPORT = fileURLToPath(new URL('../../api/test/fixtures/wta-forms/consultoria-consorcio.json', import.meta.url));
@@ -30,12 +35,14 @@ test('formulários do CRM: importar do WTA Forms, publicar, responder e ver a re
   const p = await visitor.newPage();
   await p.goto(`/api/p/page${new URL(link).pathname}?utm_source=facebook&utm_content=P2-A`);
   await expect(p.getByRole('heading', { name: /Sua estratégia personalizada/ })).toBeVisible();
+  await settled(p);
   await expectAccessible(p);
   await p.getByRole('button', { name: /Montar minha estratégia patrimonial/ }).click();
   await expect(p.getByRole('heading', { name: 'Para começar, como podemos falar com você?' })).toBeVisible();
   await p.getByLabel('Nome completo').fill('Maria Teste');
   await p.getByLabel('WhatsApp com DDD').fill('+55 (48) 98888-7777');
   await expect(p.getByLabel('WhatsApp com DDD')).toHaveValue('(48) 98888-7777');
+  await settled(p);
   await expectAccessible(p);
   await shot(p, '62-formulario-publico');
   await p.getByRole('button', { name: /Continuar/ }).click();
