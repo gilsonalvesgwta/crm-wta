@@ -1,9 +1,9 @@
 Creating network crmwta_interna
+Creating service crmwta_migrate
 Creating service crmwta_api
 Creating service crmwta_web
 Creating service crmwta_backup
 Creating service crmwta_db
-Creating service crmwta_migrate
 aguardando os serviços...
 crmwta_api 1/1
 crmwta_backup 1/1
@@ -12,8 +12,8 @@ crmwta_migrate 0/1
 crmwta_web 1/1
 traefik-teste 1/1
 docker 28.0.4 (API 1.48, mínima 1.24)
-traefik-teste.1.ukinrbcb574r@runnervmhf5zu    | [90m2026-12-10T12:58:26Z[0m [31mERR[0m [1mUnable to obtain ACME certificate for domains[0m [36merror=[0m[31m[1m"cannot get ACME client get directory at 'https://127.0.0.1:1/dir': Get \"https://127.0.0.1:1/dir\": dial tcp 127.0.0.1:1: connect: connection refused"[0m[0m [36mACME CA=[0mhttps://127.0.0.1:1/dir [36macmeCA=[0mhttps://127.0.0.1:1/dir [36mdomains=[0m["f.wtatech.com.br"] [36mproviderName=[0mletsencryptresolver.acme [36mrouterName=[0mcrmwta-formularios@docker [36mrule=[0mHost(`f.wtatech.com.br`)
-traefik-teste.1.ukinrbcb574r@runnervmhf5zu    | [90m2026-12-10T12:58:26Z[0m [31mERR[0m [1mUnable to obtain ACME certificate for domains[0m [36merror=[0m[31m[1m"cannot get ACME client get directory at 'https://127.0.0.1:1/dir': Get \"https://127.0.0.1:1/dir\": dial tcp 127.0.0.1:1: connect: connection refused"[0m[0m [36mACME CA=[0mhttps://127.0.0.1:1/dir [36macmeCA=[0mhttps://127.0.0.1:1/dir [36mdomains=[0m["crm.teste.localhost"] [36mproviderName=[0mletsencryptresolver.acme [36mrouterName=[0mcrmwta-api@docker [36mrule=[0m"Host(`crm.teste.localhost`) && PathPrefix(`/api`)"
+traefik-teste.1.jdqr6z5b0gxv@runnervmhf5zu    | [90m2026-12-10T14:58:28Z[0m [31mERR[0m [1mUnable to obtain ACME certificate for domains[0m [36merror=[0m[31m[1m"cannot get ACME client get directory at 'https://127.0.0.1:1/dir': Get \"https://127.0.0.1:1/dir\": dial tcp 127.0.0.1:1: connect: connection refused"[0m[0m [36mACME CA=[0mhttps://127.0.0.1:1/dir [36macmeCA=[0mhttps://127.0.0.1:1/dir [36mdomains=[0m["crm.teste.localhost"] [36mproviderName=[0mletsencryptresolver.acme [36mrouterName=[0mcrmwta-api@docker [36mrule=[0m"Host(`crm.teste.localhost`) && PathPrefix(`/api`)"
+traefik-teste.1.jdqr6z5b0gxv@runnervmhf5zu    | [90m2026-12-10T14:58:28Z[0m [31mERR[0m [1mUnable to obtain ACME certificate for domains[0m [36merror=[0m[31m[1m"cannot get ACME client get directory at 'https://127.0.0.1:1/dir': Get \"https://127.0.0.1:1/dir\": dial tcp 127.0.0.1:1: connect: connection refused"[0m[0m [36mACME CA=[0mhttps://127.0.0.1:1/dir [36macmeCA=[0mhttps://127.0.0.1:1/dir [36mdomains=[0m["f.wtatech.com.br"] [36mproviderName=[0mletsencryptresolver.acme [36mrouterName=[0mcrmwta-formularios@docker [36mrule=[0mHost(`f.wtatech.com.br`)
 OK   API pronta atrás do Traefik
 OK   interface responde
 OK   login do superadministrador criado na configuração inicial
@@ -25,7 +25,7 @@ OK   arquivo gravado no volume e baixado pelo endereço assinado
 OK   nenhuma porta da stack publicada
 OK   reimplantar não duplica a configuração inicial
 OK   transcrição no servidor funciona (whisper.cpp)
-backup: crm-20261210-095951.dump (608K)
+backup: crm-20261210-115951.dump (608K)
 OK   cópia do banco
 restaurado em crm_restaurado: 44 migrações, 1 empresas
 OK   restauração em banco novo
@@ -47,18 +47,18 @@ OK   serviço db em 1/1
 OK   serviço api em 1/1
 OK   serviço web em 1/1
 OK   serviço backup em 1/1
-migrate| crmwta_migrate.1.0jrgj3si09pz@runnervmhf5zu    | aplicando 0034_importacao_segura
-migrate| crmwta_migrate.1.0jrgj3si09pz@runnervmhf5zu    | aplicando 0035_nomes_whatsapp
-migrate| crmwta_migrate.1.0jrgj3si09pz@runnervmhf5zu    | aplicando 0036_campanha_variacoes
-migrate| crmwta_migrate.1.0jrgj3si09pz@runnervmhf5zu    | aplicando 0037_campanha_varias_etiquetas
-migrate| crmwta_migrate.1.0jrgj3si09pz@runnervmhf5zu    | aplicando 0038_voz_whatsapp_fila
-migrate| crmwta_migrate.1.0jrgj3si09pz@runnervmhf5zu    | aplicando 0039_voz_tentativas_crm
-migrate| crmwta_migrate.1.0jrgj3si09pz@runnervmhf5zu    | aplicando 0040_mover_etapa_em_massa
-migrate| crmwta_migrate.1.0jrgj3si09pz@runnervmhf5zu    | aplicando 0041_formularios
-migrate| crmwta_migrate.1.0jrgj3si09pz@runnervmhf5zu    | aplicando 0042_formularios_por_resposta
-migrate| crmwta_migrate.1.0jrgj3si09pz@runnervmhf5zu    | aplicando 0043_formularios_nativos
-migrate| crmwta_migrate.1.0jrgj3si09pz@runnervmhf5zu    | aplicando 0044_formularios_destino_crm
-migrate| crmwta_migrate.1.0jrgj3si09pz@runnervmhf5zu    | migrações aplicadas agora: 44
-migrate| crmwta_migrate.1.0jrgj3si09pz@runnervmhf5zu    | papel crm_api pronto
-migrate| crmwta_migrate.1.0jrgj3si09pz@runnervmhf5zu    | pronto: empresa c4e15b38-6ffe-4a06-96fc-456a1ca981c3, superadministrador 159084ca-db4b-4203-b899-009e67db4bdd
-migrate| crmwta_migrate.1.0jrgj3si09pz@runnervmhf5zu    | migrate: concluído
+migrate| crmwta_migrate.1.9iammzdxdmtl@runnervmhf5zu    | aplicando 0034_importacao_segura
+migrate| crmwta_migrate.1.9iammzdxdmtl@runnervmhf5zu    | aplicando 0035_nomes_whatsapp
+migrate| crmwta_migrate.1.9iammzdxdmtl@runnervmhf5zu    | aplicando 0036_campanha_variacoes
+migrate| crmwta_migrate.1.9iammzdxdmtl@runnervmhf5zu    | aplicando 0037_campanha_varias_etiquetas
+migrate| crmwta_migrate.1.9iammzdxdmtl@runnervmhf5zu    | aplicando 0038_voz_whatsapp_fila
+migrate| crmwta_migrate.1.9iammzdxdmtl@runnervmhf5zu    | aplicando 0039_voz_tentativas_crm
+migrate| crmwta_migrate.1.9iammzdxdmtl@runnervmhf5zu    | aplicando 0040_mover_etapa_em_massa
+migrate| crmwta_migrate.1.9iammzdxdmtl@runnervmhf5zu    | aplicando 0041_formularios
+migrate| crmwta_migrate.1.9iammzdxdmtl@runnervmhf5zu    | aplicando 0042_formularios_por_resposta
+migrate| crmwta_migrate.1.9iammzdxdmtl@runnervmhf5zu    | aplicando 0043_formularios_nativos
+migrate| crmwta_migrate.1.9iammzdxdmtl@runnervmhf5zu    | aplicando 0044_formularios_destino_crm
+migrate| crmwta_migrate.1.9iammzdxdmtl@runnervmhf5zu    | migrações aplicadas agora: 44
+migrate| crmwta_migrate.1.9iammzdxdmtl@runnervmhf5zu    | papel crm_api pronto
+migrate| crmwta_migrate.1.9iammzdxdmtl@runnervmhf5zu    | pronto: empresa dab8b965-07df-4517-a3ee-3eaf76519d18, superadministrador 6f133bb7-1372-4067-b1cb-803d670f7e16
+migrate| crmwta_migrate.1.9iammzdxdmtl@runnervmhf5zu    | migrate: concluído
