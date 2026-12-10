@@ -183,22 +183,27 @@ export class FormsService {
       throw Problem.badRequest('Confira o destino no CRM.', parsed.error.issues.map((i) => ({ field: `crm.${i.path.join('.')}`, message: i.message })));
     }
     const crm = parsed.data;
+    // O token do Calendly é opcional: token recusado não impede salvar o resto (só não é guardado).
     let calendly: { ok: boolean; name: string | null } | null = null;
-    if (body.calendlyToken) {
-      calendly = await this.calendly.check(body.calendlyToken.trim());
-      if (!calendly.ok) throw Problem.badRequest('Token do Calendly inválido.', [{ field: 'calendlyToken', message: 'O Calendly não aceitou este token. Gere outro em Integrações › API e webhooks.' }]);
+    let token = body.calendlyToken;
+    if (token) {
+      calendly = await this.calendly.check(token.trim());
+      if (!calendly.ok) token = undefined;
     }
     await this.db.app(tenantCtx(actor), async (q) => {
       const cur = (await q.query<{ id: string }>('select id from qual_forms where id = $1 and status <> $2 for update', [id, 'archived'])).rows[0];
       if (!cur) throw Problem.notFound('Formulário não encontrado.');
       await this.checkCrm(q, crm);
       await q.query('update qual_forms set crm = $2 where id = $1', [id, JSON.stringify(crm)]);
-      if (body.calendlyToken !== undefined) {
-        await q.query('update qual_forms set secrets = $2 where id = $1', [id, body.calendlyToken ? this.calendly.seal(id, { calendlyToken: body.calendlyToken }) : null]);
+      if (token !== undefined) {
+        await q.query('update qual_forms set secrets = $2 where id = $1', [id, token ? this.calendly.seal(id, { calendlyToken: token }) : null]);
       }
-      await audit(q, actor, 'qual_form.crm_updated', 'qual_form', id, { calendly: body.calendlyToken === undefined ? 'mantido' : body.calendlyToken ? 'definido' : 'removido' });
+      await audit(q, actor, 'qual_form.crm_updated', 'qual_form', id, { calendly: token === undefined ? 'mantido' : token ? 'definido' : 'removido' });
     });
-    return { ...(await this.get(actor, id)), calendlyAccount: calendly?.name ?? null };
+    return {
+      ...(await this.get(actor, id)), calendlyAccount: calendly?.ok ? calendly.name : null,
+      calendlyError: calendly && !calendly.ok ? 'O Calendly não aceitou este token, então ele não foi guardado. O resto do destino foi salvo.' : null,
+    };
   }
 
   /** Funil, etapas (em andamento, do mesmo funil), pessoas ativas, etiquetas e campos existentes. */

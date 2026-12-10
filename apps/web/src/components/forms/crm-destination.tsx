@@ -43,6 +43,7 @@ export function CrmDestination({ form, onSaved }: { form: QualForm; onSaved: (f:
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  const [warn, setWarn] = useState<string | null>(null);
   const set = (p: Partial<CrmConfig>) => setD({ ...d, ...p });
   const cfg = form.published ?? form.config;
   const pipe = (pipelines ?? []).find((p) => p.id === d.pipelineId);
@@ -61,6 +62,7 @@ export function CrmDestination({ form, onSaved }: { form: QualForm; onSaved: (f:
     setBusy(true);
     setErr(null);
     setOk(null);
+    setWarn(null);
     try {
       const body: Record<string, unknown> = { crm: d };
       if (token.trim()) body.calendlyToken = token.trim();
@@ -70,6 +72,7 @@ export function CrmDestination({ form, onSaved }: { form: QualForm; onSaved: (f:
       setToken('');
       setClearToken(false);
       setOk(r.calendlyAccount ? `Salvo. Calendly conectado (${r.calendlyAccount}).` : 'Salvo. Vale para as próximas respostas.');
+      setWarn(r.calendlyError ?? null);
     } catch (x) { setErr(x instanceof ApiError ? x : null); } finally { setBusy(false); }
   }
 
@@ -85,6 +88,7 @@ export function CrmDestination({ form, onSaved }: { form: QualForm; onSaved: (f:
       <form onSubmit={save} className="flex flex-col gap-4">
         {err ? <Alert tone="error">{err.title} {err.errors.map((x) => x.message).join(' ')}</Alert> : null}
         {ok ? <Alert tone="success">{ok}</Alert> : null}
+        {warn ? <Alert tone="warning">{warn}</Alert> : null}
 
         <Section title="Contato e negócio">
           <Check checked={d.createContact} onChange={(v) => set({ createContact: v })}>
@@ -189,8 +193,13 @@ export function CrmDestination({ form, onSaved }: { form: QualForm; onSaved: (f:
             Com o token do Calendly, cada reunião marcada vira um compromisso na Agenda do responsável, ligado ao contato e ao negócio.
             Remarcações e cancelamentos no Calendly também atualizam a Agenda. Gere o token no Calendly em Integrações › API e webhooks.
           </p>
-          <Field label="Token do Calendly" type="password" autoComplete="off" value={token} onChange={(e) => { setToken(e.target.value); setClearToken(false); }}
-            placeholder={form.calendlyConfigured ? 'Configurado (deixe em branco para manter)' : 'Cole o token pessoal'} error={err?.fieldError('calendlyToken')} />
+          <p className="text-[13px] text-muted">
+            Opcional. Sem o token, tudo funciona igual: a pessoa agenda no Calendly, o negócio muda para a etapa de agendado e ganha a etiqueta; só o compromisso não entra sozinho na Agenda do CRM.
+          </p>
+          {/* Campo de texto (não de senha): o navegador não preenche aqui a senha salva do CRM. */}
+          <Field label="Token do Calendly (opcional)" type="text" autoComplete="off" spellCheck={false} name="calendly-token" data-1p-ignore data-lpignore="true"
+            value={token} onChange={(e) => { setToken(e.target.value); setClearToken(false); }}
+            placeholder={form.calendlyConfigured ? 'Configurado (deixe em branco para manter)' : 'Cole aqui o token pessoal, se tiver'} error={err?.fieldError('calendlyToken')} />
           {form.calendlyConfigured ? (
             <Check checked={clearToken} onChange={setClearToken}>Desconectar o Calendly (apagar o token)</Check>
           ) : null}

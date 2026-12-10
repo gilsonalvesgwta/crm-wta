@@ -498,11 +498,17 @@ describe('formulários do CRM: destino no CRM', () => {
     };
     assert.equal((await sales.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm })).status, 403);
     assert.equal((await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm: { ...crm, stageId: st['Ganho'] } })).status, 422, 'etapa de ganho não serve');
-    assert.equal((await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm, calendlyToken: 'tok-errado' })).status, 422, 'token conferido no Calendly');
+    const wrong = await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm, calendlyToken: 'tok-errado' });
+    assert.equal(wrong.status, 200, 'token recusado não impede salvar o destino');
+    assert.equal(wrong.body.calendlyConfigured, false, 'token recusado não é guardado');
+    assert.match(wrong.body.calendlyError, /não aceitou/);
+    assert.equal(wrong.body.crm.pipelineId, pipelineId);
+    assert.equal((await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm })).status, 200, 'sem token: salva normalmente');
     const r = await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm, calendlyToken: 'tok-ok' });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.calendlyConfigured, true);
     assert.equal(r.body.calendlyAccount, 'Rhus Moreira');
+    assert.equal(r.body.calendlyError, null);
     assert.equal(r.body.crm.stages.scheduled, st['Reunião agendada']);
     assert.ok(!JSON.stringify(r.body).includes('tok-ok'), 'o token não volta para a tela');
     const secret = (await q1('select secrets from qual_forms where id = $1', [form.id]))[0].secrets as Buffer;
