@@ -12,8 +12,8 @@ crmwta_migrate 0/1
 crmwta_web 1/1
 traefik-teste 1/1
 docker 29.4.2 (API 1.54, mínima 1.40)
-traefik-teste.1.cmocg3bvpes5@runnervm5g69j    | [90m2026-12-10T12:59:07Z[0m [31mERR[0m [1mUnable to obtain ACME certificate for domains[0m [36merror=[0m[31m[1m"cannot get ACME client get directory at 'https://127.0.0.1:1/dir': Get \"https://127.0.0.1:1/dir\": dial tcp 127.0.0.1:1: connect: connection refused"[0m[0m [36mACME CA=[0mhttps://127.0.0.1:1/dir [36macmeCA=[0mhttps://127.0.0.1:1/dir [36mdomains=[0m["crm.teste.localhost"] [36mproviderName=[0mletsencryptresolver.acme [36mrouterName=[0mcrmwta-web@docker [36mrule=[0mHost(`crm.teste.localhost`)
-traefik-teste.1.cmocg3bvpes5@runnervm5g69j    | [90m2026-12-10T12:59:07Z[0m [31mERR[0m [1mUnable to obtain ACME certificate for domains[0m [36merror=[0m[31m[1m"cannot get ACME client get directory at 'https://127.0.0.1:1/dir': Get \"https://127.0.0.1:1/dir\": dial tcp 127.0.0.1:1: connect: connection refused"[0m[0m [36mACME CA=[0mhttps://127.0.0.1:1/dir [36macmeCA=[0mhttps://127.0.0.1:1/dir [36mdomains=[0m["f.wtatech.com.br"] [36mproviderName=[0mletsencryptresolver.acme [36mrouterName=[0mcrmwta-formularios@docker [36mrule=[0mHost(`f.wtatech.com.br`)
+traefik-teste.1.mtxzi1fslm61@runnervmr193z    | [90m2026-12-10T14:59:17Z[0m [31mERR[0m [1mUnable to obtain ACME certificate for domains[0m [36merror=[0m[31m[1m"cannot get ACME client get directory at 'https://127.0.0.1:1/dir': Get \"https://127.0.0.1:1/dir\": dial tcp 127.0.0.1:1: connect: connection refused"[0m[0m [36mACME CA=[0mhttps://127.0.0.1:1/dir [36macmeCA=[0mhttps://127.0.0.1:1/dir [36mdomains=[0m["crm.teste.localhost"] [36mproviderName=[0mletsencryptresolver.acme [36mrouterName=[0mcrmwta-web@docker [36mrule=[0mHost(`crm.teste.localhost`)
+traefik-teste.1.mtxzi1fslm61@runnervmr193z    | [90m2026-12-10T14:59:17Z[0m [31mERR[0m [1mUnable to obtain ACME certificate for domains[0m [36merror=[0m[31m[1m"cannot get ACME client get directory at 'https://127.0.0.1:1/dir': Get \"https://127.0.0.1:1/dir\": dial tcp 127.0.0.1:1: connect: connection refused"[0m[0m [36mACME CA=[0mhttps://127.0.0.1:1/dir [36macmeCA=[0mhttps://127.0.0.1:1/dir [36mdomains=[0m["f.wtatech.com.br"] [36mproviderName=[0mletsencryptresolver.acme [36mrouterName=[0mcrmwta-formularios@docker [36mrule=[0mHost(`f.wtatech.com.br`)
 OK   API pronta atrás do Traefik
 OK   interface responde
 OK   login do superadministrador criado na configuração inicial
@@ -25,7 +25,7 @@ OK   arquivo gravado no volume e baixado pelo endereço assinado
 OK   nenhuma porta da stack publicada
 OK   reimplantar não duplica a configuração inicial
 OK   transcrição no servidor funciona (whisper.cpp)
-backup: crm-20261210-095958.dump (608K)
+backup: crm-20261210-120020.dump (608K)
 OK   cópia do banco
 restaurado em crm_restaurado: 44 migrações, 1 empresas
 OK   restauração em banco novo
@@ -47,18 +47,18 @@ OK   serviço db em 1/1
 OK   serviço api em 1/1
 OK   serviço web em 1/1
 OK   serviço backup em 1/1
-migrate| crmwta_migrate.1.paurubm44zp4@runnervm5g69j    | aplicando 0034_importacao_segura
-migrate| crmwta_migrate.1.paurubm44zp4@runnervm5g69j    | aplicando 0035_nomes_whatsapp
-migrate| crmwta_migrate.1.paurubm44zp4@runnervm5g69j    | aplicando 0036_campanha_variacoes
-migrate| crmwta_migrate.1.paurubm44zp4@runnervm5g69j    | aplicando 0037_campanha_varias_etiquetas
-migrate| crmwta_migrate.1.paurubm44zp4@runnervm5g69j    | aplicando 0038_voz_whatsapp_fila
-migrate| crmwta_migrate.1.paurubm44zp4@runnervm5g69j    | aplicando 0039_voz_tentativas_crm
-migrate| crmwta_migrate.1.paurubm44zp4@runnervm5g69j    | aplicando 0040_mover_etapa_em_massa
-migrate| crmwta_migrate.1.paurubm44zp4@runnervm5g69j    | aplicando 0041_formularios
-migrate| crmwta_migrate.1.paurubm44zp4@runnervm5g69j    | aplicando 0042_formularios_por_resposta
-migrate| crmwta_migrate.1.paurubm44zp4@runnervm5g69j    | aplicando 0043_formularios_nativos
-migrate| crmwta_migrate.1.paurubm44zp4@runnervm5g69j    | aplicando 0044_formularios_destino_crm
-migrate| crmwta_migrate.1.paurubm44zp4@runnervm5g69j    | migrações aplicadas agora: 44
-migrate| crmwta_migrate.1.paurubm44zp4@runnervm5g69j    | papel crm_api pronto
-migrate| crmwta_migrate.1.paurubm44zp4@runnervm5g69j    | pronto: empresa 65f0ab76-ad83-4a1a-ba55-20f4fba02192, superadministrador d435c32a-4072-4471-8be5-5a44c6146867
-migrate| crmwta_migrate.1.paurubm44zp4@runnervm5g69j    | migrate: concluído
+migrate| crmwta_migrate.1.wwqd0o2mu29z@runnervmr193z    | aplicando 0034_importacao_segura
+migrate| crmwta_migrate.1.wwqd0o2mu29z@runnervmr193z    | aplicando 0035_nomes_whatsapp
+migrate| crmwta_migrate.1.wwqd0o2mu29z@runnervmr193z    | aplicando 0036_campanha_variacoes
+migrate| crmwta_migrate.1.wwqd0o2mu29z@runnervmr193z    | aplicando 0037_campanha_varias_etiquetas
+migrate| crmwta_migrate.1.wwqd0o2mu29z@runnervmr193z    | aplicando 0038_voz_whatsapp_fila
+migrate| crmwta_migrate.1.wwqd0o2mu29z@runnervmr193z    | aplicando 0039_voz_tentativas_crm
+migrate| crmwta_migrate.1.wwqd0o2mu29z@runnervmr193z    | aplicando 0040_mover_etapa_em_massa
+migrate| crmwta_migrate.1.wwqd0o2mu29z@runnervmr193z    | aplicando 0041_formularios
+migrate| crmwta_migrate.1.wwqd0o2mu29z@runnervmr193z    | aplicando 0042_formularios_por_resposta
+migrate| crmwta_migrate.1.wwqd0o2mu29z@runnervmr193z    | aplicando 0043_formularios_nativos
+migrate| crmwta_migrate.1.wwqd0o2mu29z@runnervmr193z    | aplicando 0044_formularios_destino_crm
+migrate| crmwta_migrate.1.wwqd0o2mu29z@runnervmr193z    | migrações aplicadas agora: 44
+migrate| crmwta_migrate.1.wwqd0o2mu29z@runnervmr193z    | papel crm_api pronto
+migrate| crmwta_migrate.1.wwqd0o2mu29z@runnervmr193z    | pronto: empresa e904694a-de9a-46a8-aecc-99e6fd2de6c1, superadministrador 46e1946f-2995-4692-b56e-764ab90e165e
+migrate| crmwta_migrate.1.wwqd0o2mu29z@runnervmr193z    | migrate: concluído
