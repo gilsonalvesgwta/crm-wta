@@ -93,7 +93,8 @@ export class FormsResponsesService {
            from qual_form_responses r where r.form_id = $1 and ${base.sql}`, [id, ...base.params])).rows[0];
       const rows = (await q.query<any>(
         `select r.id, r.status, r.name, r.email, r.phone, r.phone_e164, r.state, r.score, r.classification, r.is_lead, r.is_qualified,
-                r.last_question_id, r.scheduled_at, r.created_at, r.updated_at, r.completed_at, r.contact_id, r.deal_id, r.path,
+                r.last_question_id, r.scheduled_at, r.created_at, r.updated_at, r.completed_at, r.contact_id, r.deal_id,
+                greatest(jsonb_array_length(r.path), (select count(*) from jsonb_object_keys(r.answers) k where k not like '%:extra'))::int as steps,
                 r.tracking ->> 'utm_content' as utm_content, r.tracking ->> 'utm_campaign' as utm_campaign
            from qual_form_responses r where r.form_id = $1 and ${w.sql}
           order by r.created_at desc limit ${opts.limit} offset ${opts.offset}`, [id, ...w.params])).rows;
@@ -106,7 +107,7 @@ export class FormsResponsesService {
           classification: r.classification, isLead: r.is_lead, isQualified: r.is_qualified, lastQuestion: r.last_question_id ? qs.get(r.last_question_id) ?? null : null,
           scheduledAt: r.scheduled_at, createdAt: r.created_at, updatedAt: r.updated_at, completedAt: r.completed_at,
           contactId: r.contact_id, dealId: r.deal_id, utmContent: r.utm_content, utmCampaign: r.utm_campaign,
-          progress: r.status === 'completed' ? 100 : Math.min(99, Math.round(((Array.isArray(r.path) ? r.path.length : 0) / nQ) * 100)),
+          progress: r.status === 'completed' ? 100 : Math.min(99, Math.round((r.steps / nQ) * 100)),
         })),
       };
     });

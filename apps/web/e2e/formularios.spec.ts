@@ -101,7 +101,7 @@ test('formulários do CRM: importar do WTA Forms, publicar, responder e ver a re
   await expect(page.getByRole('link', { name: /Exportar planilha/ })).toHaveAttribute('href', /export\.csv\?filter=all/);
   await page.getByRole('tab', { name: 'Análise' }).click();
   await expect(page.getByRole('heading', { name: 'Funil por pergunta' })).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'P2-A' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'P2-A', exact: true })).toBeVisible();
   await expectAccessible(page);
   await shot(page, '66-formulario-analise');
 });
