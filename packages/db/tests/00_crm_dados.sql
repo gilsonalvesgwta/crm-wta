@@ -140,6 +140,8 @@ begin
   -- Pós-venda: configuração e a situação de um negócio.
   insert into aftersale_settings (tenant_id, enabled, alert_text, customer_text, updated_by) values (p_tenant, false, 'Aviso', 'Mensagem', p_member);
   insert into lead_forms (tenant_id, name, created_by) values (p_tenant, 'Formulário do site', p_member);
+  insert into lead_form_responses (tenant_id, form_id, response_key, contact_id)
+  values (p_tenant, (select id from lead_forms where tenant_id = p_tenant limit 1), 'resp-1', t.id(p_tenant, 2));
   insert into deal_aftersale (tenant_id, deal_id, notified_count) values (p_tenant, (select id from deals where tenant_id = p_tenant limit 1), 1);
   insert into kpi_exclusions (tenant_id, kind, record_id, created_by) values (p_tenant, 'contact', t.id(p_tenant, 2), p_member);
   insert into kpi_funnels (id, tenant_id, name, tag_ids, manual_prospecting, created_by)

@@ -10,6 +10,14 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Formulário que envia a resposta aos poucos: sem contato, negócio ou nota repetidos (10 dez 2026)
+
+- O WTA Forms passou a mandar um aviso a cada pergunta (`lead.created`, `lead.updated`, `lead.qualified`, `response.completed`…), todos com o mesmo `response_id`. O primeiro aviso cria contato, negócio e nota; os seguintes atualizam esses mesmos registros (migração 0042, `lead_form_responses`, só cria tabela).
+- A nota é reescrita com tudo o que foi respondido até ali, mais classificação, pontuação, qualificado, reunião e situação ("Respondendo", "Concluiu o formulário", "Parou de responder"). E-mail que chega depois entra no contato.
+- Aviso atrasado com menos respostas não volta a nota para trás; avisos simultâneos (qualificado + concluído) passam um de cada vez.
+- Limite por resposta (30/min) em vez de por IP para esses envios (vêm todos do servidor do formulário); 300/min por formulário. "Recebidos" conta respostas, não avisos.
+- Teste da API com o formato real do WTA Forms (6 avisos, 2 simultâneos e 1 atrasado: 1 contato, 1 negócio, 1 nota). Banco: 647 verificações.
+
 ### Formulários externos direto no CRM, sem chave e sem n8n (03 dez 2026)
 
 - **Configurações › Formulários**: cada formulário ganha um endereço exclusivo para colar no webhook da ferramenta (Elementor, WordPress, Typeform, Tally, Jotform) ou no `action` de um formulário HTML. Funil e etapa do negócio (ou só o contato), responsável, etiquetas, título do negócio com `{{nome}}`, página de obrigado, pausar, "Novo endereço" (o anterior para de valer) e excluir.

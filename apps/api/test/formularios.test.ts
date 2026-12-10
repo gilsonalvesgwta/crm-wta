@@ -2,7 +2,7 @@ import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { base32Decode, totpAt } from '../src/domain/totp.js';
-import { extractLeadForm, leadFormNote } from '../src/domain/lead-form.js';
+import { extractLeadForm, leadFormNote, leadFormResponseKey } from '../src/domain/lead-form.js';
 import { Browser, createDatabase, createUser, dropDatabase, startApi, type Fixture } from './helpers.js';
 
 let f: Fixture;
@@ -28,6 +28,27 @@ async function login(email: string, mfa: boolean): Promise<Browser> {
 /** Envio como a ferramenta do formulário faria (sem cookie, sem cabeçalho do CRM). */
 async function send(url: string, payload: string, contentType: string, extra: Record<string, string> = {}, from = '203.0.113.10') {
   return app.inject({ method: 'POST', url: new URL(url).pathname, payload, remoteAddress: from, headers: { 'content-type': contentType, ...extra } });
+}
+
+/** Aviso do WTA Forms (mesmo formato do formulário real), com as primeiras `n` respostas. */
+function wta(event: string, n: number, extra: Record<string, unknown> = {}) {
+  const qs = [
+    { id: 'q1', key: 'contato', question: 'Seu contato', answer: 'Paula Lima, (48) 98888-7777', value: { name: 'Paula Lima', phone: '+5548988887777' } },
+    { id: 'q2', key: 'objetivo', question: 'Qual seu objetivo?', answer: 'Imóvel', value: 'imovel', points: 10 },
+    { id: 'q3', key: 'renda', question: 'Renda mensal', answer: 'Outro', value: 'outro', extra: 'R$ 9 mil' },
+    { id: 'q4', key: 'prazo', question: 'Quando pretende comprar?', answer: 'Em até 6 meses', value: '6m' },
+  ].slice(0, n + 1);
+  return {
+    event, event_id: `${event}-${n}`, sent_at: new Date().toISOString(), form_id: 'frm1', form_name: 'Consultoria', form_slug: 'consultoria',
+    response_id: 'resp-paula', status: 'in_progress', is_lead: true, is_qualified: false, qualification_status: 'nao_qualificado', score: 0,
+    classification: null, ending: null, completed: false, name: 'Paula Lima', first_name: 'Paula', email: '', phone: '(48) 98888-7777',
+    phone_e164: '+5548988887777', whatsapp: '5548988887777', state: '', answers: Object.fromEntries(qs.map((q) => [q.key, q.answer])),
+    answers_list: qs, answers_text: qs.map((q) => `${q.question}: ${q.answer}`).join('\n'),
+    tracking: { utm_source: 'facebook', utm_campaign: 'dezembro', fbclid: 'abc' }, meeting: null, device: 'mobile', os: 'Android', browser: 'Chrome',
+    ip: '203.0.113.5', scheduled: false, created_at: 'x', lead_at: 'x', qualified_at: null, completed_at: null, last_question: qs[qs.length - 1]!.question,
+    utm_source: 'facebook', utm_medium: '', utm_campaign: 'dezembro', utm_content: '', utm_term: '', fbclid: 'abc', gclid: '',
+    ...extra,
+  };
 }
 
 before(async () => {
@@ -83,6 +104,24 @@ describe('formulários: leitura do envio', () => {
     assert.equal(tally.phone, '+55 21 99999-1234');
     assert.deepEqual(tally.answers, [{ label: 'Interesse', value: 'Carro' }]);
   });
+  test('WTA Forms: respostas já formatadas, situação e o identificador da resposta', () => {
+    const body = wta('lead.updated', 2, { classification: 'Morno', score: 30 });
+    const x = extractLeadForm(body);
+    assert.equal(x.name, 'Paula Lima');
+    assert.equal(x.phone, '+5548988887777');
+    assert.equal(x.email, null);
+    assert.equal(x.touch.source, 'facebook');
+    const note = leadFormNote('Consultoria', x);
+    assert.match(note, /Qual seu objetivo\?: Imóvel/);
+    assert.match(note, /Renda mensal: Outro — R\$ 9 mil/);
+    assert.match(note, /Classificação: Morno/);
+    assert.match(note, /Situação: Respondendo/);
+    assert.doesNotMatch(note, /event|response_id|answers_text|fbclid/, 'campos técnicos fora da nota');
+    assert.equal(leadFormResponseKey(body), 'resp-paula');
+    assert.equal(leadFormResponseKey({ form_response: { token: 'tf1', answers: [] } }), 'tf1');
+    assert.equal(leadFormResponseKey({ nome: 'Ana' }), null);
+  });
+
   test('campo isca e e-mail sem nome de campo conhecido', () => {
     assert.equal(extractLeadForm({ nome: 'Robô', _gotcha: 'spam' }).spam, true);
     const x = extractLeadForm({ first_name: 'Ana', last_name: 'Prado', contato: 'ana@cliente.test' });
@@ -139,6 +178,44 @@ describe('formulários: endereço exclusivo, sem chave e sem n8n', () => {
     const notes = (await f.admin.query<{ body: string }>('select body from notes where deal_id = $1 order by created_at', [d[0]!.id])).rows;
     assert.equal(notes.length, 2);
     assert.match(notes[1]!.body, /500 mil/);
+  });
+
+  test('resposta enviada aos poucos (WTA Forms): um contato, um negócio e uma nota atualizada', async () => {
+    let n = 0;
+    const post = (b: unknown) => send(form.url, JSON.stringify(b), 'application/json', {}, `192.0.2.${++n}`);
+    const received = async () => (await admin.get('/api/v1/lead-forms')).body.items[0].receivedCount as number;
+    const before = await received();
+    const count = async (sql: string) => (await f.admin.query<{ n: number }>(sql, [f.tenantA])).rows[0]!.n;
+    const contacts = () => count(`select count(*)::int as n from contacts c join contact_phones p on p.contact_id = c.id where c.tenant_id = $1 and p.e164 = '+5548988887777'`);
+    assert.equal((await post(wta('lead.created', 0))).statusCode, 200);
+    assert.equal(await contacts(), 1, 'contato na hora, só com nome e WhatsApp');
+    const c = (await f.admin.query<{ contact_id: string }>(`select contact_id from contact_phones where e164 = '+5548988887777'`)).rows[0]!.contact_id;
+    const deals = () => count(`select count(*)::int as n from deals where tenant_id = $1 and contact_id = '${c}'`);
+    assert.equal(await deals(), 1);
+    const dealId = (await f.admin.query<{ id: string }>('select id from deals where contact_id = $1', [c])).rows[0]!.id;
+
+    for (const i of [1, 2]) assert.equal((await post(wta('lead.updated', i))).statusCode, 200);
+    // Qualificado e concluído chegam juntos; um aviso antigo chega atrasado.
+    const done = { completed: true, status: 'completed', is_qualified: true, classification: 'Quente', score: 80, email: 'paula@cliente.test' };
+    const [a, b] = await Promise.all([post(wta('lead.qualified', 3, done)), post(wta('response.completed', 3, done))]);
+    assert.equal(a.statusCode, 200, a.body);
+    assert.equal(b.statusCode, 200, b.body);
+    assert.equal((await post(wta('lead.updated', 1))).statusCode, 200);
+
+    assert.equal(await contacts(), 1, 'sem contato repetido');
+    assert.equal(await deals(), 1, 'sem negócio repetido');
+    const notes = (await f.admin.query<{ body: string }>('select body from notes where deal_id = $1', [dealId])).rows;
+    assert.equal(notes.length, 1, 'uma nota só, atualizada');
+    assert.match(notes[0]!.body, /Quando pretende comprar\?: Em até 6 meses/);
+    assert.match(notes[0]!.body, /Lead qualificado: Sim/);
+    assert.match(notes[0]!.body, /Concluiu o formulário/, 'o aviso atrasado não volta a nota para trás');
+    assert.ok((await f.admin.query(`select 1 from contact_emails where contact_id = $1 and email = 'paula@cliente.test'`, [c])).rowCount, 'e-mail que chegou depois entra no contato');
+    assert.equal((await f.admin.query<{ updates: number }>(`select updates from lead_form_responses where response_key = 'resp-paula'`)).rows[0]!.updates, 6);
+    assert.equal(await received(), before + 1, 'conta uma resposta, não cada aviso');
+
+    // Outra pessoa (outra resposta) continua virando outro contato.
+    assert.equal((await post({ ...wta('lead.created', 0), response_id: 'resp-outra', name: 'Rita', phone: '(48) 97777-6666', phone_e164: '+5548977776666' })).statusCode, 200);
+    assert.equal((await f.admin.query(`select 1 from contact_phones where e164 = '+5548977776666'`)).rowCount, 1);
   });
 
   test('formulário HTML enviado pelo navegador: página de obrigado (ou a página escolhida)', async () => {

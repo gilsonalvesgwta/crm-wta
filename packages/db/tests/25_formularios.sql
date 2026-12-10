@@ -25,3 +25,17 @@ select t.ok((select count(*) from app.lead_form_lookup(current_setting('t.lead_f
 reset role;
 update tenants set status = 'active' where id = t.a();
 delete from lead_forms where tenant_id = t.a() and name = 'Página de captura';
+
+-- Resposta enviada aos poucos: um registro por identificador da resposta, por formulário.
+set role crm_app;
+select t.ctx(t.a(), t.ua());
+select t.ok((select count(*) from lead_form_responses) = 1, 'a empresa vê as próprias respostas');
+select t.throws($$insert into lead_form_responses (tenant_id, form_id, response_key)
+  values (t.a(), (select form_id from lead_form_responses limit 1), 'resp-1')$$, '23505', 'o mesmo identificador não se repete no formulário');
+select t.throws($$insert into lead_form_responses (tenant_id, form_id, response_key)
+  values (t.a(), (select form_id from lead_form_responses limit 1), '')$$, '23514', 'identificador obrigatório');
+select t.throws($$insert into lead_form_responses (tenant_id, form_id, response_key)
+  values (t.b(), (select form_id from lead_form_responses limit 1), 'x')$$, '42501', 'não grava resposta de outra empresa');
+select t.ok((select count(*) from lead_form_responses where tenant_id = t.b()) = 0, 'não vê as respostas de outra empresa');
+select t.ctx(null, null);
+reset role;
