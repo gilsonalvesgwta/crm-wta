@@ -1,0 +1,958 @@
+aarch64
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 5.24kB done
+#1 DONE 0.0s
+
+#2 [auth] docker/dockerfile:pull token for registry-1.docker.io
+#2 DONE 0.0s
+
+#3 resolve image config for docker-image://docker.io/docker/dockerfile:1.7
+#3 DONE 0.7s
+
+#4 docker-image://docker.io/docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
+#4 resolve docker.io/docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e done
+#4 sha256:45fc0e793a06559debf1128a8e0a2aef5bd1822e7d98b7412afcc474f04cc4fe 1.26kB / 1.26kB done
+#4 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 0B / 11.24MB 0.1s
+#4 sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e 8.40kB / 8.40kB done
+#4 sha256:c8678869a83fab70232869ba24acc1c0be661f4d65135c0eeacb6a8e78420fdd 482B / 482B done
+#4 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 11.24MB / 11.24MB 0.2s
+#4 sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 11.24MB / 11.24MB 0.2s done
+#4 extracting sha256:6e230fe0035dc5b9d8d5e65513d1f11ae3b25d14362031fb540a4c23bf862933 0.1s done
+#4 DONE 0.4s
+
+#5 [auth] library/node:pull token for registry-1.docker.io
+#5 DONE 0.0s
+
+#6 [internal] load metadata for docker.io/library/node:24-slim
+#6 DONE 0.5s
+
+#7 [internal] load .dockerignore
+#7 transferring context: 156B done
+#7 DONE 0.0s
+
+#8 [internal] load build context
+#8 transferring context: 4.81MB 0.0s done
+#8 DONE 0.1s
+
+#9 [base 1/3] FROM docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#9 resolve docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 done
+#9 sha256:246c292d88e19b37a7b0aaf37ce0981e587d3b3905b4ba89d4b5aba0a46139a8 0B / 51.21MB 0.1s
+#9 sha256:e5c4fe3ef4be7598dfaa8bf671e36639139988dc8ddd9afa2bc83be95fb01546 0B / 1.71MB 0.1s
+#9 sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 3.93kB / 3.93kB done
+#9 sha256:e373d4d34685f44f7e8882ac378dc02e897f0592653dfd0ae70f7a3a6eaf5ef6 1.93kB / 1.93kB done
+#9 sha256:d16a5d246f4fa2cf256d553f791d4c5761e28dbe7029941af29d4f36f9fccac5 6.73kB / 6.73kB done
+#9 sha256:7f1aa0b5c351d0542b2066749ed47608e5873bcdd1fd14f4df6f0a05cac02f8e 0B / 28.14MB 0.1s
+#9 sha256:9f1a07190f7789b122aeeadea082a17594e185e4b6bae305aeebb7c64f9fefbf 3.31kB / 3.31kB 0.1s done
+#9 sha256:246c292d88e19b37a7b0aaf37ce0981e587d3b3905b4ba89d4b5aba0a46139a8 51.21MB / 51.21MB 0.3s
+#9 sha256:e5c4fe3ef4be7598dfaa8bf671e36639139988dc8ddd9afa2bc83be95fb01546 1.71MB / 1.71MB 0.2s done
+#9 sha256:7f1aa0b5c351d0542b2066749ed47608e5873bcdd1fd14f4df6f0a05cac02f8e 22.02MB / 28.14MB 0.3s
+#9 sha256:7f7afea639384f10ff418e38c6883f42c9faa2b2dec9d2f4332170e13dd0ee6a 446B / 446B 0.3s
+#9 sha256:7f1aa0b5c351d0542b2066749ed47608e5873bcdd1fd14f4df6f0a05cac02f8e 28.14MB / 28.14MB 0.4s
+#9 sha256:246c292d88e19b37a7b0aaf37ce0981e587d3b3905b4ba89d4b5aba0a46139a8 51.21MB / 51.21MB 0.6s done
+#9 sha256:7f1aa0b5c351d0542b2066749ed47608e5873bcdd1fd14f4df6f0a05cac02f8e 28.14MB / 28.14MB 0.6s done
+#9 sha256:7f7afea639384f10ff418e38c6883f42c9faa2b2dec9d2f4332170e13dd0ee6a 446B / 446B 0.4s done
+#9 extracting sha256:7f1aa0b5c351d0542b2066749ed47608e5873bcdd1fd14f4df6f0a05cac02f8e 0.1s
+#9 extracting sha256:7f1aa0b5c351d0542b2066749ed47608e5873bcdd1fd14f4df6f0a05cac02f8e 0.9s done
+#9 extracting sha256:9f1a07190f7789b122aeeadea082a17594e185e4b6bae305aeebb7c64f9fefbf
+#9 extracting sha256:9f1a07190f7789b122aeeadea082a17594e185e4b6bae305aeebb7c64f9fefbf done
+#9 extracting sha256:246c292d88e19b37a7b0aaf37ce0981e587d3b3905b4ba89d4b5aba0a46139a8
+#9 extracting sha256:246c292d88e19b37a7b0aaf37ce0981e587d3b3905b4ba89d4b5aba0a46139a8 1.0s done
+#9 extracting sha256:e5c4fe3ef4be7598dfaa8bf671e36639139988dc8ddd9afa2bc83be95fb01546
+#9 extracting sha256:e5c4fe3ef4be7598dfaa8bf671e36639139988dc8ddd9afa2bc83be95fb01546 0.0s done
+#9 extracting sha256:7f7afea639384f10ff418e38c6883f42c9faa2b2dec9d2f4332170e13dd0ee6a done
+#9 DONE 3.8s
+
+#10 [api  2/12] RUN echo "Acquire::Retries "5";" > /etc/apt/apt.conf.d/80-retries && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl     && install -d /usr/share/postgresql-common/pgdg     && curl -fsSL --retry 5 --retry-all-errors --http1.1 -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc     && . /etc/os-release     && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" > /etc/apt/sources.list.d/pgdg.list     && apt-get update && apt-get install -y --no-install-recommends postgresql-client-18 ffmpeg     && apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
+#10 ...
+
+#11 [base 2/3] RUN corepack enable
+#11 DONE 0.2s
+
+#12 [base 3/3] WORKDIR /repo
+#12 DONE 0.0s
+
+#13 [deps 1/4] COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+#13 DONE 0.0s
+
+#14 [deps 2/4] COPY apps/api/package.json apps/api/
+#14 DONE 0.0s
+
+#10 [api  2/12] RUN echo "Acquire::Retries "5";" > /etc/apt/apt.conf.d/80-retries && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl     && install -d /usr/share/postgresql-common/pgdg     && curl -fsSL --retry 5 --retry-all-errors --http1.1 -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc     && . /etc/os-release     && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" > /etc/apt/sources.list.d/pgdg.list     && apt-get update && apt-get install -y --no-install-recommends postgresql-client-18 ffmpeg     && apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
+#10 0.232 Get:1 http://deb.debian.org/debian bookworm InRelease [151 kB]
+#10 0.279 Get:2 http://deb.debian.org/debian bookworm-updates InRelease [55.4 kB]
+#10 0.295 Get:3 http://deb.debian.org/debian-security bookworm-security InRelease [34.8 kB]
+#10 ...
+
+#15 [deps 3/4] COPY apps/web/package.json apps/web/
+#15 DONE 0.0s
+
+#10 [api  2/12] RUN echo "Acquire::Retries "5";" > /etc/apt/apt.conf.d/80-retries && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl     && install -d /usr/share/postgresql-common/pgdg     && curl -fsSL --retry 5 --retry-all-errors --http1.1 -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc     && . /etc/os-release     && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" > /etc/apt/sources.list.d/pgdg.list     && apt-get update && apt-get install -y --no-install-recommends postgresql-client-18 ffmpeg     && apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
+#10 0.351 Get:4 http://deb.debian.org/debian bookworm/main arm64 Packages [8689 kB]
+#10 0.460 Get:5 http://deb.debian.org/debian bookworm-updates/main arm64 Packages [6936 B]
+#10 0.477 Get:6 http://deb.debian.org/debian-security bookworm-security/main arm64 Packages [389 kB]
+#10 1.117 Fetched 9327 kB in 1s (10.1 MB/s)
+#10 1.117 Reading package lists...
+#10 1.565 Reading package lists...
+#10 2.033 Building dependency tree...
+#10 2.189 Reading state information...
+#10 2.356 The following additional packages will be installed:
+#10 2.356   libbrotli1 libcurl4 libgssapi-krb5-2 libk5crypto3 libkeyutils1 libkrb5-3
+#10 2.356   libkrb5support0 libldap-2.5-0 libnghttp2-14 libpsl5 librtmp1 libsasl2-2
+#10 2.357   libsasl2-modules-db libssh2-1 libssl3 openssl
+#10 2.358 Suggested packages:
+#10 2.358   krb5-doc krb5-user
+#10 2.358 Recommended packages:
+#10 2.358   krb5-locales libldap-common publicsuffix libsasl2-modules
+#10 2.430 The following NEW packages will be installed:
+#10 2.431   ca-certificates curl libbrotli1 libcurl4 libgssapi-krb5-2 libk5crypto3
+#10 2.431   libkeyutils1 libkrb5-3 libkrb5support0 libldap-2.5-0 libnghttp2-14 libpsl5
+#10 2.431   librtmp1 libsasl2-2 libsasl2-modules-db libssh2-1 libssl3 openssl
+#10 2.468 0 upgraded, 18 newly installed, 0 to remove and 16 not upgraded.
+#10 2.468 Need to get 5511 kB of archives.
+#10 2.468 After this operation, 15.1 MB of additional disk space will be used.
+#10 2.468 Get:1 http://deb.debian.org/debian-security bookworm-security/main arm64 libssl3 arm64 3.0.22-1~deb12u2 [1829 kB]
+#10 2.536 Get:2 http://deb.debian.org/debian-security bookworm-security/main arm64 openssl arm64 3.0.22-1~deb12u2 [1410 kB]
+#10 2.562 Get:3 http://deb.debian.org/debian-security bookworm-security/main arm64 ca-certificates all 20250419~deb12u2 [161 kB]
+#10 2.565 Get:4 http://deb.debian.org/debian-security bookworm-security/main arm64 libbrotli1 arm64 1.0.9-2+deb12u1 [267 kB]
+#10 2.570 Get:5 http://deb.debian.org/debian bookworm/main arm64 libkrb5support0 arm64 1.20.1-2+deb12u5 [32.6 kB]
+#10 2.571 Get:6 http://deb.debian.org/debian bookworm/main arm64 libk5crypto3 arm64 1.20.1-2+deb12u5 [79.9 kB]
+#10 2.572 Get:7 http://deb.debian.org/debian bookworm/main arm64 libkeyutils1 arm64 1.6.3-2 [8844 B]
+#10 2.580 Get:8 http://deb.debian.org/debian bookworm/main arm64 libkrb5-3 arm64 1.20.1-2+deb12u5 [316 kB]
+#10 2.581 Get:9 http://deb.debian.org/debian bookworm/main arm64 libgssapi-krb5-2 arm64 1.20.1-2+deb12u5 [124 kB]
+#10 2.582 Get:10 http://deb.debian.org/debian-security bookworm-security/main arm64 libsasl2-modules-db arm64 2.1.28+dfsg-10+deb12u1 [21.0 kB]
+#10 2.583 Get:11 http://deb.debian.org/debian-security bookworm-security/main arm64 libsasl2-2 arm64 2.1.28+dfsg-10+deb12u1 [58.3 kB]
+#10 2.585 Get:12 http://deb.debian.org/debian bookworm/main arm64 libldap-2.5-0 arm64 2.5.13+dfsg-5 [171 kB]
+#10 2.586 Get:13 http://deb.debian.org/debian bookworm/main arm64 libnghttp2-14 arm64 1.52.0-1+deb12u3 [69.0 kB]
+#10 2.587 Get:14 http://deb.debian.org/debian bookworm/main arm64 libpsl5 arm64 0.21.2-1 [58.6 kB]
+#10 2.588 Get:15 http://deb.debian.org/debian bookworm/main arm64 librtmp1 arm64 2.4+20151223.gitfa8646d.1-2+b2 [59.4 kB]
+#10 2.589 Get:16 http://deb.debian.org/debian-security bookworm-security/main arm64 libssh2-1 arm64 1.10.0-3+deb12u1 [169 kB]
+#10 2.595 Get:17 http://deb.debian.org/debian bookworm/main arm64 libcurl4 arm64 7.88.1-10+deb12u15 [367 kB]
+#10 2.603 Get:18 http://deb.debian.org/debian bookworm/main arm64 curl arm64 7.88.1-10+deb12u15 [310 kB]
+#10 2.711 debconf: delaying package configuration, since apt-utils is not installed
+#10 2.760 Fetched 5511 kB in 0s (33.0 MB/s)
+#10 2.799 Selecting previously unselected package libssl3:arm64.
+#10 2.799 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6090 files and directories currently installed.)
+#10 2.806 Preparing to unpack .../00-libssl3_3.0.22-1~deb12u2_arm64.deb ...
+#10 2.822 Unpacking libssl3:arm64 (3.0.22-1~deb12u2) ...
+#10 2.966 Selecting previously unselected package openssl.
+#10 2.966 Preparing to unpack .../01-openssl_3.0.22-1~deb12u2_arm64.deb ...
+#10 2.968 Unpacking openssl (3.0.22-1~deb12u2) ...
+#10 3.075 Selecting previously unselected package ca-certificates.
+#10 3.076 Preparing to unpack .../02-ca-certificates_20250419~deb12u2_all.deb ...
+#10 3.077 Unpacking ca-certificates (20250419~deb12u2) ...
+#10 3.127 Selecting previously unselected package libbrotli1:arm64.
+#10 3.128 Preparing to unpack .../03-libbrotli1_1.0.9-2+deb12u1_arm64.deb ...
+#10 3.131 Unpacking libbrotli1:arm64 (1.0.9-2+deb12u1) ...
+#10 3.182 Selecting previously unselected package libkrb5support0:arm64.
+#10 3.185 Preparing to unpack .../04-libkrb5support0_1.20.1-2+deb12u5_arm64.deb ...
+#10 3.187 Unpacking libkrb5support0:arm64 (1.20.1-2+deb12u5) ...
+#10 3.222 Selecting previously unselected package libk5crypto3:arm64.
+#10 3.223 Preparing to unpack .../05-libk5crypto3_1.20.1-2+deb12u5_arm64.deb ...
+#10 3.226 Unpacking libk5crypto3:arm64 (1.20.1-2+deb12u5) ...
+#10 3.304 Selecting previously unselected package libkeyutils1:arm64.
+#10 3.306 Preparing to unpack .../06-libkeyutils1_1.6.3-2_arm64.deb ...
+#10 3.308 Unpacking libkeyutils1:arm64 (1.6.3-2) ...
+#10 3.351 Selecting previously unselected package libkrb5-3:arm64.
+#10 3.352 Preparing to unpack .../07-libkrb5-3_1.20.1-2+deb12u5_arm64.deb ...
+#10 3.356 Unpacking libkrb5-3:arm64 (1.20.1-2+deb12u5) ...
+#10 3.418 Selecting previously unselected package libgssapi-krb5-2:arm64.
+#10 3.419 Preparing to unpack .../08-libgssapi-krb5-2_1.20.1-2+deb12u5_arm64.deb ...
+#10 3.423 Unpacking libgssapi-krb5-2:arm64 (1.20.1-2+deb12u5) ...
+#10 3.470 Selecting previously unselected package libsasl2-modules-db:arm64.
+#10 3.471 Preparing to unpack .../09-libsasl2-modules-db_2.1.28+dfsg-10+deb12u1_arm64.deb ...
+#10 3.474 Unpacking libsasl2-modules-db:arm64 (2.1.28+dfsg-10+deb12u1) ...
+#10 3.511 Selecting previously unselected package libsasl2-2:arm64.
+#10 3.514 Preparing to unpack .../10-libsasl2-2_2.1.28+dfsg-10+deb12u1_arm64.deb ...
+#10 3.516 Unpacking libsasl2-2:arm64 (2.1.28+dfsg-10+deb12u1) ...
+#10 3.548 Selecting previously unselected package libldap-2.5-0:arm64.
+#10 3.550 Preparing to unpack .../11-libldap-2.5-0_2.5.13+dfsg-5_arm64.deb ...
+#10 3.551 Unpacking libldap-2.5-0:arm64 (2.5.13+dfsg-5) ...
+#10 3.602 Selecting previously unselected package libnghttp2-14:arm64.
+#10 3.602 Preparing to unpack .../12-libnghttp2-14_1.52.0-1+deb12u3_arm64.deb ...
+#10 3.603 Unpacking libnghttp2-14:arm64 (1.52.0-1+deb12u3) ...
+#10 3.700 Selecting previously unselected package libpsl5:arm64.
+#10 3.704 Preparing to unpack .../13-libpsl5_0.21.2-1_arm64.deb ...
+#10 3.706 Unpacking libpsl5:arm64 (0.21.2-1) ...
+#10 3.729 Selecting previously unselected package librtmp1:arm64.
+#10 3.731 Preparing to unpack .../14-librtmp1_2.4+20151223.gitfa8646d.1-2+b2_arm64.deb ...
+#10 3.732 Unpacking librtmp1:arm64 (2.4+20151223.gitfa8646d.1-2+b2) ...
+#10 3.759 Selecting previously unselected package libssh2-1:arm64.
+#10 3.759 Preparing to unpack .../15-libssh2-1_1.10.0-3+deb12u1_arm64.deb ...
+#10 3.762 Unpacking libssh2-1:arm64 (1.10.0-3+deb12u1) ...
+#10 3.790 Selecting previously unselected package libcurl4:arm64.
+#10 3.790 Preparing to unpack .../16-libcurl4_7.88.1-10+deb12u15_arm64.deb ...
+#10 3.792 Unpacking libcurl4:arm64 (7.88.1-10+deb12u15) ...
+#10 3.836 Selecting previously unselected package curl.
+#10 3.838 Preparing to unpack .../17-curl_7.88.1-10+deb12u15_arm64.deb ...
+#10 3.840 Unpacking curl (7.88.1-10+deb12u15) ...
+#10 3.904 Setting up libkeyutils1:arm64 (1.6.3-2) ...
+#10 3.911 Setting up libpsl5:arm64 (0.21.2-1) ...
+#10 3.914 Setting up libbrotli1:arm64 (1.0.9-2+deb12u1) ...
+#10 3.920 Setting up libssl3:arm64 (3.0.22-1~deb12u2) ...
+#10 3.925 Setting up libnghttp2-14:arm64 (1.52.0-1+deb12u3) ...
+#10 3.928 Setting up libkrb5support0:arm64 (1.20.1-2+deb12u5) ...
+#10 3.931 Setting up libsasl2-modules-db:arm64 (2.1.28+dfsg-10+deb12u1) ...
+#10 3.934 Setting up librtmp1:arm64 (2.4+20151223.gitfa8646d.1-2+b2) ...
+#10 3.937 Setting up libk5crypto3:arm64 (1.20.1-2+deb12u5) ...
+#10 3.940 Setting up libsasl2-2:arm64 (2.1.28+dfsg-10+deb12u1) ...
+#10 3.945 Setting up libssh2-1:arm64 (1.10.0-3+deb12u1) ...
+#10 3.948 Setting up libkrb5-3:arm64 (1.20.1-2+deb12u5) ...
+#10 3.952 Setting up openssl (3.0.22-1~deb12u2) ...
+#10 3.962 Setting up libldap-2.5-0:arm64 (2.5.13+dfsg-5) ...
+#10 3.973 Setting up ca-certificates (20250419~deb12u2) ...
+#10 4.032 debconf: unable to initialize frontend: Dialog
+#10 4.032 debconf: (TERM is not set, so the dialog frontend is not usable.)
+#10 4.032 debconf: falling back to frontend: Readline
+#10 4.032 debconf: unable to initialize frontend: Readline
+#10 4.032 debconf: (Can't locate Term/ReadLine.pm in @INC (you may need to install the Term::ReadLine module) (@INC contains: /etc/perl /usr/local/lib/aarch64-linux-gnu/perl/5.36.0 /usr/local/share/perl/5.36.0 /usr/lib/aarch64-linux-gnu/perl5/5.36 /usr/share/perl5 /usr/lib/aarch64-linux-gnu/perl-base /usr/lib/aarch64-linux-gnu/perl/5.36 /usr/share/perl/5.36 /usr/local/lib/site_perl) at /usr/share/perl5/Debconf/FrontEnd/Readline.pm line 7.)
+#10 4.032 debconf: falling back to frontend: Teletype
+#10 4.501 Updating certificates in /etc/ssl/certs...
+#10 5.469 148 added, 0 removed; done.
+#10 5.517 Setting up libgssapi-krb5-2:arm64 (1.20.1-2+deb12u5) ...
+#10 5.521 Setting up libcurl4:arm64 (7.88.1-10+deb12u15) ...
+#10 5.525 Setting up curl (7.88.1-10+deb12u15) ...
+#10 5.530 Processing triggers for libc-bin (2.36-9+deb12u14) ...
+#10 5.555 Processing triggers for ca-certificates (20250419~deb12u2) ...
+#10 5.564 Updating certificates in /etc/ssl/certs...
+#10 6.118 0 added, 0 removed; done.
+#10 6.118 Running hooks in /etc/ca-certificates/update.d...
+#10 6.119 done.
+#10 7.010 Hit:1 http://deb.debian.org/debian bookworm InRelease
+#10 7.020 Hit:2 http://deb.debian.org/debian bookworm-updates InRelease
+#10 7.034 Hit:3 http://deb.debian.org/debian-security bookworm-security InRelease
+#10 7.175 Get:4 https://apt.postgresql.org/pub/repos/apt bookworm-pgdg InRelease [189 kB]
+#10 7.431 Get:5 https://apt.postgresql.org/pub/repos/apt bookworm-pgdg/main arm64 Packages [1296 kB]
+#10 7.714 Fetched 1484 kB in 1s (1993 kB/s)
+#10 7.714 Reading package lists...
+#10 8.179 Reading package lists...
+#10 8.646 Building dependency tree...
+#10 8.783 Reading state information...
+#10 8.958 The following additional packages will be installed:
+#10 8.958   fontconfig fontconfig-config fonts-dejavu-core libaom3 libasound2
+#10 8.958   libasound2-data libass9 libasyncns0 libavc1394-0 libavcodec59 libavdevice59
+#10 8.958   libavfilter8 libavformat59 libavutil57 libblas3 libbluray2 libbs2b0 libbsd0
+#10 8.958   libcaca0 libcairo-gobject2 libcairo2 libcdio-cdda2 libcdio-paranoia2
+#10 8.958   libcdio19 libchromaprint1 libcjson1 libcodec2-1.0 libdatrie1 libdav1d6
+#10 8.958   libdbus-1-3 libdc1394-25 libdecor-0-0 libdeflate0 libdrm-amdgpu1
+#10 8.958   libdrm-common libdrm-nouveau2 libdrm-radeon1 libdrm2 libedit2 libelf1
+#10 8.958   libepoxy0 libexpat1 libflac12 libflite1 libfontconfig1 libfreetype6
+#10 8.958   libfribidi0 libgbm1 libgdbm-compat4 libgdbm6 libgdk-pixbuf-2.0-0
+#10 8.958   libgdk-pixbuf2.0-common libgfortran5 libgl1 libgl1-mesa-dri libglapi-mesa
+#10 8.958   libglib2.0-0 libglvnd0 libglx-mesa0 libglx0 libgme0 libgomp1 libgraphite2-3
+#10 8.958   libgsm1 libharfbuzz0b libhwy1 libicu72 libiec61883-0 libjack-jackd2-0
+#10 8.958   libjbig0 libjpeg62-turbo libjxl0.7 liblapack3 liblcms2-2 liblerc4
+#10 8.958   liblilv-0-0 libllvm15 libmbedcrypto7 libmp3lame0 libmpg123-0 libmysofa1
+#10 8.958   libncursesw6 libnorm1 libnuma1 libogg0 libopenal-data libopenal1
+#10 8.958   libopenjp2-7 libopenmpt0 libopus0 libpango-1.0-0 libpangocairo-1.0-0
+#10 8.958   libpangoft2-1.0-0 libperl5.36 libpgm-5.3-0 libpixman-1-0 libplacebo208
+#10 8.958   libpng16-16 libpocketsphinx3 libpostproc56 libpq5 libpulse0 librabbitmq4
+#10 8.958   librav1e0 libraw1394-11 libreadline8 librist4 librsvg2-2 librubberband2
+#10 8.958   libsamplerate0 libsdl2-2.0-0 libsensors-config libsensors5 libserd-0-0
+#10 8.958   libshine3 libslang2 libsnappy1v5 libsndfile1 libsndio7.0 libsodium23
+#10 8.958   libsord-0-0 libsoxr0 libspeex1 libsphinxbase3 libsratom-0-0 libsrt1.5-gnutls
+#10 8.958   libssh-gcrypt-4 libsvtav1enc1 libswresample4 libswscale6 libthai-data
+#10 8.958   libthai0 libtheora0 libtiff6 libtwolame0 libudfread0 libusb-1.0-0 libva-drm2
+#10 8.958   libva-x11-2 libva2 libvdpau1 libvidstab1.1 libvorbis0a libvorbisenc2
+#10 8.958   libvorbisfile3 libvpx7 libvulkan1 libwayland-client0 libwayland-cursor0
+#10 8.958   libwayland-egl1 libwayland-server0 libwebp7 libwebpmux3 libx11-6 libx11-data
+#10 8.958   libx11-xcb1 libx264-164 libx265-199 libxau6 libxcb-dri2-0 libxcb-dri3-0
+#10 8.958   libxcb-glx0 libxcb-present0 libxcb-randr0 libxcb-render0 libxcb-shape0
+#10 8.958   libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb1 libxcursor1 libxdmcp6
+#10 8.958   libxext6 libxfixes3 libxi6 libxkbcommon0 libxml2 libxrandr2 libxrender1
+#10 8.958   libxshmfence1 libxss1 libxv1 libxvidcore4 libxxf86vm1 libz3-4 libzimg2
+#10 8.959   libzmq5 libzvbi-common libzvbi0 netbase ocl-icd-libopencl1 perl
+#10 8.959   perl-modules-5.36 postgresql-client-common readline-common sensible-utils
+#10 8.959   shared-mime-info x11-common xkb-data
+#10 8.960 Suggested packages:
+#10 8.960   ffmpeg-doc libasound2-plugins alsa-utils libcuda1 libnvcuvid1
+#10 8.960   libnvidia-encode1 libbluray-bdj gdbm-l10n low-memory-monitor jackd2
+#10 8.960   liblcms2-utils libportaudio2 opus-tools libpq-oauth pulseaudio
+#10 8.960   libraw1394-doc librsvg2-bin xdg-utils lm-sensors serdi sndiod sordi speex
+#10 8.960   opencl-icd perl-doc libterm-readline-gnu-perl | libterm-readline-perl-perl
+#10 8.960   make libtap-harness-archive-perl postgresql-18 postgresql-doc-18
+#10 8.960   readline-doc
+#10 8.960 Recommended packages:
+#10 8.960   alsa-ucm-conf alsa-topology-conf libaacs0 dbus libdecor-0-plugin-1-cairo
+#10 8.960   | libdecor-0-plugin-1 libgdk-pixbuf2.0-bin libglib2.0-data xdg-user-dirs
+#10 8.960   libgpm2 pocketsphinx-en-us librsvg2-common va-driver-all | va-driver
+#10 8.960   vdpau-driver-all | vdpau-driver mesa-vulkan-drivers | vulkan-icd
+#10 9.644 The following NEW packages will be installed:
+#10 9.645   ffmpeg fontconfig fontconfig-config fonts-dejavu-core libaom3 libasound2
+#10 9.645   libasound2-data libass9 libasyncns0 libavc1394-0 libavcodec59 libavdevice59
+#10 9.645   libavfilter8 libavformat59 libavutil57 libblas3 libbluray2 libbs2b0 libbsd0
+#10 9.645   libcaca0 libcairo-gobject2 libcairo2 libcdio-cdda2 libcdio-paranoia2
+#10 9.645   libcdio19 libchromaprint1 libcjson1 libcodec2-1.0 libdatrie1 libdav1d6
+#10 9.645   libdbus-1-3 libdc1394-25 libdecor-0-0 libdeflate0 libdrm-amdgpu1
+#10 9.645   libdrm-common libdrm-nouveau2 libdrm-radeon1 libdrm2 libedit2 libelf1
+#10 9.645   libepoxy0 libexpat1 libflac12 libflite1 libfontconfig1 libfreetype6
+#10 9.645   libfribidi0 libgbm1 libgdbm-compat4 libgdbm6 libgdk-pixbuf-2.0-0
+#10 9.645   libgdk-pixbuf2.0-common libgfortran5 libgl1 libgl1-mesa-dri libglapi-mesa
+#10 9.645   libglib2.0-0 libglvnd0 libglx-mesa0 libglx0 libgme0 libgomp1 libgraphite2-3
+#10 9.645   libgsm1 libharfbuzz0b libhwy1 libicu72 libiec61883-0 libjack-jackd2-0
+#10 9.645   libjbig0 libjpeg62-turbo libjxl0.7 liblapack3 liblcms2-2 liblerc4
+#10 9.645   liblilv-0-0 libllvm15 libmbedcrypto7 libmp3lame0 libmpg123-0 libmysofa1
+#10 9.645   libncursesw6 libnorm1 libnuma1 libogg0 libopenal-data libopenal1
+#10 9.645   libopenjp2-7 libopenmpt0 libopus0 libpango-1.0-0 libpangocairo-1.0-0
+#10 9.645   libpangoft2-1.0-0 libperl5.36 libpgm-5.3-0 libpixman-1-0 libplacebo208
+#10 9.645   libpng16-16 libpocketsphinx3 libpostproc56 libpq5 libpulse0 librabbitmq4
+#10 9.645   librav1e0 libraw1394-11 libreadline8 librist4 librsvg2-2 librubberband2
+#10 9.645   libsamplerate0 libsdl2-2.0-0 libsensors-config libsensors5 libserd-0-0
+#10 9.645   libshine3 libslang2 libsnappy1v5 libsndfile1 libsndio7.0 libsodium23
+#10 9.645   libsord-0-0 libsoxr0 libspeex1 libsphinxbase3 libsratom-0-0 libsrt1.5-gnutls
+#10 9.645   libssh-gcrypt-4 libsvtav1enc1 libswresample4 libswscale6 libthai-data
+#10 9.645   libthai0 libtheora0 libtiff6 libtwolame0 libudfread0 libusb-1.0-0 libva-drm2
+#10 9.645   libva-x11-2 libva2 libvdpau1 libvidstab1.1 libvorbis0a libvorbisenc2
+#10 9.645   libvorbisfile3 libvpx7 libvulkan1 libwayland-client0 libwayland-cursor0
+#10 9.645   libwayland-egl1 libwayland-server0 libwebp7 libwebpmux3 libx11-6 libx11-data
+#10 9.645   libx11-xcb1 libx264-164 libx265-199 libxau6 libxcb-dri2-0 libxcb-dri3-0
+#10 9.645   libxcb-glx0 libxcb-present0 libxcb-randr0 libxcb-render0 libxcb-shape0
+#10 9.645   libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb1 libxcursor1 libxdmcp6
+#10 9.645   libxext6 libxfixes3 libxi6 libxkbcommon0 libxml2 libxrandr2 libxrender1
+#10 9.645   libxshmfence1 libxss1 libxv1 libxvidcore4 libxxf86vm1 libz3-4 libzimg2
+#10 9.645   libzmq5 libzvbi-common libzvbi0 netbase ocl-icd-libopencl1 perl
+#10 9.645   perl-modules-5.36 postgresql-client-18 postgresql-client-common
+#10 9.645   readline-common sensible-utils shared-mime-info x11-common xkb-data
+#10 9.702 0 upgraded, 201 newly installed, 0 to remove and 16 not upgraded.
+#10 9.702 Need to get 125 MB of archives.
+#10 9.702 After this operation, 472 MB of additional disk space will be used.
+#10 9.702 Get:1 http://deb.debian.org/debian-security bookworm-security/main arm64 perl-modules-5.36 all 5.36.0-7+deb12u4 [2817 kB]
+#10 9.762 Get:2 https://apt.postgresql.org/pub/repos/apt bookworm-pgdg/main arm64 libpq5 arm64 19.0-2.pgdg12+1 [253 kB]
+#10 9.812 Get:3 https://apt.postgresql.org/pub/repos/apt bookworm-pgdg/main arm64 postgresql-client-common all 297.pgdg12+1 [50.0 kB]
+#10 9.813 Get:4 https://apt.postgresql.org/pub/repos/apt bookworm-pgdg/main arm64 postgresql-client-18 arm64 18.7-1.pgdg12+5 [2083 kB]
+#10 9.892 Get:5 http://deb.debian.org/debian bookworm/main arm64 libgdbm6 arm64 1.23-3 [70.9 kB]
+#10 9.895 Get:6 http://deb.debian.org/debian bookworm/main arm64 libgdbm-compat4 arm64 1.23-3 [48.0 kB]
+#10 9.900 Get:7 http://deb.debian.org/debian-security bookworm-security/main arm64 libperl5.36 arm64 5.36.0-7+deb12u4 [4002 kB]
+#10 ...
+
+#16 [whisper 2/5] RUN echo "Acquire::Retries "5";" > /etc/apt/apt.conf.d/80-retries && apt-get update     && apt-get install -y --no-install-recommends ca-certificates curl build-essential cmake     && rm -rf /var/lib/apt/lists/*
+#16 0.199 Get:1 http://deb.debian.org/debian bookworm InRelease [151 kB]
+#16 0.244 Get:2 http://deb.debian.org/debian bookworm-updates InRelease [55.4 kB]
+#16 0.260 Get:3 http://deb.debian.org/debian-security bookworm-security InRelease [34.8 kB]
+#16 0.313 Get:4 http://deb.debian.org/debian bookworm/main arm64 Packages [8689 kB]
+#16 0.433 Get:5 http://deb.debian.org/debian bookworm-updates/main arm64 Packages [6936 B]
+#16 0.456 Get:6 http://deb.debian.org/debian-security bookworm-security/main arm64 Packages [389 kB]
+#16 1.069 Fetched 9327 kB in 1s (10.3 MB/s)
+#16 1.069 Reading package lists...
+#16 1.518 Reading package lists...
+#16 1.973 Building dependency tree...
+#16 2.127 Reading state information...
+#16 2.297 The following additional packages will be installed:
+#16 2.297   binutils binutils-aarch64-linux-gnu binutils-common bzip2 cmake-data cpp
+#16 2.297   cpp-12 dpkg-dev g++ g++-12 gcc gcc-12 libarchive13 libasan8 libatomic1
+#16 2.298   libbinutils libbrotli1 libc-bin libc-dev-bin libc6 libc6-dev libcc1-0
+#16 2.298   libcrypt-dev libctf-nobfd0 libctf0 libcurl4 libdpkg-perl libexpat1
+#16 2.298   libgcc-12-dev libgdbm-compat4 libgdbm6 libgomp1 libgprofng0 libgssapi-krb5-2
+#16 2.298   libhwasan0 libicu72 libisl23 libitm1 libjansson4 libjsoncpp25 libk5crypto3
+#16 2.298   libkeyutils1 libkrb5-3 libkrb5support0 libldap-2.5-0 liblsan0 libmpc3
+#16 2.298   libmpfr6 libncursesw6 libnghttp2-14 libnsl-dev libnsl2 libperl5.36
+#16 2.299   libproc2-0 libpsl5 librhash0 librtmp1 libsasl2-2 libsasl2-modules-db
+#16 2.299   libssh2-1 libssl3 libstdc++-12-dev libtirpc-common libtirpc-dev libtirpc3
+#16 2.299   libtsan2 libubsan1 libuv1 libxml2 linux-libc-dev make openssl patch perl
+#16 2.299   perl-modules-5.36 procps rpcsvc-proto xz-utils
+#16 2.300 Suggested packages:
+#16 2.300   binutils-doc bzip2-doc cmake-doc cmake-format elpa-cmake-mode ninja-build
+#16 2.300   cpp-doc gcc-12-locales cpp-12-doc debian-keyring gcc-12-doc gcc-multilib
+#16 2.300   manpages-dev autoconf automake libtool flex bison gdb gcc-doc lrzip
+#16 2.301   glibc-doc libc-l10n locales libnss-nis libnss-nisplus gnupg | sq | sqop
+#16 2.301   | pgpainless-cli sensible-utils git bzr gdbm-l10n krb5-doc krb5-user
+#16 2.301   libstdc++-12-doc make-doc ed diffutils-doc perl-doc
+#16 2.301   libterm-readline-gnu-perl | libterm-readline-perl-perl
+#16 2.301   libtap-harness-archive-perl
+#16 2.301 Recommended packages:
+#16 2.301   fakeroot gnupg | sq | sqop | pgpainless-cli libalgorithm-merge-perl manpages
+#16 2.301   manpages-dev libc-devtools libfile-fcntllock-perl liblocale-gettext-perl
+#16 2.301   krb5-locales libldap-common libgpm2 publicsuffix libsasl2-modules netbase
+#16 2.301   psmisc
+#16 2.549 The following NEW packages will be installed:
+#16 2.549   binutils binutils-aarch64-linux-gnu binutils-common build-essential bzip2
+#16 2.549   ca-certificates cmake cmake-data cpp cpp-12 curl dpkg-dev g++ g++-12 gcc
+#16 2.549   gcc-12 libarchive13 libasan8 libatomic1 libbinutils libbrotli1 libc-dev-bin
+#16 2.549   libc6-dev libcc1-0 libcrypt-dev libctf-nobfd0 libctf0 libcurl4 libdpkg-perl
+#16 2.549   libexpat1 libgcc-12-dev libgdbm-compat4 libgdbm6 libgomp1 libgprofng0
+#16 2.549   libgssapi-krb5-2 libhwasan0 libicu72 libisl23 libitm1 libjansson4
+#16 2.549   libjsoncpp25 libk5crypto3 libkeyutils1 libkrb5-3 libkrb5support0
+#16 2.552   libldap-2.5-0 liblsan0 libmpc3 libmpfr6 libncursesw6 libnghttp2-14
+#16 2.552   libnsl-dev libnsl2 libperl5.36 libproc2-0 libpsl5 librhash0 librtmp1
+#16 2.552   libsasl2-2 libsasl2-modules-db libssh2-1 libssl3 libstdc++-12-dev
+#16 2.552   libtirpc-common libtirpc-dev libtirpc3 libtsan2 libubsan1 libuv1 libxml2
+#16 2.552   linux-libc-dev make openssl patch perl perl-modules-5.36 procps rpcsvc-proto
+#16 2.552   xz-utils
+#16 2.552 The following packages will be upgraded:
+#16 2.552   libc-bin libc6
+#16 2.604 2 upgraded, 80 newly installed, 0 to remove and 14 not upgraded.
+#16 2.604 Need to get 95.3 MB of archives.
+#16 2.604 After this operation, 394 MB of additional disk space will be used.
+#16 2.604 Get:1 http://deb.debian.org/debian-security bookworm-security/main arm64 libc6 arm64 2.36-9+deb12u15 [2328 kB]
+#16 2.689 Get:2 http://deb.debian.org/debian-security bookworm-security/main arm64 libc-bin arm64 2.36-9+deb12u15 [535 kB]
+#16 2.698 Get:3 http://deb.debian.org/debian-security bookworm-security/main arm64 perl-modules-5.36 all 5.36.0-7+deb12u4 [2817 kB]
+#16 2.725 Get:4 http://deb.debian.org/debian bookworm/main arm64 libgdbm6 arm64 1.23-3 [70.9 kB]
+#16 2.733 Get:5 http://deb.debian.org/debian bookworm/main arm64 libgdbm-compat4 arm64 1.23-3 [48.0 kB]
+#16 2.733 Get:6 http://deb.debian.org/debian-security bookworm-security/main arm64 libperl5.36 arm64 5.36.0-7+deb12u4 [4002 kB]
+#16 2.770 Get:7 http://deb.debian.org/debian-security bookworm-security/main arm64 perl arm64 5.36.0-7+deb12u4 [239 kB]
+#16 2.772 Get:8 http://deb.debian.org/debian bookworm/main arm64 libncursesw6 arm64 6.4-4 [122 kB]
+#16 2.773 Get:9 http://deb.debian.org/debian bookworm/main arm64 libproc2-0 arm64 2:4.0.2-3 [60.1 kB]
+#16 2.774 Get:10 http://deb.debian.org/debian bookworm/main arm64 procps arm64 2:4.0.2-3 [698 kB]
+#16 2.800 Get:11 http://deb.debian.org/debian bookworm/main arm64 bzip2 arm64 1.0.8-5+b1 [48.9 kB]
+#16 2.800 Get:12 http://deb.debian.org/debian-security bookworm-security/main arm64 libssl3 arm64 3.0.22-1~deb12u2 [1829 kB]
+#16 2.806 Get:13 http://deb.debian.org/debian-security bookworm-security/main arm64 openssl arm64 3.0.22-1~deb12u2 [1410 kB]
+#16 2.824 Get:14 http://deb.debian.org/debian-security bookworm-security/main arm64 ca-certificates all 20250419~deb12u2 [161 kB]
+#16 2.829 Get:15 http://deb.debian.org/debian-security bookworm-security/main arm64 xz-utils arm64 5.4.1-1+deb12u2 [471 kB]
+#16 2.846 Get:16 http://deb.debian.org/debian bookworm/main arm64 binutils-common arm64 2.40-2 [2487 kB]
+#16 2.877 Get:17 http://deb.debian.org/debian bookworm/main arm64 libbinutils arm64 2.40-2 [645 kB]
+#16 2.887 Get:18 http://deb.debian.org/debian bookworm/main arm64 libctf-nobfd0 arm64 2.40-2 [144 kB]
+#16 2.892 Get:19 http://deb.debian.org/debian bookworm/main arm64 libctf0 arm64 2.40-2 [79.2 kB]
+#16 2.892 Get:20 http://deb.debian.org/debian bookworm/main arm64 libgprofng0 arm64 2.40-2 [680 kB]
+#16 2.900 Get:21 http://deb.debian.org/debian bookworm/main arm64 libjansson4 arm64 2.14-2 [40.2 kB]
+#16 2.903 Get:22 http://deb.debian.org/debian bookworm/main arm64 binutils-aarch64-linux-gnu arm64 2.40-2 [2637 kB]
+#16 2.944 Get:23 http://deb.debian.org/debian bookworm/main arm64 binutils arm64 2.40-2 [64.9 kB]
+#16 2.952 Get:24 http://deb.debian.org/debian-security bookworm-security/main arm64 libc-dev-bin arm64 2.36-9+deb12u15 [47.5 kB]
+#16 2.952 Get:25 http://deb.debian.org/debian-security bookworm-security/main arm64 linux-libc-dev arm64 6.1.194-1 [2527 kB]
+#16 2.984 Get:26 http://deb.debian.org/debian bookworm/main arm64 libcrypt-dev arm64 1:4.4.33-2 [121 kB]
+#16 2.985 Get:27 http://deb.debian.org/debian bookworm/main arm64 libkrb5support0 arm64 1.20.1-2+deb12u5 [32.6 kB]
+#16 2.987 Get:28 http://deb.debian.org/debian bookworm/main arm64 libk5crypto3 arm64 1.20.1-2+deb12u5 [79.9 kB]
+#16 3.005 Get:29 http://deb.debian.org/debian bookworm/main arm64 libkeyutils1 arm64 1.6.3-2 [8844 B]
+#16 3.005 Get:30 http://deb.debian.org/debian bookworm/main arm64 libkrb5-3 arm64 1.20.1-2+deb12u5 [316 kB]
+#16 3.005 Get:31 http://deb.debian.org/debian bookworm/main arm64 libgssapi-krb5-2 arm64 1.20.1-2+deb12u5 [124 kB]
+#16 3.005 Get:32 http://deb.debian.org/debian bookworm/main arm64 libtirpc-common all 1.3.3+ds-1 [14.0 kB]
+#16 3.005 Get:33 http://deb.debian.org/debian bookworm/main arm64 libtirpc3 arm64 1.3.3+ds-1 [80.9 kB]
+#16 3.008 Get:34 http://deb.debian.org/debian bookworm/main arm64 libnsl2 arm64 1.3.0-2 [36.9 kB]
+#16 3.009 Get:35 http://deb.debian.org/debian bookworm/main arm64 libtirpc-dev arm64 1.3.3+ds-1 [194 kB]
+#16 3.011 Get:36 http://deb.debian.org/debian bookworm/main arm64 libnsl-dev arm64 1.3.0-2 [66.1 kB]
+#16 3.013 Get:37 http://deb.debian.org/debian bookworm/main arm64 rpcsvc-proto arm64 1.4.3-1 [59.7 kB]
+#16 3.018 Get:38 http://deb.debian.org/debian-security bookworm-security/main arm64 libc6-dev arm64 2.36-9+deb12u15 [1436 kB]
+#16 3.058 Get:39 http://deb.debian.org/debian bookworm/main arm64 libisl23 arm64 0.25-1.1 [610 kB]
+#16 3.063 Get:40 http://deb.debian.org/debian bookworm/main arm64 libmpfr6 arm64 4.2.0-1 [600 kB]
+#16 3.070 Get:41 http://deb.debian.org/debian bookworm/main arm64 libmpc3 arm64 1.3.1-1 [49.2 kB]
+#16 3.072 Get:42 http://deb.debian.org/debian bookworm/main arm64 cpp-12 arm64 12.2.0-14+deb12u1 [8228 kB]
+#16 3.267 Get:43 http://deb.debian.org/debian bookworm/main arm64 cpp arm64 4:12.2.0-3 [6832 B]
+#16 3.268 Get:44 http://deb.debian.org/debian bookworm/main arm64 libcc1-0 arm64 12.2.0-14+deb12u1 [37.7 kB]
+#16 3.269 Get:45 http://deb.debian.org/debian bookworm/main arm64 libgomp1 arm64 12.2.0-14+deb12u1 [104 kB]
+#16 3.273 Get:46 http://deb.debian.org/debian bookworm/main arm64 libitm1 arm64 12.2.0-14+deb12u1 [24.0 kB]
+#16 3.273 Get:47 http://deb.debian.org/debian bookworm/main arm64 libatomic1 arm64 12.2.0-14+deb12u1 [9568 B]
+#16 3.273 Get:48 http://deb.debian.org/debian bookworm/main arm64 libasan8 arm64 12.2.0-14+deb12u1 [2096 kB]
+#16 3.315 Get:49 http://deb.debian.org/debian bookworm/main arm64 liblsan0 arm64 12.2.0-14+deb12u1 [926 kB]
+#16 3.333 Get:50 http://deb.debian.org/debian bookworm/main arm64 libtsan2 arm64 12.2.0-14+deb12u1 [2178 kB]
+#16 3.380 Get:51 http://deb.debian.org/debian bookworm/main arm64 libubsan1 arm64 12.2.0-14+deb12u1 [862 kB]
+#16 3.411 Get:52 http://deb.debian.org/debian bookworm/main arm64 libhwasan0 arm64 12.2.0-14+deb12u1 [999 kB]
+#16 3.433 Get:53 http://deb.debian.org/debian bookworm/main arm64 libgcc-12-dev arm64 12.2.0-14+deb12u1 [956 kB]
+#16 3.476 Get:54 http://deb.debian.org/debian bookworm/main arm64 gcc-12 arm64 12.2.0-14+deb12u1 [16.3 MB]
+#16 4.851 Get:55 http://deb.debian.org/debian bookworm/main arm64 gcc arm64 4:12.2.0-3 [5244 B]
+#16 4.851 Get:56 http://deb.debian.org/debian bookworm/main arm64 libstdc++-12-dev arm64 12.2.0-14+deb12u1 [2007 kB]
+#16 5.214 Get:57 http://deb.debian.org/debian bookworm/main arm64 g++-12 arm64 12.2.0-14+deb12u1 [9072 kB]
+#16 7.362 Get:58 http://deb.debian.org/debian bookworm/main arm64 g++ arm64 4:12.2.0-3 [1336 B]
+#16 7.365 Get:59 http://deb.debian.org/debian bookworm/main arm64 make arm64 4.3-4.1 [391 kB]
+#16 7.443 Get:60 http://deb.debian.org/debian bookworm/main arm64 libdpkg-perl all 1.21.23 [604 kB]
+#16 7.555 Get:61 http://deb.debian.org/debian-security bookworm-security/main arm64 patch arm64 2.7.6-7+deb12u1 [115 kB]
+#16 7.584 Get:62 http://deb.debian.org/debian bookworm/main arm64 dpkg-dev all 1.21.23 [1354 kB]
+#16 7.814 Get:63 http://deb.debian.org/debian bookworm/main arm64 build-essential arm64 12.9 [7704 B]
+#16 7.814 Get:64 http://deb.debian.org/debian bookworm/main arm64 libicu72 arm64 72.1-3+deb12u1 [9202 kB]
+#16 10.19 Get:65 http://deb.debian.org/debian bookworm/main arm64 libxml2 arm64 2.9.14+dfsg-1.3~deb12u6 [620 kB]
+#16 10.27 Get:66 http://deb.debian.org/debian-security bookworm-security/main arm64 libarchive13 arm64 3.6.2-1+deb12u5 [318 kB]
+#16 10.32 Get:67 http://deb.debian.org/debian-security bookworm-security/main arm64 libbrotli1 arm64 1.0.9-2+deb12u1 [267 kB]
+#16 10.35 Get:68 http://deb.debian.org/debian-security bookworm-security/main arm64 libsasl2-modules-db arm64 2.1.28+dfsg-10+deb12u1 [21.0 kB]
+#16 10.35 Get:69 http://deb.debian.org/debian-security bookworm-security/main arm64 libsasl2-2 arm64 2.1.28+dfsg-10+deb12u1 [58.3 kB]
+#16 10.36 Get:70 http://deb.debian.org/debian bookworm/main arm64 libldap-2.5-0 arm64 2.5.13+dfsg-5 [171 kB]
+#16 10.41 Get:71 http://deb.debian.org/debian bookworm/main arm64 libnghttp2-14 arm64 1.52.0-1+deb12u3 [69.0 kB]
+#16 10.42 Get:72 http://deb.debian.org/debian bookworm/main arm64 libpsl5 arm64 0.21.2-1 [58.6 kB]
+#16 ...
+
+#17 [deps 4/4] RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+#17 0.203 ! Corepack is about to download https://registry.npmjs.org/pnpm/-/pnpm-10.28.0.tgz
+#17 1.366 Scope: all 3 workspace projects
+#17 1.409 Lockfile is up to date, resolution step is skipped
+#17 1.437 Progress: resolved 1, reused 0, downloaded 0, added 0
+#17 1.504 Packages: +198
+#17 1.504 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+#17 1.843 
+#17 1.843    ╭───────────────────────────────────────────────╮
+#17 1.843    │                                               │
+#17 1.843    │     Update available! 10.28.0 → 12.28.0.      │
+#17 1.843    │     Changelog: https://pnpm.io/v/12.28.0      │
+#17 1.843    │   To update, run: corepack use pnpm@12.28.0   │
+#17 1.843    │                                               │
+#17 1.843    ╰───────────────────────────────────────────────╯
+#17 1.843 
+#17 2.438 Progress: resolved 198, reused 0, downloaded 90, added 25
+#17 3.441 Progress: resolved 198, reused 0, downloaded 133, added 40
+#17 4.441 Progress: resolved 198, reused 0, downloaded 156, added 47
+#17 5.442 Progress: resolved 198, reused 0, downloaded 197, added 101
+#17 6.443 Progress: resolved 198, reused 0, downloaded 198, added 130
+#17 7.444 Progress: resolved 198, reused 0, downloaded 198, added 179
+#17 8.444 Progress: resolved 198, reused 0, downloaded 198, added 196
+#17 9.445 Progress: resolved 198, reused 0, downloaded 198, added 197
+#17 9.962 Progress: resolved 198, reused 0, downloaded 198, added 198, done
+#17 10.09 
+#17 10.13 Done in 9s using pnpm v10.28.0
+#17 DONE 10.2s
+
+#16 [whisper 2/5] RUN echo "Acquire::Retries "5";" > /etc/apt/apt.conf.d/80-retries && apt-get update     && apt-get install -y --no-install-recommends ca-certificates curl build-essential cmake     && rm -rf /var/lib/apt/lists/*
+#16 10.43 Get:73 http://deb.debian.org/debian bookworm/main arm64 librtmp1 arm64 2.4+20151223.gitfa8646d.1-2+b2 [59.4 kB]
+#16 10.44 Get:74 http://deb.debian.org/debian-security bookworm-security/main arm64 libssh2-1 arm64 1.10.0-3+deb12u1 [169 kB]
+#16 10.46 Get:75 http://deb.debian.org/debian bookworm/main arm64 libcurl4 arm64 7.88.1-10+deb12u15 [367 kB]
+#16 10.50 Get:76 http://deb.debian.org/debian-security bookworm-security/main arm64 libexpat1 arm64 2.5.0-1+deb12u5 [91.7 kB]
+#16 10.52 Get:77 http://deb.debian.org/debian bookworm/main arm64 libjsoncpp25 arm64 1.9.5-4 [72.3 kB]
+#16 10.52 Get:78 http://deb.debian.org/debian bookworm/main arm64 librhash0 arm64 1.4.3-3 [131 kB]
+#16 10.54 Get:79 http://deb.debian.org/debian bookworm/main arm64 libuv1 arm64 1.44.2-1+deb12u1 [130 kB]
+#16 10.56 Get:80 http://deb.debian.org/debian bookworm/main arm64 cmake-data all 3.25.1-1 [2026 kB]
+#16 10.80 Get:81 http://deb.debian.org/debian bookworm/main arm64 cmake arm64 3.25.1-1 [6806 kB]
+#16 11.57 Get:82 http://deb.debian.org/debian bookworm/main arm64 curl arm64 7.88.1-10+deb12u15 [310 kB]
+#16 11.77 debconf: delaying package configuration, since apt-utils is not installed
+#16 11.81 Fetched 95.3 MB in 9s (10.5 MB/s)
+#16 11.84 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6090 files and directories currently installed.)
+#16 11.84 Preparing to unpack .../libc6_2.36-9+deb12u15_arm64.deb ...
+#16 12.06 debconf: unable to initialize frontend: Dialog
+#16 12.06 debconf: (TERM is not set, so the dialog frontend is not usable.)
+#16 12.06 debconf: falling back to frontend: Readline
+#16 12.06 debconf: unable to initialize frontend: Readline
+#16 12.06 debconf: (Can't locate Term/ReadLine.pm in @INC (you may need to install the Term::ReadLine module) (@INC contains: /etc/perl /usr/local/lib/aarch64-linux-gnu/perl/5.36.0 /usr/local/share/perl/5.36.0 /usr/lib/aarch64-linux-gnu/perl5/5.36 /usr/share/perl5 /usr/lib/aarch64-linux-gnu/perl-base /usr/lib/aarch64-linux-gnu/perl/5.36 /usr/share/perl/5.36 /usr/local/lib/site_perl) at /usr/share/perl5/Debconf/FrontEnd/Readline.pm line 7.)
+#16 12.06 debconf: falling back to frontend: Teletype
+#16 12.23 Unpacking libc6:arm64 (2.36-9+deb12u15) over (2.36-9+deb12u14) ...
+#16 ...
+
+#18 [build 1/3] COPY . .
+#18 DONE 2.8s
+
+#10 [api  2/12] RUN echo "Acquire::Retries "5";" > /etc/apt/apt.conf.d/80-retries && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl     && install -d /usr/share/postgresql-common/pgdg     && curl -fsSL --retry 5 --retry-all-errors --http1.1 -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc     && . /etc/os-release     && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" > /etc/apt/sources.list.d/pgdg.list     && apt-get update && apt-get install -y --no-install-recommends postgresql-client-18 ffmpeg     && apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
+#10 10.55 Get:8 http://deb.debian.org/debian-security bookworm-security/main arm64 perl arm64 5.36.0-7+deb12u4 [239 kB]
+#10 10.66 Get:9 http://deb.debian.org/debian bookworm/main arm64 netbase all 6.4 [12.8 kB]
+#10 10.66 Get:10 http://deb.debian.org/debian bookworm/main arm64 readline-common all 8.2-1.3 [69.0 kB]
+#10 10.73 Get:11 http://deb.debian.org/debian bookworm/main arm64 sensible-utils all 0.0.17+nmu1 [19.0 kB]
+#10 10.74 Get:12 http://deb.debian.org/debian-security bookworm-security/main arm64 libaom3 arm64 3.6.0-1+deb12u3 [1374 kB]
+#10 11.09 Get:13 http://deb.debian.org/debian bookworm/main arm64 libdrm-common all 2.4.114-1 [7112 B]
+#10 11.10 Get:14 http://deb.debian.org/debian bookworm/main arm64 libdrm2 arm64 2.4.114-1+b1 [36.7 kB]
+#10 11.11 Get:15 http://deb.debian.org/debian bookworm/main arm64 libva2 arm64 2.17.0-1 [65.2 kB]
+#10 11.12 Get:16 http://deb.debian.org/debian bookworm/main arm64 libva-drm2 arm64 2.17.0-1 [16.3 kB]
+#10 11.13 Get:17 http://deb.debian.org/debian bookworm/main arm64 libxau6 arm64 1:1.0.9-1 [19.7 kB]
+#10 11.16 Get:18 http://deb.debian.org/debian bookworm/main arm64 libbsd0 arm64 0.11.7-2 [115 kB]
+#10 11.20 Get:19 http://deb.debian.org/debian bookworm/main arm64 libxdmcp6 arm64 1:1.1.2-3 [25.4 kB]
+#10 11.20 Get:20 http://deb.debian.org/debian bookworm/main arm64 libxcb1 arm64 1.15-1 [143 kB]
+#10 11.23 Get:21 http://deb.debian.org/debian bookworm/main arm64 libx11-data all 2:1.8.4-2+deb12u2 [292 kB]
+#10 11.28 Get:22 http://deb.debian.org/debian bookworm/main arm64 libx11-6 arm64 2:1.8.4-2+deb12u2 [735 kB]
+#10 11.44 Get:23 http://deb.debian.org/debian bookworm/main arm64 libx11-xcb1 arm64 2:1.8.4-2+deb12u2 [192 kB]
+#10 11.47 Get:24 http://deb.debian.org/debian bookworm/main arm64 libxcb-dri3-0 arm64 1.15-1 [107 kB]
+#10 11.50 Get:25 http://deb.debian.org/debian bookworm/main arm64 libxext6 arm64 2:1.3.4-1+b1 [51.7 kB]
+#10 11.57 Get:26 http://deb.debian.org/debian bookworm/main arm64 libxfixes3 arm64 1:6.0.0-2 [22.9 kB]
+#10 11.59 Get:27 http://deb.debian.org/debian bookworm/main arm64 libva-x11-2 arm64 2.17.0-1 [20.8 kB]
+#10 11.63 Get:28 http://deb.debian.org/debian bookworm/main arm64 libvdpau1 arm64 1.5-2 [23.7 kB]
+#10 11.64 Get:29 http://deb.debian.org/debian bookworm/main arm64 ocl-icd-libopencl1 arm64 2.3.1-1 [42.1 kB]
+#10 11.66 Get:30 http://deb.debian.org/debian bookworm/main arm64 libavutil57 arm64 7:5.1.9-0+deb12u1 [341 kB]
+#10 11.69 Get:31 http://deb.debian.org/debian-security bookworm-security/main arm64 libexpat1 arm64 2.5.0-1+deb12u5 [91.7 kB]
+#10 11.70 Get:32 http://deb.debian.org/debian-security bookworm-security/main arm64 libpng16-16 arm64 1.6.39-2+deb12u6 [271 kB]
+#10 11.74 Get:33 http://deb.debian.org/debian bookworm/main arm64 libfreetype6 arm64 2.12.1+dfsg-5+deb12u4 [368 kB]
+#10 11.79 Get:34 http://deb.debian.org/debian bookworm/main arm64 fonts-dejavu-core all 2.37-6 [1068 kB]
+#10 11.94 Get:35 http://deb.debian.org/debian bookworm/main arm64 fontconfig-config arm64 2.14.1-4 [315 kB]
+#10 12.04 Get:36 http://deb.debian.org/debian bookworm/main arm64 libfontconfig1 arm64 2.14.1-4 [381 kB]
+#10 12.15 Get:37 http://deb.debian.org/debian bookworm/main arm64 libpixman-1-0 arm64 0.42.2-1 [470 kB]
+#10 12.23 Get:38 http://deb.debian.org/debian bookworm/main arm64 libxcb-render0 arm64 1.15-1 [115 kB]
+#10 12.25 Get:39 http://deb.debian.org/debian bookworm/main arm64 libxcb-shm0 arm64 1.15-1 [106 kB]
+#10 12.29 Get:40 http://deb.debian.org/debian bookworm/main arm64 libxrender1 arm64 1:0.9.10-1.1 [32.0 kB]
+#10 12.29 Get:41 http://deb.debian.org/debian bookworm/main arm64 libcairo2 arm64 1.16.0-7 [527 kB]
+#10 12.34 Get:42 http://deb.debian.org/debian bookworm/main arm64 libcodec2-1.0 arm64 1.0.5-1 [8163 kB]
+#10 13.81 Get:43 http://deb.debian.org/debian bookworm/main arm64 libdav1d6 arm64 1.0.0-2+deb12u1 [275 kB]
+#10 13.94 Get:44 http://deb.debian.org/debian bookworm/main arm64 libglib2.0-0 arm64 2.74.6-2+deb12u9 [1316 kB]
+#10 14.49 Get:45 http://deb.debian.org/debian bookworm/main arm64 libgsm1 arm64 1.0.22-1 [28.8 kB]
+#10 14.50 Get:46 http://deb.debian.org/debian bookworm/main arm64 libhwy1 arm64 1.0.3-3+deb12u1 [226 kB]
+#10 14.55 Get:47 http://deb.debian.org/debian bookworm/main arm64 liblcms2-2 arm64 2.14-2+deb12u1 [144 kB]
+#10 14.58 Get:48 http://deb.debian.org/debian bookworm/main arm64 libjxl0.7 arm64 0.7.0-10+deb12u1 [644 kB]
+#10 14.70 Get:49 http://deb.debian.org/debian bookworm/main arm64 libmp3lame0 arm64 3.100-6 [357 kB]
+#10 14.76 Get:50 http://deb.debian.org/debian bookworm/main arm64 libopenjp2-7 arm64 2.5.0-2+deb12u3 [176 kB]
+#10 14.79 Get:51 http://deb.debian.org/debian bookworm/main arm64 libopus0 arm64 1.3.1-3 [176 kB]
+#10 14.82 Get:52 http://deb.debian.org/debian bookworm/main arm64 librav1e0 arm64 0.5.1-6 [552 kB]
+#10 14.89 Get:53 http://deb.debian.org/debian bookworm/main arm64 libcairo-gobject2 arm64 1.16.0-7 [112 kB]
+#10 14.91 Get:54 http://deb.debian.org/debian bookworm/main arm64 libgdk-pixbuf2.0-common all 2.42.10+dfsg-1+deb12u4 [307 kB]
+#10 14.95 Get:55 http://deb.debian.org/debian bookworm/main arm64 libicu72 arm64 72.1-3+deb12u1 [9202 kB]
+#10 16.62 Get:56 http://deb.debian.org/debian bookworm/main arm64 libxml2 arm64 2.9.14+dfsg-1.3~deb12u6 [620 kB]
+#10 16.74 Get:57 http://deb.debian.org/debian bookworm/main arm64 shared-mime-info arm64 2.2-1 [727 kB]
+#10 16.85 Get:58 http://deb.debian.org/debian bookworm/main arm64 libjpeg62-turbo arm64 1:2.1.5-2 [171 kB]
+#10 16.88 Get:59 http://deb.debian.org/debian bookworm/main arm64 libdeflate0 arm64 1.14-1 [54.3 kB]
+#10 16.88 Get:60 http://deb.debian.org/debian bookworm/main arm64 libjbig0 arm64 2.1-6.1 [30.0 kB]
+#10 16.89 Get:61 http://deb.debian.org/debian bookworm/main arm64 liblerc4 arm64 4.0.0+ds-2 [138 kB]
+#10 16.91 Get:62 http://deb.debian.org/debian bookworm/main arm64 libwebp7 arm64 1.2.4-0.2+deb12u1 [260 kB]
+#10 16.94 Get:63 http://deb.debian.org/debian-security bookworm-security/main arm64 libtiff6 arm64 4.5.0-6+deb12u5 [301 kB]
+#10 ...
+
+#16 [whisper 2/5] RUN echo "Acquire::Retries "5";" > /etc/apt/apt.conf.d/80-retries && apt-get update     && apt-get install -y --no-install-recommends ca-certificates curl build-essential cmake     && rm -rf /var/lib/apt/lists/*
+#16 13.72 Setting up libc6:arm64 (2.36-9+deb12u15) ...
+#16 13.78 debconf: unable to initialize frontend: Dialog
+#16 13.78 debconf: (TERM is not set, so the dialog frontend is not usable.)
+#16 13.78 debconf: falling back to frontend: Readline
+#16 13.78 debconf: unable to initialize frontend: Readline
+#16 13.78 debconf: (Can't locate Term/ReadLine.pm in @INC (you may need to install the Term::ReadLine module) (@INC contains: /etc/perl /usr/local/lib/aarch64-linux-gnu/perl/5.36.0 /usr/local/share/perl/5.36.0 /usr/lib/aarch64-linux-gnu/perl5/5.36 /usr/share/perl5 /usr/lib/aarch64-linux-gnu/perl-base /usr/lib/aarch64-linux-gnu/perl/5.36 /usr/share/perl/5.36 /usr/local/lib/site_perl) at /usr/share/perl5/Debconf/FrontEnd/Readline.pm line 7.)
+#16 13.78 debconf: falling back to frontend: Teletype
+#16 14.83 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6090 files and directories currently installed.)
+#16 14.83 Preparing to unpack .../libc-bin_2.36-9+deb12u15_arm64.deb ...
+#16 14.84 Unpacking libc-bin (2.36-9+deb12u15) over (2.36-9+deb12u14) ...
+#16 14.93 Setting up libc-bin (2.36-9+deb12u15) ...
+#16 14.98 Selecting previously unselected package perl-modules-5.36.
+#16 14.98 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6090 files and directories currently installed.)
+#16 14.99 Preparing to unpack .../00-perl-modules-5.36_5.36.0-7+deb12u4_all.deb ...
+#16 14.99 Unpacking perl-modules-5.36 (5.36.0-7+deb12u4) ...
+#16 15.23 Selecting previously unselected package libgdbm6:arm64.
+#16 15.23 Preparing to unpack .../01-libgdbm6_1.23-3_arm64.deb ...
+#16 15.24 Unpacking libgdbm6:arm64 (1.23-3) ...
+#16 15.26 Selecting previously unselected package libgdbm-compat4:arm64.
+#16 15.26 Preparing to unpack .../02-libgdbm-compat4_1.23-3_arm64.deb ...
+#16 15.26 Unpacking libgdbm-compat4:arm64 (1.23-3) ...
+#16 15.28 Selecting previously unselected package libperl5.36:arm64.
+#16 15.29 Preparing to unpack .../03-libperl5.36_5.36.0-7+deb12u4_arm64.deb ...
+#16 15.29 Unpacking libperl5.36:arm64 (5.36.0-7+deb12u4) ...
+#16 15.56 Selecting previously unselected package perl.
+#16 15.56 Preparing to unpack .../04-perl_5.36.0-7+deb12u4_arm64.deb ...
+#16 15.57 Unpacking perl (5.36.0-7+deb12u4) ...
+#16 15.61 Selecting previously unselected package libncursesw6:arm64.
+#16 15.61 Preparing to unpack .../05-libncursesw6_6.4-4_arm64.deb ...
+#16 15.61 Unpacking libncursesw6:arm64 (6.4-4) ...
+#16 15.65 Selecting previously unselected package libproc2-0:arm64.
+#16 15.65 Preparing to unpack .../06-libproc2-0_2%3a4.0.2-3_arm64.deb ...
+#16 15.65 Unpacking libproc2-0:arm64 (2:4.0.2-3) ...
+#16 15.67 Selecting previously unselected package procps.
+#16 15.67 Preparing to unpack .../07-procps_2%3a4.0.2-3_arm64.deb ...
+#16 15.68 Unpacking procps (2:4.0.2-3) ...
+#16 15.73 Selecting previously unselected package bzip2.
+#16 15.73 Preparing to unpack .../08-bzip2_1.0.8-5+b1_arm64.deb ...
+#16 15.74 Unpacking bzip2 (1.0.8-5+b1) ...
+#16 15.76 Selecting previously unselected package libssl3:arm64.
+#16 15.76 Preparing to unpack .../09-libssl3_3.0.22-1~deb12u2_arm64.deb ...
+#16 15.76 Unpacking libssl3:arm64 (3.0.22-1~deb12u2) ...
+#16 15.85 Selecting previously unselected package openssl.
+#16 15.85 Preparing to unpack .../10-openssl_3.0.22-1~deb12u2_arm64.deb ...
+#16 15.86 Unpacking openssl (3.0.22-1~deb12u2) ...
+#16 15.97 Selecting previously unselected package ca-certificates.
+#16 15.97 Preparing to unpack .../11-ca-certificates_20250419~deb12u2_all.deb ...
+#16 15.97 Unpacking ca-certificates (20250419~deb12u2) ...
+#16 16.03 Selecting previously unselected package xz-utils.
+#16 16.03 Preparing to unpack .../12-xz-utils_5.4.1-1+deb12u2_arm64.deb ...
+#16 16.03 Unpacking xz-utils (5.4.1-1+deb12u2) ...
+#16 16.07 Selecting previously unselected package binutils-common:arm64.
+#16 16.07 Preparing to unpack .../13-binutils-common_2.40-2_arm64.deb ...
+#16 16.07 Unpacking binutils-common:arm64 (2.40-2) ...
+#16 16.22 Selecting previously unselected package libbinutils:arm64.
+#16 16.22 Preparing to unpack .../14-libbinutils_2.40-2_arm64.deb ...
+#16 16.23 Unpacking libbinutils:arm64 (2.40-2) ...
+#16 16.28 Selecting previously unselected package libctf-nobfd0:arm64.
+#16 16.28 Preparing to unpack .../15-libctf-nobfd0_2.40-2_arm64.deb ...
+#16 16.28 Unpacking libctf-nobfd0:arm64 (2.40-2) ...
+#16 16.31 Selecting previously unselected package libctf0:arm64.
+#16 16.31 Preparing to unpack .../16-libctf0_2.40-2_arm64.deb ...
+#16 16.31 Unpacking libctf0:arm64 (2.40-2) ...
+#16 16.33 Selecting previously unselected package libgprofng0:arm64.
+#16 16.34 Preparing to unpack .../17-libgprofng0_2.40-2_arm64.deb ...
+#16 16.34 Unpacking libgprofng0:arm64 (2.40-2) ...
+#16 16.41 Selecting previously unselected package libjansson4:arm64.
+#16 16.41 Preparing to unpack .../18-libjansson4_2.14-2_arm64.deb ...
+#16 16.41 Unpacking libjansson4:arm64 (2.14-2) ...
+#16 16.43 Selecting previously unselected package binutils-aarch64-linux-gnu.
+#16 16.43 Preparing to unpack .../19-binutils-aarch64-linux-gnu_2.40-2_arm64.deb ...
+#16 16.43 Unpacking binutils-aarch64-linux-gnu (2.40-2) ...
+#16 16.65 Selecting previously unselected package binutils.
+#16 16.65 Preparing to unpack .../20-binutils_2.40-2_arm64.deb ...
+#16 16.66 Unpacking binutils (2.40-2) ...
+#16 16.68 Selecting previously unselected package libc-dev-bin.
+#16 16.68 Preparing to unpack .../21-libc-dev-bin_2.36-9+deb12u15_arm64.deb ...
+#16 16.68 Unpacking libc-dev-bin (2.36-9+deb12u15) ...
+#16 16.70 Selecting previously unselected package linux-libc-dev:arm64.
+#16 16.70 Preparing to unpack .../22-linux-libc-dev_6.1.194-1_arm64.deb ...
+#16 16.70 Unpacking linux-libc-dev:arm64 (6.1.194-1) ...
+#16 16.83 Selecting previously unselected package libcrypt-dev:arm64.
+#16 16.83 Preparing to unpack .../23-libcrypt-dev_1%3a4.4.33-2_arm64.deb ...
+#16 16.84 Unpacking libcrypt-dev:arm64 (1:4.4.33-2) ...
+#16 16.86 Selecting previously unselected package libkrb5support0:arm64.
+#16 16.86 Preparing to unpack .../24-libkrb5support0_1.20.1-2+deb12u5_arm64.deb ...
+#16 16.86 Unpacking libkrb5support0:arm64 (1.20.1-2+deb12u5) ...
+#16 16.89 Selecting previously unselected package libk5crypto3:arm64.
+#16 16.89 Preparing to unpack .../25-libk5crypto3_1.20.1-2+deb12u5_arm64.deb ...
+#16 16.89 Unpacking libk5crypto3:arm64 (1.20.1-2+deb12u5) ...
+#16 16.91 Selecting previously unselected package libkeyutils1:arm64.
+#16 16.91 Preparing to unpack .../26-libkeyutils1_1.6.3-2_arm64.deb ...
+#16 16.91 Unpacking libkeyutils1:arm64 (1.6.3-2) ...
+#16 16.94 Selecting previously unselected package libkrb5-3:arm64.
+#16 16.94 Preparing to unpack .../27-libkrb5-3_1.20.1-2+deb12u5_arm64.deb ...
+#16 16.94 Unpacking libkrb5-3:arm64 (1.20.1-2+deb12u5) ...
+#16 16.97 Selecting previously unselected package libgssapi-krb5-2:arm64.
+#16 16.97 Preparing to unpack .../28-libgssapi-krb5-2_1.20.1-2+deb12u5_arm64.deb ...
+#16 16.97 Unpacking libgssapi-krb5-2:arm64 (1.20.1-2+deb12u5) ...
+#16 17.00 Selecting previously unselected package libtirpc-common.
+#16 17.00 Preparing to unpack .../29-libtirpc-common_1.3.3+ds-1_all.deb ...
+#16 17.00 Unpacking libtirpc-common (1.3.3+ds-1) ...
+#16 17.02 Selecting previously unselected package libtirpc3:arm64.
+#16 17.02 Preparing to unpack .../30-libtirpc3_1.3.3+ds-1_arm64.deb ...
+#16 17.02 Unpacking libtirpc3:arm64 (1.3.3+ds-1) ...
+#16 17.04 Selecting previously unselected package libnsl2:arm64.
+#16 17.04 Preparing to unpack .../31-libnsl2_1.3.0-2_arm64.deb ...
+#16 17.04 Unpacking libnsl2:arm64 (1.3.0-2) ...
+#16 17.07 Selecting previously unselected package libtirpc-dev:arm64.
+#16 17.07 Preparing to unpack .../32-libtirpc-dev_1.3.3+ds-1_arm64.deb ...
+#16 17.07 Unpacking libtirpc-dev:arm64 (1.3.3+ds-1) ...
+#16 17.10 Selecting previously unselected package libnsl-dev:arm64.
+#16 17.10 Preparing to unpack .../33-libnsl-dev_1.3.0-2_arm64.deb ...
+#16 17.10 Unpacking libnsl-dev:arm64 (1.3.0-2) ...
+#16 17.12 Selecting previously unselected package rpcsvc-proto.
+#16 17.12 Preparing to unpack .../34-rpcsvc-proto_1.4.3-1_arm64.deb ...
+#16 17.12 Unpacking rpcsvc-proto (1.4.3-1) ...
+#16 17.15 Selecting previously unselected package libc6-dev:arm64.
+#16 17.15 Preparing to unpack .../35-libc6-dev_2.36-9+deb12u15_arm64.deb ...
+#16 17.15 Unpacking libc6-dev:arm64 (2.36-9+deb12u15) ...
+#16 17.25 Selecting previously unselected package libisl23:arm64.
+#16 17.25 Preparing to unpack .../36-libisl23_0.25-1.1_arm64.deb ...
+#16 17.26 Unpacking libisl23:arm64 (0.25-1.1) ...
+#16 17.32 Selecting previously unselected package libmpfr6:arm64.
+#16 17.32 Preparing to unpack .../37-libmpfr6_4.2.0-1_arm64.deb ...
+#16 17.32 Unpacking libmpfr6:arm64 (4.2.0-1) ...
+#16 17.35 Selecting previously unselected package libmpc3:arm64.
+#16 17.35 Preparing to unpack .../38-libmpc3_1.3.1-1_arm64.deb ...
+#16 17.35 Unpacking libmpc3:arm64 (1.3.1-1) ...
+#16 17.37 Selecting previously unselected package cpp-12.
+#16 17.37 Preparing to unpack .../39-cpp-12_12.2.0-14+deb12u1_arm64.deb ...
+#16 17.37 Unpacking cpp-12 (12.2.0-14+deb12u1) ...
+#16 17.79 Selecting previously unselected package cpp.
+#16 17.79 Preparing to unpack .../40-cpp_4%3a12.2.0-3_arm64.deb ...
+#16 17.79 Unpacking cpp (4:12.2.0-3) ...
+#16 17.81 Selecting previously unselected package libcc1-0:arm64.
+#16 17.81 Preparing to unpack .../41-libcc1-0_12.2.0-14+deb12u1_arm64.deb ...
+#16 17.81 Unpacking libcc1-0:arm64 (12.2.0-14+deb12u1) ...
+#16 17.83 Selecting previously unselected package libgomp1:arm64.
+#16 17.83 Preparing to unpack .../42-libgomp1_12.2.0-14+deb12u1_arm64.deb ...
+#16 17.83 Unpacking libgomp1:arm64 (12.2.0-14+deb12u1) ...
+#16 17.86 Selecting previously unselected package libitm1:arm64.
+#16 17.86 Preparing to unpack .../43-libitm1_12.2.0-14+deb12u1_arm64.deb ...
+#16 17.86 Unpacking libitm1:arm64 (12.2.0-14+deb12u1) ...
+#16 17.89 Selecting previously unselected package libatomic1:arm64.
+#16 17.89 Preparing to unpack .../44-libatomic1_12.2.0-14+deb12u1_arm64.deb ...
+#16 17.89 Unpacking libatomic1:arm64 (12.2.0-14+deb12u1) ...
+#16 17.91 Selecting previously unselected package libasan8:arm64.
+#16 17.91 Preparing to unpack .../45-libasan8_12.2.0-14+deb12u1_arm64.deb ...
+#16 17.91 Unpacking libasan8:arm64 (12.2.0-14+deb12u1) ...
+#16 18.04 Selecting previously unselected package liblsan0:arm64.
+#16 18.04 Preparing to unpack .../46-liblsan0_12.2.0-14+deb12u1_arm64.deb ...
+#16 18.05 Unpacking liblsan0:arm64 (12.2.0-14+deb12u1) ...
+#16 18.11 Selecting previously unselected package libtsan2:arm64.
+#16 18.11 Preparing to unpack .../47-libtsan2_12.2.0-14+deb12u1_arm64.deb ...
+#16 18.11 Unpacking libtsan2:arm64 (12.2.0-14+deb12u1) ...
+#16 18.25 Selecting previously unselected package libubsan1:arm64.
+#16 18.25 Preparing to unpack .../48-libubsan1_12.2.0-14+deb12u1_arm64.deb ...
+#16 18.25 Unpacking libubsan1:arm64 (12.2.0-14+deb12u1) ...
+#16 18.31 Selecting previously unselected package libhwasan0:arm64.
+#16 18.31 Preparing to unpack .../49-libhwasan0_12.2.0-14+deb12u1_arm64.deb ...
+#16 18.32 Unpacking libhwasan0:arm64 (12.2.0-14+deb12u1) ...
+#16 18.39 Selecting previously unselected package libgcc-12-dev:arm64.
+#16 18.39 Preparing to unpack .../50-libgcc-12-dev_12.2.0-14+deb12u1_arm64.deb ...
+#16 18.39 Unpacking libgcc-12-dev:arm64 (12.2.0-14+deb12u1) ...
+#16 18.48 Selecting previously unselected package gcc-12.
+#16 18.48 Preparing to unpack .../51-gcc-12_12.2.0-14+deb12u1_arm64.deb ...
+#16 18.49 Unpacking gcc-12 (12.2.0-14+deb12u1) ...
+#16 19.04 Selecting previously unselected package gcc.
+#16 19.04 Preparing to unpack .../52-gcc_4%3a12.2.0-3_arm64.deb ...
+#16 19.04 Unpacking gcc (4:12.2.0-3) ...
+#16 19.06 Selecting previously unselected package libstdc++-12-dev:arm64.
+#16 19.06 Preparing to unpack .../53-libstdc++-12-dev_12.2.0-14+deb12u1_arm64.deb ...
+#16 19.06 Unpacking libstdc++-12-dev:arm64 (12.2.0-14+deb12u1) ...
+#16 19.25 Selecting previously unselected package g++-12.
+#16 19.25 Preparing to unpack .../54-g++-12_12.2.0-14+deb12u1_arm64.deb ...
+#16 19.25 Unpacking g++-12 (12.2.0-14+deb12u1) ...
+#16 19.65 Selecting previously unselected package g++.
+#16 19.66 Preparing to unpack .../55-g++_4%3a12.2.0-3_arm64.deb ...
+#16 19.66 Unpacking g++ (4:12.2.0-3) ...
+#16 19.67 Selecting previously unselected package make.
+#16 19.67 Preparing to unpack .../56-make_4.3-4.1_arm64.deb ...
+#16 19.67 Unpacking make (4.3-4.1) ...
+#16 19.71 Selecting previously unselected package libdpkg-perl.
+#16 19.71 Preparing to unpack .../57-libdpkg-perl_1.21.23_all.deb ...
+#16 19.71 Unpacking libdpkg-perl (1.21.23) ...
+#16 19.76 Selecting previously unselected package patch.
+#16 19.76 Preparing to unpack .../58-patch_2.7.6-7+deb12u1_arm64.deb ...
+#16 19.77 Unpacking patch (2.7.6-7+deb12u1) ...
+#16 19.81 Selecting previously unselected package dpkg-dev.
+#16 19.81 Preparing to unpack .../59-dpkg-dev_1.21.23_all.deb ...
+#16 19.81 Unpacking dpkg-dev (1.21.23) ...
+#16 19.88 Selecting previously unselected package build-essential.
+#16 19.88 Preparing to unpack .../60-build-essential_12.9_arm64.deb ...
+#16 19.89 Unpacking build-essential (12.9) ...
+#16 19.91 Selecting previously unselected package libicu72:arm64.
+#16 19.91 Preparing to unpack .../61-libicu72_72.1-3+deb12u1_arm64.deb ...
+#16 19.91 Unpacking libicu72:arm64 (72.1-3+deb12u1) ...
+#16 20.34 Selecting previously unselected package libxml2:arm64.
+#16 20.34 Preparing to unpack .../62-libxml2_2.9.14+dfsg-1.3~deb12u6_arm64.deb ...
+#16 20.34 Unpacking libxml2:arm64 (2.9.14+dfsg-1.3~deb12u6) ...
+#16 20.39 Selecting previously unselected package libarchive13:arm64.
+#16 20.40 Preparing to unpack .../63-libarchive13_3.6.2-1+deb12u5_arm64.deb ...
+#16 20.40 Unpacking libarchive13:arm64 (3.6.2-1+deb12u5) ...
+#16 20.43 Selecting previously unselected package libbrotli1:arm64.
+#16 20.44 Preparing to unpack .../64-libbrotli1_1.0.9-2+deb12u1_arm64.deb ...
+#16 20.44 Unpacking libbrotli1:arm64 (1.0.9-2+deb12u1) ...
+#16 20.47 Selecting previously unselected package libsasl2-modules-db:arm64.
+#16 20.47 Preparing to unpack .../65-libsasl2-modules-db_2.1.28+dfsg-10+deb12u1_arm64.deb ...
+#16 20.47 Unpacking libsasl2-modules-db:arm64 (2.1.28+dfsg-10+deb12u1) ...
+#16 20.49 Selecting previously unselected package libsasl2-2:arm64.
+#16 20.49 Preparing to unpack .../66-libsasl2-2_2.1.28+dfsg-10+deb12u1_arm64.deb ...
+#16 20.49 Unpacking libsasl2-2:arm64 (2.1.28+dfsg-10+deb12u1) ...
+#16 20.51 Selecting previously unselected package libldap-2.5-0:arm64.
+#16 20.52 Preparing to unpack .../67-libldap-2.5-0_2.5.13+dfsg-5_arm64.deb ...
+#16 20.52 Unpacking libldap-2.5-0:arm64 (2.5.13+dfsg-5) ...
+#16 20.54 Selecting previously unselected package libnghttp2-14:arm64.
+#16 20.54 Preparing to unpack .../68-libnghttp2-14_1.52.0-1+deb12u3_arm64.deb ...
+#16 20.55 Unpacking libnghttp2-14:arm64 (1.52.0-1+deb12u3) ...
+#16 20.57 Selecting previously unselected package libpsl5:arm64.
+#16 20.57 Preparing to unpack .../69-libpsl5_0.21.2-1_arm64.deb ...
+#16 20.57 Unpacking libpsl5:arm64 (0.21.2-1) ...
+#16 20.59 Selecting previously unselected package librtmp1:arm64.
+#16 20.59 Preparing to unpack .../70-librtmp1_2.4+20151223.gitfa8646d.1-2+b2_arm64.deb ...
+#16 20.59 Unpacking librtmp1:arm64 (2.4+20151223.gitfa8646d.1-2+b2) ...
+#16 20.61 Selecting previously unselected package libssh2-1:arm64.
+#16 20.61 Preparing to unpack .../71-libssh2-1_1.10.0-3+deb12u1_arm64.deb ...
+#16 20.61 Unpacking libssh2-1:arm64 (1.10.0-3+deb12u1) ...
+#16 20.73 Selecting previously unselected package libcurl4:arm64.
+#16 20.73 Preparing to unpack .../72-libcurl4_7.88.1-10+deb12u15_arm64.deb ...
+#16 20.75 Unpacking libcurl4:arm64 (7.88.1-10+deb12u15) ...
+#16 20.92 Selecting previously unselected package libexpat1:arm64.
+#16 20.92 Preparing to unpack .../73-libexpat1_2.5.0-1+deb12u5_arm64.deb ...
+#16 20.93 Unpacking libexpat1:arm64 (2.5.0-1+deb12u5) ...
+#16 20.97 Selecting previously unselected package libjsoncpp25:arm64.
+#16 20.98 Preparing to unpack .../74-libjsoncpp25_1.9.5-4_arm64.deb ...
+#16 20.98 Unpacking libjsoncpp25:arm64 (1.9.5-4) ...
+#16 21.50 Selecting previously unselected package librhash0:arm64.
+#16 21.50 Preparing to unpack .../75-librhash0_1.4.3-3_arm64.deb ...
+#16 21.51 Unpacking librhash0:arm64 (1.4.3-3) ...
+#16 21.56 Selecting previously unselected package libuv1:arm64.
+#16 21.57 Preparing to unpack .../76-libuv1_1.44.2-1+deb12u1_arm64.deb ...
+#16 21.67 Unpacking libuv1:arm64 (1.44.2-1+deb12u1) ...
+#16 ...
+
+#19 [build 2/3] RUN pnpm --filter @crm/api build && pnpm --filter @crm/web build
+#19 0.387 
+#19 0.387 > @crm/api@ build /repo/apps/api
+#19 0.387 > tsc -p tsconfig.build.json
+#19 0.387 
+#19 7.188 src/server.ts(21,18): error TS7006: Parameter 'req' implicitly has an 'any' type.
+#19 7.256 /repo/apps/api:
+#19 7.256  ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @crm/api@ build: `tsc -p tsconfig.build.json`
+#19 7.256 Exit status 2
+#19 ERROR: process "/bin/sh -c pnpm --filter @crm/api build && pnpm --filter @crm/web build" did not complete successfully: exit code: 2
+
+#10 [api  2/12] RUN echo "Acquire::Retries "5";" > /etc/apt/apt.conf.d/80-retries && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl     && install -d /usr/share/postgresql-common/pgdg     && curl -fsSL --retry 5 --retry-all-errors --http1.1 -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc     && . /etc/os-release     && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" > /etc/apt/sources.list.d/pgdg.list     && apt-get update && apt-get install -y --no-install-recommends postgresql-client-18 ffmpeg     && apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
+#10 16.98 Get:64 http://deb.debian.org/debian bookworm/main arm64 libgdk-pixbuf-2.0-0 arm64 2.42.10+dfsg-1+deb12u4 [130 kB]
+#10 17.00 Get:65 http://deb.debian.org/debian bookworm/main arm64 fontconfig arm64 2.14.1-4 [449 kB]
+#10 17.07 Get:66 http://deb.debian.org/debian bookworm/main arm64 libfribidi0 arm64 1.0.8-2.1 [64.9 kB]
+#10 17.08 Get:67 http://deb.debian.org/debian bookworm/main arm64 libgraphite2-3 arm64 1.3.14-1+deb12u1 [68.7 kB]
+#10 17.09 Get:68 http://deb.debian.org/debian bookworm/main arm64 libharfbuzz0b arm64 6.0.0+dfsg-3 [1914 kB]
+#10 17.35 Get:69 http://deb.debian.org/debian bookworm/main arm64 libthai-data all 0.1.29-1 [176 kB]
+#10 17.37 Get:70 http://deb.debian.org/debian bookworm/main arm64 libdatrie1 arm64 0.2.13-2+b1 [42.6 kB]
+#10 17.38 Get:71 http://deb.debian.org/debian bookworm/main arm64 libthai0 arm64 0.1.29-1 [56.2 kB]
+#10 17.38 Get:72 http://deb.debian.org/debian bookworm/main arm64 libpango-1.0-0 arm64 1.50.12+ds-1 [200 kB]
+#10 17.40 Get:73 http://deb.debian.org/debian bookworm/main arm64 libpangoft2-1.0-0 arm64 1.50.12+ds-1 [44.5 kB]
+#10 17.41 Get:74 http://deb.debian.org/debian bookworm/main arm64 libpangocairo-1.0-0 arm64 1.50.12+ds-1 [32.0 kB]
+#10 17.41 Get:75 http://deb.debian.org/debian-security bookworm-security/main arm64 librsvg2-2 arm64 2.54.7+dfsg-1~deb12u2 [2289 kB]
+#10 17.71 Get:76 http://deb.debian.org/debian bookworm/main arm64 libshine3 arm64 3.1.1-2 [23.0 kB]
+#10 17.71 Get:77 http://deb.debian.org/debian bookworm/main arm64 libsnappy1v5 arm64 1.1.9-3 [25.4 kB]
+#10 17.71 Get:78 http://deb.debian.org/debian bookworm/main arm64 libspeex1 arm64 1.2.1-2 [48.3 kB]
+#10 17.72 Get:79 http://deb.debian.org/debian bookworm/main arm64 libsvtav1enc1 arm64 1.4.1+dfsg-1 [1074 kB]
+#10 17.83 Get:80 http://deb.debian.org/debian bookworm/main arm64 libgomp1 arm64 12.2.0-14+deb12u1 [104 kB]
+#10 17.85 Get:81 http://deb.debian.org/debian bookworm/main arm64 libsoxr0 arm64 0.1.3-4 [54.4 kB]
+#10 17.85 Get:82 http://deb.debian.org/debian bookworm/main arm64 libswresample4 arm64 7:5.1.9-0+deb12u1 [98.9 kB]
+#10 17.86 Get:83 http://deb.debian.org/debian bookworm/main arm64 libogg0 arm64 1.3.5-3 [23.0 kB]
+#10 17.87 Get:84 http://deb.debian.org/debian bookworm/main arm64 libtheora0 arm64 1.1.1+dfsg.1-16.1+deb12u1 [144 kB]
+#10 17.88 Get:85 http://deb.debian.org/debian bookworm/main arm64 libtwolame0 arm64 0.4.0-2 [48.5 kB]
+#10 17.88 Get:86 http://deb.debian.org/debian bookworm/main arm64 libvorbis0a arm64 1.3.7-1 [86.2 kB]
+#10 17.89 Get:87 http://deb.debian.org/debian bookworm/main arm64 libvorbisenc2 arm64 1.3.7-1 [80.4 kB]
+#10 17.90 Get:88 http://deb.debian.org/debian bookworm/main arm64 libvpx7 arm64 1.12.0-1+deb12u5 [892 kB]
+#10 17.98 Get:89 http://deb.debian.org/debian bookworm/main arm64 libwebpmux3 arm64 1.2.4-0.2+deb12u1 [109 kB]
+#10 17.99 Get:90 http://deb.debian.org/debian bookworm/main arm64 libx264-164 arm64 2:0.164.3095+gitbaee400-3 [443 kB]
+#10 18.03 Get:91 http://deb.debian.org/debian bookworm/main arm64 libnuma1 arm64 2.0.16-1 [20.3 kB]
+#10 18.03 Get:92 http://deb.debian.org/debian bookworm/main arm64 libx265-199 arm64 3.5-2+b1 [603 kB]
+#10 18.08 Get:93 http://deb.debian.org/debian bookworm/main arm64 libxvidcore4 arm64 2:1.3.7-1 [202 kB]
+#10 18.10 Get:94 http://deb.debian.org/debian bookworm/main arm64 libzvbi-common all 0.2.41-1+deb12u1 [69.9 kB]
+#10 18.10 Get:95 http://deb.debian.org/debian bookworm/main arm64 libzvbi0 arm64 0.2.41-1+deb12u1 [260 kB]
+#10 18.13 Get:96 http://deb.debian.org/debian bookworm/main arm64 libavcodec59 arm64 7:5.1.9-0+deb12u1 [4812 kB]
+#10 18.62 Get:97 http://deb.debian.org/debian bookworm/main arm64 libasound2-data all 1.2.8-1 [20.5 kB]
+#10 18.63 Get:98 http://deb.debian.org/debian bookworm/main arm64 libasound2 arm64 1.2.8-1+b1 [327 kB]
+#10 18.66 Get:99 http://deb.debian.org/debian bookworm/main arm64 libraw1394-11 arm64 2.1.2-2 [40.3 kB]
+#10 18.67 Get:100 http://deb.debian.org/debian bookworm/main arm64 libavc1394-0 arm64 0.5.4-5 [18.4 kB]
+#10 18.67 Get:101 http://deb.debian.org/debian-security bookworm-security/main arm64 libass9 arm64 1:0.17.1-1+deb12u1 [91.2 kB]
+#10 18.68 Get:102 http://deb.debian.org/debian bookworm/main arm64 libudfread0 arm64 1.1.2-1 [15.7 kB]
+#10 18.68 Get:103 http://deb.debian.org/debian bookworm/main arm64 libbluray2 arm64 1:1.3.4-1 [124 kB]
+#10 18.70 Get:104 http://deb.debian.org/debian bookworm/main arm64 libchromaprint1 arm64 1.5.1-2+b1 [37.4 kB]
+#10 18.70 Get:105 http://deb.debian.org/debian bookworm/main arm64 libgme0 arm64 0.6.3-6 [118 kB]
+#10 18.71 Get:106 http://deb.debian.org/debian bookworm/main arm64 libmpg123-0 arm64 1.31.2-1+deb12u1 [141 kB]
+#10 18.73 Get:107 http://deb.debian.org/debian bookworm/main arm64 libvorbisfile3 arm64 1.3.7-1 [25.4 kB]
+#10 18.73 Get:108 http://deb.debian.org/debian bookworm/main arm64 libopenmpt0 arm64 0.6.9-1 [622 kB]
+#10 18.79 Get:109 http://deb.debian.org/debian-security bookworm-security/main arm64 librabbitmq4 arm64 0.11.0-1+deb12u3 [40.3 kB]
+#10 18.79 Get:110 http://deb.debian.org/debian bookworm/main arm64 libcjson1 arm64 1.7.15-1+deb12u4 [22.7 kB]
+#10 18.80 Get:111 http://deb.debian.org/debian bookworm/main arm64 libmbedcrypto7 arm64 2.28.3-1 [263 kB]
+#10 18.82 Get:112 http://deb.debian.org/debian bookworm/main arm64 librist4 arm64 0.2.7+dfsg-1 [69.6 kB]
+#10 18.83 Get:113 http://deb.debian.org/debian-security bookworm-security/main arm64 libsrt1.5-gnutls arm64 1.5.1-1+deb12u2 [273 kB]
+#10 18.86 Get:114 http://deb.debian.org/debian-security bookworm-security/main arm64 libssh-gcrypt-4 arm64 0.10.6-0+deb12u3 [208 kB]
+#10 18.88 Get:115 http://deb.debian.org/debian bookworm/main arm64 libnorm1 arm64 1.5.9+dfsg-2 [202 kB]
+#10 18.90 Get:116 http://deb.debian.org/debian bookworm/main arm64 libpgm-5.3-0 arm64 5.3.128~dfsg-2 [152 kB]
+#10 18.92 Get:117 http://deb.debian.org/debian bookworm/main arm64 libsodium23 arm64 1.0.18-1+deb12u1 [118 kB]
+#10 18.93 Get:118 http://deb.debian.org/debian bookworm/main arm64 libzmq5 arm64 4.3.4-6 [244 kB]
+#10 18.95 Get:119 http://deb.debian.org/debian bookworm/main arm64 libavformat59 arm64 7:5.1.9-0+deb12u1 [1055 kB]
+#10 19.03 Get:120 http://deb.debian.org/debian bookworm/main arm64 libbs2b0 arm64 3.1.0+dfsg-7 [10.7 kB]
+#10 19.03 Get:121 http://deb.debian.org/debian bookworm/main arm64 libflite1 arm64 2.2-5 [12.8 MB]
+#10 20.09 Get:122 http://deb.debian.org/debian bookworm/main arm64 libserd-0-0 arm64 0.30.16-1 [44.7 kB]
+#10 20.09 Get:123 http://deb.debian.org/debian bookworm/main arm64 libsord-0-0 arm64 0.16.14+git221008-1 [20.0 kB]
+#10 20.09 Get:124 http://deb.debian.org/debian bookworm/main arm64 libsratom-0-0 arm64 0.6.14-1 [15.9 kB]
+#10 20.09 Get:125 http://deb.debian.org/debian bookworm/main arm64 liblilv-0-0 arm64 0.24.14-1 [46.8 kB]
+#10 20.10 Get:126 http://deb.debian.org/debian bookworm/main arm64 libmysofa1 arm64 1.3.1~dfsg0-1 [1156 kB]
+#10 20.19 Get:127 http://deb.debian.org/debian bookworm/main arm64 libepoxy0 arm64 1.5.10-1 [198 kB]
+#10 20.20 Get:128 http://deb.debian.org/debian bookworm/main arm64 libvulkan1 arm64 1.3.239.0-1 [111 kB]
+#10 20.21 Get:129 http://deb.debian.org/debian bookworm/main arm64 libplacebo208 arm64 4.208.0-3 [2004 kB]
+#10 20.36 Get:130 http://deb.debian.org/debian bookworm/main arm64 libblas3 arm64 3.11.0-2 [91.4 kB]
+#10 20.36 Get:131 http://deb.debian.org/debian bookworm/main arm64 libgfortran5 arm64 12.2.0-14+deb12u1 [340 kB]
+#10 20.39 Get:132 http://deb.debian.org/debian bookworm/main arm64 liblapack3 arm64 3.11.0-2 [1664 kB]
+#10 20.50 Get:133 http://deb.debian.org/debian bookworm/main arm64 libasyncns0 arm64 0.8-6+b3 [12.5 kB]
+#10 20.50 Get:134 http://deb.debian.org/debian-security bookworm-security/main arm64 libdbus-1-3 arm64 1.14.10-1~deb12u2 [194 kB]
+#10 20.51 Get:135 http://deb.debian.org/debian bookworm/main arm64 libflac12 arm64 1.4.2+ds-2 [161 kB]
+#10 20.52 Get:136 http://deb.debian.org/debian bookworm/main arm64 libsndfile1 arm64 1.2.0-1+deb12u1 [183 kB]
+#10 20.53 Get:137 http://deb.debian.org/debian bookworm/main arm64 libpulse0 arm64 16.1+dfsg1-2+b1 [231 kB]
+#10 20.54 Get:138 http://deb.debian.org/debian bookworm/main arm64 libsphinxbase3 arm64 0.8+5prealpha+1-16 [109 kB]
+#10 20.55 Get:139 http://deb.debian.org/debian bookworm/main arm64 libpocketsphinx3 arm64 0.8+5prealpha+1-15 [114 kB]
+#10 20.56 Get:140 http://deb.debian.org/debian bookworm/main arm64 libpostproc56 arm64 7:5.1.9-0+deb12u1 [82.6 kB]
+#10 20.57 Get:141 http://deb.debian.org/debian bookworm/main arm64 librubberband2 arm64 3.1.2+dfsg0-1 [118 kB]
+#10 20.57 Get:142 http://deb.debian.org/debian bookworm/main arm64 libswscale6 arm64 7:5.1.9-0+deb12u1 [190 kB]
+#10 20.59 Get:143 http://deb.debian.org/debian bookworm/main arm64 libvidstab1.1 arm64 1.1.0-2+b1 [36.4 kB]
+#10 20.59 Get:144 http://deb.debian.org/debian bookworm/main arm64 libzimg2 arm64 3.0.4+ds1-1 [110 kB]
+#10 20.60 Get:145 http://deb.debian.org/debian bookworm/main arm64 libavfilter8 arm64 7:5.1.9-0+deb12u1 [3322 kB]
+#10 20.90 Get:146 http://deb.debian.org/debian bookworm/main arm64 libncursesw6 arm64 6.4-4 [122 kB]
+#10 20.92 Get:147 http://deb.debian.org/debian bookworm/main arm64 libslang2 arm64 2.3.3-3 [502 kB]
+#10 20.97 Get:148 http://deb.debian.org/debian bookworm/main arm64 libcaca0 arm64 0.99.beta20-3+deb12u1 [196 kB]
+#10 20.98 Get:149 http://deb.debian.org/debian bookworm/main arm64 libcdio19 arm64 2.1.0-4 [201 kB]
+#10 21.14 Get:150 http://deb.debian.org/debian bookworm/main arm64 libcdio-cdda2 arm64 10.2+2.0.1-1 [20.1 kB]
+#10 21.21 Get:151 http://deb.debian.org/debian bookworm/main arm64 libcdio-paranoia2 arm64 10.2+2.0.1-1 [19.6 kB]
+#10 21.23 Get:152 http://deb.debian.org/debian bookworm/main arm64 libusb-1.0-0 arm64 2:1.0.26-1 [60.0 kB]
+#10 21.25 Get:153 http://deb.debian.org/debian bookworm/main arm64 libdc1394-25 arm64 2.2.6-4 [105 kB]
+#10 21.25 Get:154 http://deb.debian.org/debian bookworm/main arm64 libglvnd0 arm64 1.6.0-1 [41.4 kB]
+#10 21.25 Get:155 http://deb.debian.org/debian bookworm/main arm64 libglapi-mesa arm64 22.3.6-1+deb12u2 [45.1 kB]
+#10 21.37 Get:156 http://deb.debian.org/debian bookworm/main arm64 libxcb-dri2-0 arm64 1.15-1 [107 kB]
+#10 21.37 Get:157 http://deb.debian.org/debian bookworm/main arm64 libxcb-glx0 arm64 1.15-1 [123 kB]
+#10 21.42 Get:158 http://deb.debian.org/debian bookworm/main arm64 libxcb-present0 arm64 1.15-1 [106 kB]
+#10 21.44 Get:159 http://deb.debian.org/debian bookworm/main arm64 libxcb-randr0 arm64 1.15-1 [117 kB]
+#10 21.47 Get:160 http://deb.debian.org/debian bookworm/main arm64 libxcb-sync1 arm64 1.15-1 [109 kB]
+#10 21.48 Get:161 http://deb.debian.org/debian bookworm/main arm64 libxcb-xfixes0 arm64 1.15-1 [110 kB]
+#10 21.49 Get:162 http://deb.debian.org/debian bookworm/main arm64 libxshmfence1 arm64 1.3-1 [8712 B]
+#10 21.50 Get:163 http://deb.debian.org/debian bookworm/main arm64 libxxf86vm1 arm64 1:1.1.4-1+b2 [20.1 kB]
+#10 21.50 Get:164 http://deb.debian.org/debian bookworm/main arm64 libdrm-amdgpu1 arm64 2.4.114-1+b1 [20.4 kB]
+#10 21.50 Get:165 http://deb.debian.org/debian bookworm/main arm64 libdrm-nouveau2 arm64 2.4.114-1+b1 [18.4 kB]
+#10 21.50 Get:166 http://deb.debian.org/debian bookworm/main arm64 libdrm-radeon1 arm64 2.4.114-1+b1 [20.9 kB]
+#10 21.51 Get:167 http://deb.debian.org/debian bookworm/main arm64 libelf1 arm64 0.188-2.1 [173 kB]
+#10 21.51 Get:168 http://deb.debian.org/debian bookworm/main arm64 libedit2 arm64 3.1-20221030-2 [88.1 kB]
+#10 21.52 Get:169 http://deb.debian.org/debian bookworm/main arm64 libz3-4 arm64 4.8.12-3.1 [6282 kB]
+#10 CANCELED
+
+#16 [whisper 2/5] RUN echo "Acquire::Retries "5";" > /etc/apt/apt.conf.d/80-retries && apt-get update     && apt-get install -y --no-install-recommends ca-certificates curl build-essential cmake     && rm -rf /var/lib/apt/lists/*
+#16 21.86 Selecting previously unselected package cmake-data.
+#16 21.86 Preparing to unpack .../77-cmake-data_3.25.1-1_all.deb ...
+#16 21.87 Unpacking cmake-data (3.25.1-1) ...
+#16 CANCELED
+------
+ > [build 2/3] RUN pnpm --filter @crm/api build && pnpm --filter @crm/web build:
+0.387 
+0.387 > @crm/api@ build /repo/apps/api
+0.387 > tsc -p tsconfig.build.json
+0.387 
+7.188 src/server.ts(21,18): error TS7006: Parameter 'req' implicitly has an 'any' type.
+7.256 /repo/apps/api:
+7.256  ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @crm/api@ build: `tsc -p tsconfig.build.json`
+7.256 Exit status 2
+------
+ERROR: failed to build: failed to solve: process "/bin/sh -c pnpm --filter @crm/api build && pnpm --filter @crm/web build" did not complete successfully: exit code: 2
