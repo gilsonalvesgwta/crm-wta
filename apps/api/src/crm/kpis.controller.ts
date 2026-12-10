@@ -118,6 +118,14 @@ export class KpisController {
     return this.ads.list(a, f.from, f.to);
   }
 
+  /** KPIs por anúncio da Meta (investimento, leads, qualificados, agendados, vendas). */
+  @Require('reports:view')
+  @Get('ads/by-ad')
+  byAd(@CurrentActor() a: Actor, @Query() q: unknown) {
+    const f = parse(range, q);
+    return this.ads.byAd(a, f.from, f.to);
+  }
+
   @Require('reports:export')
   @Post('ads/spend')
   create(@CurrentActor() a: Actor, @Body() b: unknown) {

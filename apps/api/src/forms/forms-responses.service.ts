@@ -283,6 +283,19 @@ export class FormsResponsesService {
       for (const k of DIM_KEYS) {
         dimensions[k] = Object.values(dims[k] ?? {}).sort((a: any, b: any) => b.qualified - a.qualified || b.leads - a.leads || b.starts - a.starts).slice(0, 50);
       }
+      // Investimento da Meta (importado por anúncio) nos anúncios, conjuntos e campanhas com o mesmo nome.
+      const spend = (await q.query<{ kind: string; name: string; cents: string }>(
+        `select 'utm_content' as kind, ad_name as name, sum(spend_cents)::text as cents from ad_insights where day between $1::date and $2::date and ad_name is not null group by 2
+         union all select 'utm_term', adset_name, sum(spend_cents)::text from ad_insights where day between $1::date and $2::date and adset_name is not null group by 2
+         union all select 'utm_campaign', campaign_name, sum(spend_cents)::text from ad_insights where day between $1::date and $2::date and campaign_name is not null group by 2`,
+        [from, to])).rows;
+      const spendOf = new Map(spend.map((x) => [`${x.kind}\u0000${x.name}`, Number(x.cents)]));
+      for (const k of ['utm_content', 'utm_term', 'utm_campaign'] as const) {
+        for (const row of dimensions[k] ?? []) {
+          const c = spendOf.get(`${k}\u0000${row.value}`);
+          if (c !== undefined) row.spendCents = c;
+        }
+      }
       const { scoreSum, ...totals } = t;
       return { from, to, totals: { ...totals, avgScore: rows.length ? Math.round(scoreSum / rows.length) : 0 }, series: Object.values(days), funnel, distribution, dimensions, classes };
     });

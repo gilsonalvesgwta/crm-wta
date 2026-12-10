@@ -49,7 +49,7 @@ export type QualResponseDetail = {
   deliveries: { id: string; kind: string; targetName: string; event: string; status: 'pending' | 'success' | 'failed'; attempts: number; lastCode: number | null; lastError: string | null; createdAt: string }[];
 };
 
-export type DimRow = { value: string; starts: number; leads: number; qualified: number; completed: number; scheduled: number };
+export type DimRow = { value: string; starts: number; leads: number; qualified: number; completed: number; scheduled: number; spendCents?: number };
 export type FormAnalytics = {
   from: string; to: string;
   totals: { views: number; starts: number; leads: number; qualified: number; completed: number; scheduled: number; avgScore: number };

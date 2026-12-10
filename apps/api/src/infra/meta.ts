@@ -8,6 +8,11 @@ export type MetaHost = 'facebook' | 'instagram';
 export const IG_FIELDS = ['messages', 'messaging_postbacks', 'message_reactions', 'comments', 'live_comments', 'mentions'] as const;
 
 /** Erro da API da Meta, com uma mensagem que dá para mostrar. */
+export type AdInsight = {
+  day: string; adId: string; adName: string | null; adsetId: string | null; adsetName: string | null;
+  campaignId: string | null; campaignName: string | null; spend: number; impressions: number; clicks: number;
+};
+
 export class MetaError extends Error {
   constructor(message: string, readonly code: number | null = null, readonly httpStatus = 0) {
     super(message);
@@ -89,6 +94,30 @@ export class Meta {
       for (const d of r.data ?? []) {
         const spend = Number(d.spend ?? 0);
         if (d.date_start && /^\d{4}-\d{2}-\d{2}$/.test(d.date_start) && Number.isFinite(spend)) out.push({ day: d.date_start, spend });
+      }
+      after = r.paging?.next ? r.paging.cursors?.after ?? null : null;
+      if (!after) break;
+    }
+    return out;
+  }
+
+  /** Gasto por anúncio e por dia (com conjunto, campanha, impressões e cliques no link). */
+  async adInsightsByDay(accountId: string, token: string, since: string, until: string): Promise<AdInsight[]> {
+    const out: AdInsight[] = [];
+    let after: string | null = null;
+    const fields = 'ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,spend,impressions,inline_link_clicks';
+    for (let page = 0; page < 60; page++) {
+      const range = encodeURIComponent(JSON.stringify({ since, until }));
+      const r: { data?: Record<string, string | undefined>[]; paging?: { cursors?: { after?: string }; next?: string } } = await this.call(
+        'GET', 'facebook', `act_${accountId}/insights?fields=${fields}&level=ad&time_increment=1&time_range=${range}&limit=500${after ? `&after=${encodeURIComponent(after)}` : ''}`,
+        token, undefined, 60_000);
+      for (const d of r.data ?? []) {
+        if (!d.ad_id || !/^[0-9]{1,30}$/.test(d.ad_id) || !d.date_start || !/^\d{4}-\d{2}-\d{2}$/.test(d.date_start)) continue;
+        const n = (v: string | undefined) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+        out.push({
+          day: d.date_start, adId: d.ad_id, adName: d.ad_name ?? null, adsetId: d.adset_id ?? null, adsetName: d.adset_name ?? null,
+          campaignId: d.campaign_id ?? null, campaignName: d.campaign_name ?? null, spend: n(d.spend), impressions: n(d.impressions), clicks: n(d.inline_link_clicks),
+        });
       }
       after = r.paging?.next ? r.paging.cursors?.after ?? null : null;
       if (!after) break;

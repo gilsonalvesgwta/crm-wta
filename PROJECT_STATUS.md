@@ -12,6 +12,12 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Formulários do CRM, entrega 7: custo por anúncio da Meta (10 dez 2026)
+
+- A importação da conta da Meta Ads passa a trazer também o gasto **por anúncio e por dia** (anúncio, conjunto, campanha, impressões e cliques no link; 90 dias na primeira vez, depois os últimos 7, a cada 6 horas). Migração 0047 (só acrescenta `ad_insights` e `ad_accounts.ads_synced_at`). O gasto da conta por dia e os KPIs que já existiam continuam iguais.
+- KPIs › **Por anúncio (Meta Ads)** (`GET /api/v1/ads/by-ad?from&to`, quem vê os KPIs da empresa): investimento, cliques (CTR), leads (contatos cujo primeiro contato veio do anúncio, pelo `ad_id` ou pelo nome do anúncio no `utm_content`), custo por lead, qualificados e agendados dos formulários do CRM com o custo de cada, vendas e faturamento; ordenar por investimento, leads, qualificados ou menor custo por qualificado; total.
+- Formulário › Análise › "De onde vêm os melhores leads": investimento, custo por lead e custo por qualificado por anúncio, conjunto e campanha (pelo nome).
+
 ### Formulários do CRM, entrega 6: agenda do CRM no formulário e lembrete antes do compromisso (10 dez 2026)
 
 - Tela final de agendamento com a ferramenta **Agenda do CRM**: a pessoa escolhe dia e horário na própria página; os horários livres saem da Agenda do responsável (o mesmo do Destino no CRM; no rodízio, quem estiver livre), pelas regras de duração, intervalo entre reuniões, opções a cada X minutos, antecedência mínima, dias à frente, dias da semana e horário, no fuso da empresa. Reunião, ligação ou visita já marcadas bloqueiam o horário.

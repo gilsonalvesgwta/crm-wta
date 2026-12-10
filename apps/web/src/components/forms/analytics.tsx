@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
+import { money } from '@/lib/crm';
 import type { FormAnalytics } from '@/lib/forms';
 import { Panel } from '@/components/ui/panel';
 import { Button } from '@/components/ui/button';
@@ -80,6 +81,8 @@ export function FormAnalyticsPanel({ formId, onLeads }: { formId: string; onLead
   const r = data.data;
   const t = r?.totals;
   const rows = r?.dimensions[dim] ?? [];
+  const hasSpend = rows.some((x) => x.spendCents);
+  const per = (c: number | undefined, n: number) => (c && n ? money(Math.round(c / n)) : '—');
   const best = dim.startsWith('utm') ? rows.filter((x) => x.leads >= 3 && x.value !== '(sem valor)').sort((a, b) => b.qualified / b.leads - a.qualified / a.leads)[0] : undefined;
   const maxReach = r ? Math.max(1, t!.starts, ...r.funnel.map((f) => f.reached)) : 1;
 
@@ -127,6 +130,7 @@ export function FormAnalyticsPanel({ formId, onLeads }: { formId: string; onLead
                     <th className="py-2 pr-3 text-right font-medium">Iniciaram</th><th className="py-2 pr-3 text-right font-medium">Leads</th>
                     <th className="py-2 pr-3 text-right font-medium">Qualificados</th><th className="py-2 pr-3 text-right font-medium">% qualif.</th>
                     <th className="py-2 pr-3 text-right font-medium">Agendaram</th><th className="py-2 pr-3 text-right font-medium">Concluíram</th>
+                    {hasSpend ? <><th className="py-2 pr-3 text-right font-medium">Investimento</th><th className="py-2 pr-3 text-right font-medium">Custo por lead</th><th className="py-2 pr-3 text-right font-medium">Custo por qualificado</th></> : null}
                     <th className="py-2 font-medium"><span className="sr-only">Ações</span></th>
                   </tr></thead>
                   <tbody>
@@ -139,6 +143,11 @@ export function FormAnalyticsPanel({ formId, onLeads }: { formId: string; onLead
                         <td className="py-2 pr-3 text-right tabular-nums">{x.leads ? pct(x.qualified, x.leads) : '—'}</td>
                         <td className="py-2 pr-3 text-right tabular-nums">{x.scheduled}</td>
                         <td className="py-2 pr-3 text-right tabular-nums">{x.completed}</td>
+                        {hasSpend ? <>
+                          <td className="py-2 pr-3 text-right tabular-nums">{x.spendCents ? money(x.spendCents) : '—'}</td>
+                          <td className="py-2 pr-3 text-right tabular-nums">{per(x.spendCents, x.leads)}</td>
+                          <td className="py-2 pr-3 text-right font-semibold tabular-nums">{per(x.spendCents, x.qualified)}</td>
+                        </> : null}
                         <td className="py-2 text-right">
                           {dim === 'utm_content' && x.value !== '(sem valor)' && onLeads
                             ? <Button type="button" variant="ghost" aria-label={`Ver os leads do anúncio ${x.value}`} onClick={() => onLeads(x.value)}>Ver leads</Button> : null}

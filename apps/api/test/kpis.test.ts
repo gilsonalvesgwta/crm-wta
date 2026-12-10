@@ -286,3 +286,38 @@ test('desligar a conta da Meta tira o gasto importado', async () => {
   assert.equal(list.filter((s) => s.account).length, 0);
   assert.equal(list.length, 1, 'o lançamento manual fica');
 });
+
+test('KPIs por anúncio: investimento da Meta, leads pelo ad_id ou pelo nome e custos', async () => {
+  const row = (d: number, adId: string, name: string, spend: string, clicks: string) => ({
+    date_start: day(d), ad_id: adId, ad_name: name, adset_id: '2302', adset_name: 'Público aberto', campaign_id: '2301', campaign_name: 'Dezembro',
+    spend, impressions: '5000', inline_link_clicks: clicks,
+  });
+  meta.adRows.push(row(2, '120200000111', 'P2-A', '100.00', '120'), row(1, '120200000111', 'P2-A', '50.00', '80'), row(1, '120200000222', 'P3-B', '30.00', '40'));
+  meta.adRows.push(row(150, '120200000111', 'P2-A', '999.00', '1')); // fora dos 90 dias
+  const acc = await admin.post('/api/v1/ads/accounts/meta', { accountId: 'act_7654321', token: TOKEN });
+  assert.equal(acc.status, 201, JSON.stringify(acc.body));
+  const stored = (await f.admin.query<{ n: number }>('select count(*)::int as n from ad_insights where ad_account_id = $1', [acc.body.id])).rows[0]!.n;
+  assert.equal(stored, 3, 'só os últimos 90 dias');
+
+  const c1 = await admin.post('/api/v1/contacts', { firstName: 'Ana Anúncio', touch: { source: 'facebook', content: 'P2-A', clickIds: { ad_id: '120200000111' } } });
+  assert.equal(c1.status, 201, JSON.stringify(c1.body));
+  assert.equal((await admin.post('/api/v1/contacts', { firstName: 'Beto Nome', touch: { source: 'facebook', content: 'P3-B' } })).status, 201);
+  assert.equal((await admin.post('/api/v1/contacts', { firstName: 'Caio Sem Anúncio', touch: { source: 'google' } })).status, 201);
+
+  assert.equal((await sales.get(`/api/v1/ads/by-ad?from=${day(10)}&to=${day(0)}`)).status, 403);
+  const r = await admin.get(`/api/v1/ads/by-ad?from=${day(10)}&to=${day(0)}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.accounts, 1);
+  const p2 = r.body.items.find((x: { adId: string }) => x.adId === '120200000111');
+  assert.equal(p2.spendCents, 15_000);
+  assert.equal(p2.clicks, 200);
+  assert.equal(p2.adName, 'P2-A');
+  assert.equal(p2.campaignName, 'Dezembro');
+  assert.equal(p2.leads, 1, 'lead pelo ad_id');
+  const p3 = r.body.items.find((x: { adId: string }) => x.adId === '120200000222');
+  assert.equal(p3.spendCents, 3_000);
+  assert.equal(p3.leads, 1, 'lead pelo nome do anúncio (utm_content)');
+  assert.equal(r.body.items.length, 2);
+  const only1 = (await admin.get(`/api/v1/ads/by-ad?from=${day(1)}&to=${day(1)}`)).body.items.find((x: { adId: string }) => x.adId === '120200000111');
+  assert.equal(only1.spendCents, 5_000, 'só o dia escolhido');
+});
