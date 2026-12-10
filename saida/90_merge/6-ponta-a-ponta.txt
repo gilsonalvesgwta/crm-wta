@@ -48,7 +48,7 @@ aplicando 0047_anuncios_por_anuncio
 aplicando 0048_google
 migrações aplicadas agora: 48
 papel crm_api pronto
-pronto: empresa a730a9a2-badf-48ba-9819-1f09da319287, superadministrador 1437695e-8af1-4389-a633-07eb8d732678
+pronto: empresa 9e24a522-e62f-4152-a491-5948f735b679, superadministrador 65737460-8d08-4063-821b-625de0b8ad51
 {"status":"ok","database":"ok","version":"dev"}
 
 > @crm/web@ e2e /home/runner/work/crm-wta/crm-wta/apps/web
@@ -57,336 +57,55 @@ pronto: empresa a730a9a2-badf-48ba-9819-1f09da319287, superadministrador 1437695
 
 Running 50 tests using 1 worker
 
-  ✓   1 [chromium] › e2e/acesso.spec.ts:12:1 › a tela de login é acessível, no computador e no celular (1.2s)
-  ✓   2 [chromium] › e2e/acesso.spec.ts:24:1 › senha errada mostra a mensagem e não entra (275ms)
-  ✓   3 [chromium] › e2e/acesso.spec.ts:30:1 › sem sessão, a área interna manda para o login e volta depois (402ms)
-  ✓   4 [chromium] › e2e/acesso.spec.ts:40:1 › o administrador entra e vê o aviso para ativar a verificação em duas etapas (1.5s)
-  ✓   5 [chromium] › e2e/acesso.spec.ts:49:1 › convite: a pessoa cria a conta e entra (1.3s)
-  ✓   6 [chromium] › e2e/acesso.spec.ts:72:1 › esqueci a senha: o link do e-mail cria uma senha nova (1.6s)
-  ✘   7 [chromium] › e2e/acesso.spec.ts:99:1 › verificação em duas etapas: ativar, sair e entrar com o código (5.6s)
-  ✘   8 [chromium] › e2e/admin.spec.ts:14:1 › convidar, aceitar, trocar o perfil e desativar (5.3s)
-  -   9 [chromium] › e2e/admin.spec.ts:54:1 › equipes: criar e definir as pessoas
-  -  10 [chromium] › e2e/admin.spec.ts:72:1 › perfis: o administrador é protegido; um perfil novo nasce de um modelo
-  -  11 [chromium] › e2e/admin.spec.ts:89:1 › identidade visual: recusa cor sem contraste, aplica a nova e restaura
-  -  12 [chromium] › e2e/admin.spec.ts:119:1 › auditoria mostra o que foi feito, com filtro
-  -  13 [chromium] › e2e/admin.spec.ts:130:1 › plataforma: criar e suspender uma empresa
-  ✘  14 [chromium] › e2e/crm.spec.ts:9:1 › contatos: cadastrar, anotar, agendar, anexar e achar duplicado (5.3s)
-  -  15 [chromium] › e2e/crm.spec.ts:91:1 › negócios: funil padrão, quadro, regras de etapa, ganho e perda
-  -  16 [chromium] › e2e/crm.spec.ts:165:1 › dado inesperado num negócio mostra um aviso, sem derrubar o CRM
-  -  17 [chromium] › e2e/crm.spec.ts:193:1 › leads: cadastrar e qualificar em negócio
-  -  18 [chromium] › e2e/crm.spec.ts:213:1 › agenda e painel
-  -  19 [chromium] › e2e/crm.spec.ts:236:1 › importar planilha CSV com erro por linha
-  -  20 [chromium] › e2e/crm.spec.ts:262:1 › planilha modelo: baixar, importar sem mexer em nada e reconhecer todas as colunas
-  -  21 [chromium] › e2e/crm.spec.ts:287:1 › Pipedrive: exportação de pessoas e de negócios entra sem erro
-  -  22 [chromium] › e2e/crm.spec.ts:330:1 › contatos em lote: excluir os criados por uma importação e restaurar da lixeira
-  -  23 [chromium] › e2e/crm.spec.ts:348:1 › funis: arquivar, ver nos arquivados, renomear, desarquivar; limpar negócios e excluir
-  -  24 [chromium] › e2e/crm.spec.ts:381:1 › configurações do CRM: funis e campos
-  ✘  25 [chromium] › e2e/formularios.spec.ts:15:1 › formulários do CRM: importar do WTA Forms, publicar, responder e ver a resposta parcial (5.3s)
-  ✘  26 [chromium] › e2e/mensagens-automacoes.spec.ts:11:1 › automação: contato novo vira tarefa, com o histórico da execução (5.3s)
-  -  27 [chromium] › e2e/mensagens-automacoes.spec.ts:67:1 › n8n: chave de API mostrada uma vez, cadastro de contato e negócio pela entrada, revogar
-  -  28 [chromium] › e2e/mensagens-automacoes.spec.ts:99:1 › formulário externo: endereço exclusivo, envio sem chave e campos recebidos na tela
-  ✘  29 [chromium] › e2e/mensagens.spec.ts:19:1 › WhatsApp: conectar pelo QR code, receber e responder pelas Conversas (5.3s)
-  -  30 [chromium] › e2e/mensagens.spec.ts:107:1 › e-mail da empresa: cadastrar, testar e enviar pelo contato
-  -  31 [chromium] › e2e/mensagens.spec.ts:147:1 › conversas: nova conversa com quem nunca escreveu, resposta pronta pelo atalho, estado e filtros
-  -  32 [chromium] › e2e/mensagens.spec.ts:222:1 › campanha de WhatsApp: cinco passos, público, envio no ritmo e relatório
-  -  33 [chromium] › e2e/mensagens.spec.ts:275:1 › painel da operação: status agora, tendências, mapa de calor e atendentes
-  -  34 [chromium] › e2e/mensagens.spec.ts:291:1 › indicadores comerciais: resultado da call e números de contato, calls e vendas
-  -  35 [chromium] › e2e/mensagens.spec.ts:329:1 › KPIs: investimento lançado e importado da Meta, planilha por período e fator de escala
-  -  36 [chromium] › e2e/mensagens.spec.ts:438:1 › ações agendadas: agendar pelo contato e pela conversa, mudar e cancelar
-  ✘  37 [chromium] › e2e/meta.spec.ts:33:1 › WhatsApp oficial: cadastrar, avisos da Meta, modelo aprovado (5.3s)
-  -  38 [chromium] › e2e/meta.spec.ts:92:1 › WhatsApp oficial nas Conversas: recebe, responde e usa modelo fora das 24 h
-  -  39 [chromium] › e2e/meta.spec.ts:124:1 › Instagram: cadastrar, receber a mensagem direta e responder
-  -  40 [chromium] › e2e/meta.spec.ts:156:1 › passo a passo em página própria, para abrir ao lado do site da Meta
-  -  41 [chromium] › e2e/meta.spec.ts:169:1 › Instagram: fluxo de comentário "eu quero" — criar, testar, publicar e rodar
-  -  42 [chromium] › e2e/meta.spec.ts:246:1 › modelo do WhatsApp oficial com imagem, rodapé e botões de link e telefone, com prévia no celular
-  -  43 [chromium] › e2e/meta.spec.ts:281:1 › mídia do direct no CRM: imagem ampliada, PDF e vídeo na janela, áudio no player; gravar e mandar áudio
-  -  44 [chromium] › e2e/meta.spec.ts:324:1 › WhatsApp: transmissão com fluxo — modelo com botões, o que cada botão responde, publicar e enviar
-  ✘  45 [chromium] › e2e/plataforma.spec.ts:19:1 › plataforma: plano com limites, edição da empresa, assinatura e exclusão (5.3s)
-  -  46 [chromium] › e2e/plataforma.spec.ts:86:1 › conta que perdeu a empresa entra e aceita o convite de uma empresa nova
-  -  47 [chromium] › e2e/plataforma.spec.ts:137:1 › identidade visual: modelo de cores, menu e logotipo
-  -  48 [chromium] › e2e/plataforma.spec.ts:163:1 › domínio próprio: instruções, cadastro e login com a marca da empresa
-  -  49 [chromium] › e2e/plataforma.spec.ts:201:1 › backups: fazer cópia agora, baixar e restaurar uma empresa
-  -  50 [chromium] › e2e/plataforma.spec.ts:236:1 › cópias dentro da empresa: o administrador faz, baixa e restaura só a própria empresa
-
-
-  1) [chromium] › e2e/acesso.spec.ts:99:1 › verificação em duas etapas: ativar, sair e entrar com o código 
-
-    Error: expect(locator).toBeVisible() failed
-
-    Locator: getByText('Guarde estes códigos de recuperação em lugar seguro.')
-    Expected: visible
-    Timeout: 5000ms
-    Error: element(s) not found
-
-    Call log:
-      - Expect "toBeVisible" getByText('Guarde estes códigos de recuperação em lugar seguro.') with timeout 5000ms
-      - waiting for getByText('Guarde estes códigos de recuperação em lugar seguro.')
-
-
-      107 |   await page.getByLabel('Código de 6 dígitos').fill(totp(secret));
-      108 |   await page.getByRole('button', { name: 'Ativar' }).click();
-    > 109 |   await expect(page.getByText('Guarde estes códigos de recuperação em lugar seguro.')).toBeVisible();
-          |                                                                                        ^
-      110 |   const codes = await page.locator('ul.font-mono li').allInnerTexts();
-      111 |   expect(codes).toHaveLength(10);
-      112 |   await page.getByRole('button', { name: 'Já guardei' }).click();
-        at /home/runner/work/crm-wta/crm-wta/apps/web/e2e/acesso.spec.ts:109:88
-
-    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
-    ../../../saida/telas/falhas/acesso-verificação-em-duas-026c7--sair-e-entrar-com-o-código-chromium/test-failed-1.png
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-
-    Error Context: ../../../saida/telas/falhas/acesso-verificação-em-duas-026c7--sair-e-entrar-com-o-código-chromium/error-context.md
-
-  2) [chromium] › e2e/admin.spec.ts:14:1 › convidar, aceitar, trocar o perfil e desativar ──────────
-
-    Error: expect(page).toHaveURL(expected) failed
-
-    Expected pattern: /\/entrar\/verificacao/
-    Received string:  "http://localhost:3000/inicio"
-    Timeout: 5000ms
-
-    Call log:
-      - Expect "toHaveURL" with timeout 5000ms
-        - locator resolved to <html lang="pt-BR" data-theme="light" class="A9TxyG_variable c4cSmq_variable">…</html>
-        - unexpected value "http://localhost:3000/entrar"
-        13 × locator resolved to <html lang="pt-BR" data-theme="light" class="A9TxyG_variable c4cSmq_variable">…</html>
-           - unexpected value "http://localhost:3000/inicio"
-
-
-       at util.ts:91
-
-      89 |   const secret = readFileSync(SECRET_FILE, 'utf8').trim();
-      90 |   await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-    > 91 |   await expect(page).toHaveURL(/\/entrar\/verificacao/);
-         |                      ^
-      92 |   await page.getByLabel('Código de 6 dígitos').fill(totp(secret));
-      93 |   await page.getByRole('button', { name: 'Confirmar' }).click();
-      94 |   await expect(page.getByRole('heading', { name: /^Olá,/ })).toBeVisible();
-        at loginAdmin (/home/runner/work/crm-wta/crm-wta/apps/web/e2e/util.ts:91:22)
-        at /home/runner/work/crm-wta/crm-wta/apps/web/e2e/admin.spec.ts:15:3
-
-    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
-    ../../../saida/telas/falhas/admin-convidar-aceitar-trocar-o-perfil-e-desativar-chromium/test-failed-1.png
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-
-    Error Context: ../../../saida/telas/falhas/admin-convidar-aceitar-trocar-o-perfil-e-desativar-chromium/error-context.md
-
-  3) [chromium] › e2e/crm.spec.ts:9:1 › contatos: cadastrar, anotar, agendar, anexar e achar duplicado 
-
-    Error: expect(page).toHaveURL(expected) failed
-
-    Expected pattern: /\/entrar\/verificacao/
-    Received string:  "http://localhost:3000/inicio"
-    Timeout: 5000ms
-
-    Call log:
-      - Expect "toHaveURL" with timeout 5000ms
-        - locator resolved to <html lang="pt-BR" data-theme="light" class="A9TxyG_variable c4cSmq_variable">…</html>
-        - unexpected value "http://localhost:3000/entrar"
-        13 × locator resolved to <html lang="pt-BR" data-theme="light" class="A9TxyG_variable c4cSmq_variable">…</html>
-           - unexpected value "http://localhost:3000/inicio"
-
-
-       at util.ts:91
-
-      89 |   const secret = readFileSync(SECRET_FILE, 'utf8').trim();
-      90 |   await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-    > 91 |   await expect(page).toHaveURL(/\/entrar\/verificacao/);
-         |                      ^
-      92 |   await page.getByLabel('Código de 6 dígitos').fill(totp(secret));
-      93 |   await page.getByRole('button', { name: 'Confirmar' }).click();
-      94 |   await expect(page.getByRole('heading', { name: /^Olá,/ })).toBeVisible();
-        at loginAdmin (/home/runner/work/crm-wta/crm-wta/apps/web/e2e/util.ts:91:22)
-        at /home/runner/work/crm-wta/crm-wta/apps/web/e2e/crm.spec.ts:10:3
-
-    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
-    ../../../saida/telas/falhas/crm-contatos-cadastrar-ano-20c7b-ar-anexar-e-achar-duplicado-chromium/test-failed-1.png
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-
-    Error Context: ../../../saida/telas/falhas/crm-contatos-cadastrar-ano-20c7b-ar-anexar-e-achar-duplicado-chromium/error-context.md
-
-  4) [chromium] › e2e/formularios.spec.ts:15:1 › formulários do CRM: importar do WTA Forms, publicar, responder e ver a resposta parcial 
-
-    Error: expect(page).toHaveURL(expected) failed
-
-    Expected pattern: /\/entrar\/verificacao/
-    Received string:  "http://localhost:3000/inicio"
-    Timeout: 5000ms
-
-    Call log:
-      - Expect "toHaveURL" with timeout 5000ms
-        - locator resolved to <html lang="pt-BR" data-theme="light" class="A9TxyG_variable c4cSmq_variable">…</html>
-        - unexpected value "http://localhost:3000/entrar"
-        13 × locator resolved to <html lang="pt-BR" data-theme="light" class="A9TxyG_variable c4cSmq_variable">…</html>
-           - unexpected value "http://localhost:3000/inicio"
-
-
-       at util.ts:91
-
-      89 |   const secret = readFileSync(SECRET_FILE, 'utf8').trim();
-      90 |   await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-    > 91 |   await expect(page).toHaveURL(/\/entrar\/verificacao/);
-         |                      ^
-      92 |   await page.getByLabel('Código de 6 dígitos').fill(totp(secret));
-      93 |   await page.getByRole('button', { name: 'Confirmar' }).click();
-      94 |   await expect(page.getByRole('heading', { name: /^Olá,/ })).toBeVisible();
-        at loginAdmin (/home/runner/work/crm-wta/crm-wta/apps/web/e2e/util.ts:91:22)
-        at /home/runner/work/crm-wta/crm-wta/apps/web/e2e/formularios.spec.ts:17:3
-
-    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
-    ../../../saida/telas/falhas/formularios-formulários-do-7b8d6-er-e-ver-a-resposta-parcial-chromium/test-failed-1.png
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-
-    Error Context: ../../../saida/telas/falhas/formularios-formulários-do-7b8d6-er-e-ver-a-resposta-parcial-chromium/error-context.md
-
-  5) [chromium] › e2e/mensagens-automacoes.spec.ts:11:1 › automação: contato novo vira tarefa, com o histórico da execução 
-
-    Error: expect(page).toHaveURL(expected) failed
-
-    Expected pattern: /\/entrar\/verificacao/
-    Received string:  "http://localhost:3000/inicio"
-    Timeout: 5000ms
-
-    Call log:
-      - Expect "toHaveURL" with timeout 5000ms
-        - locator resolved to <html lang="pt-BR" data-theme="light" class="A9TxyG_variable c4cSmq_variable">…</html>
-        - unexpected value "http://localhost:3000/entrar"
-        13 × locator resolved to <html lang="pt-BR" data-theme="light" class="A9TxyG_variable c4cSmq_variable">…</html>
-           - unexpected value "http://localhost:3000/inicio"
-
-
-       at util.ts:91
-
-      89 |   const secret = readFileSync(SECRET_FILE, 'utf8').trim();
-      90 |   await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-    > 91 |   await expect(page).toHaveURL(/\/entrar\/verificacao/);
-         |                      ^
-      92 |   await page.getByLabel('Código de 6 dígitos').fill(totp(secret));
-      93 |   await page.getByRole('button', { name: 'Confirmar' }).click();
-      94 |   await expect(page.getByRole('heading', { name: /^Olá,/ })).toBeVisible();
-        at loginAdmin (/home/runner/work/crm-wta/crm-wta/apps/web/e2e/util.ts:91:22)
-        at /home/runner/work/crm-wta/crm-wta/apps/web/e2e/mensagens-automacoes.spec.ts:13:3
-
-    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
-    ../../../saida/telas/falhas/mensagens-automacoes-autom-542e6-com-o-histórico-da-execução-chromium/test-failed-1.png
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-
-    Error Context: ../../../saida/telas/falhas/mensagens-automacoes-autom-542e6-com-o-histórico-da-execução-chromium/error-context.md
-
-  6) [chromium] › e2e/mensagens.spec.ts:19:1 › WhatsApp: conectar pelo QR code, receber e responder pelas Conversas 
-
-    Error: expect(page).toHaveURL(expected) failed
-
-    Expected pattern: /\/entrar\/verificacao/
-    Received string:  "http://localhost:3000/inicio"
-    Timeout: 5000ms
-
-    Call log:
-      - Expect "toHaveURL" with timeout 5000ms
-        - locator resolved to <html lang="pt-BR" data-theme="light" class="A9TxyG_variable c4cSmq_variable">…</html>
-        - unexpected value "http://localhost:3000/entrar"
-        13 × locator resolved to <html lang="pt-BR" data-theme="light" class="A9TxyG_variable c4cSmq_variable">…</html>
-           - unexpected value "http://localhost:3000/inicio"
-
-
-       at util.ts:91
-
-      89 |   const secret = readFileSync(SECRET_FILE, 'utf8').trim();
-      90 |   await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-    > 91 |   await expect(page).toHaveURL(/\/entrar\/verificacao/);
-         |                      ^
-      92 |   await page.getByLabel('Código de 6 dígitos').fill(totp(secret));
-      93 |   await page.getByRole('button', { name: 'Confirmar' }).click();
-      94 |   await expect(page.getByRole('heading', { name: /^Olá,/ })).toBeVisible();
-        at loginAdmin (/home/runner/work/crm-wta/crm-wta/apps/web/e2e/util.ts:91:22)
-        at /home/runner/work/crm-wta/crm-wta/apps/web/e2e/mensagens.spec.ts:22:3
-
-    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
-    ../../../saida/telas/falhas/mensagens-WhatsApp-conecta-e685f-e-responder-pelas-Conversas-chromium/test-failed-1.png
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-
-    Error Context: ../../../saida/telas/falhas/mensagens-WhatsApp-conecta-e685f-e-responder-pelas-Conversas-chromium/error-context.md
-
-  7) [chromium] › e2e/meta.spec.ts:33:1 › WhatsApp oficial: cadastrar, avisos da Meta, modelo aprovado 
-
-    Error: expect(page).toHaveURL(expected) failed
-
-    Expected pattern: /\/entrar\/verificacao/
-    Received string:  "http://localhost:3000/inicio"
-    Timeout: 5000ms
-
-    Call log:
-      - Expect "toHaveURL" with timeout 5000ms
-        - locator resolved to <html lang="pt-BR" data-theme="light" class="A9TxyG_variable c4cSmq_variable">…</html>
-        - unexpected value "http://localhost:3000/entrar"
-        13 × locator resolved to <html lang="pt-BR" data-theme="light" class="A9TxyG_variable c4cSmq_variable">…</html>
-           - unexpected value "http://localhost:3000/inicio"
-
-
-       at util.ts:91
-
-      89 |   const secret = readFileSync(SECRET_FILE, 'utf8').trim();
-      90 |   await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-    > 91 |   await expect(page).toHaveURL(/\/entrar\/verificacao/);
-         |                      ^
-      92 |   await page.getByLabel('Código de 6 dígitos').fill(totp(secret));
-      93 |   await page.getByRole('button', { name: 'Confirmar' }).click();
-      94 |   await expect(page.getByRole('heading', { name: /^Olá,/ })).toBeVisible();
-        at loginAdmin (/home/runner/work/crm-wta/crm-wta/apps/web/e2e/util.ts:91:22)
-        at /home/runner/work/crm-wta/crm-wta/apps/web/e2e/meta.spec.ts:34:3
-
-    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
-    ../../../saida/telas/falhas/meta-WhatsApp-oficial-cada-905a9-sos-da-Meta-modelo-aprovado-chromium/test-failed-1.png
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-
-    Error Context: ../../../saida/telas/falhas/meta-WhatsApp-oficial-cada-905a9-sos-da-Meta-modelo-aprovado-chromium/error-context.md
-
-  8) [chromium] › e2e/plataforma.spec.ts:19:1 › plataforma: plano com limites, edição da empresa, assinatura e exclusão 
-
-    Error: expect(page).toHaveURL(expected) failed
-
-    Expected pattern: /\/entrar\/verificacao/
-    Received string:  "http://localhost:3000/inicio"
-    Timeout: 5000ms
-
-    Call log:
-      - Expect "toHaveURL" with timeout 5000ms
-        2 × locator resolved to <html lang="pt-BR" data-theme="light" class="A9TxyG_variable c4cSmq_variable">…</html>
-          - unexpected value "http://localhost:3000/entrar"
-        12 × locator resolved to <html lang="pt-BR" data-theme="light" class="A9TxyG_variable c4cSmq_variable">…</html>
-           - unexpected value "http://localhost:3000/inicio"
-
-
-       at util.ts:91
-
-      89 |   const secret = readFileSync(SECRET_FILE, 'utf8').trim();
-      90 |   await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-    > 91 |   await expect(page).toHaveURL(/\/entrar\/verificacao/);
-         |                      ^
-      92 |   await page.getByLabel('Código de 6 dígitos').fill(totp(secret));
-      93 |   await page.getByRole('button', { name: 'Confirmar' }).click();
-      94 |   await expect(page.getByRole('heading', { name: /^Olá,/ })).toBeVisible();
-        at loginAdmin (/home/runner/work/crm-wta/crm-wta/apps/web/e2e/util.ts:91:22)
-        at /home/runner/work/crm-wta/crm-wta/apps/web/e2e/plataforma.spec.ts:20:3
-
-    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
-    ../../../saida/telas/falhas/plataforma-plataforma-plan-da5b2-presa-assinatura-e-exclusão-chromium/test-failed-1.png
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-
-    Error Context: ../../../saida/telas/falhas/plataforma-plataforma-plan-da5b2-presa-assinatura-e-exclusão-chromium/error-context.md
-
-  8 failed
-    [chromium] › e2e/acesso.spec.ts:99:1 › verificação em duas etapas: ativar, sair e entrar com o código 
-    [chromium] › e2e/admin.spec.ts:14:1 › convidar, aceitar, trocar o perfil e desativar ───────────
-    [chromium] › e2e/crm.spec.ts:9:1 › contatos: cadastrar, anotar, agendar, anexar e achar duplicado 
-    [chromium] › e2e/formularios.spec.ts:15:1 › formulários do CRM: importar do WTA Forms, publicar, responder e ver a resposta parcial 
-    [chromium] › e2e/mensagens-automacoes.spec.ts:11:1 › automação: contato novo vira tarefa, com o histórico da execução 
-    [chromium] › e2e/mensagens.spec.ts:19:1 › WhatsApp: conectar pelo QR code, receber e responder pelas Conversas 
-    [chromium] › e2e/meta.spec.ts:33:1 › WhatsApp oficial: cadastrar, avisos da Meta, modelo aprovado 
-    [chromium] › e2e/plataforma.spec.ts:19:1 › plataforma: plano com limites, edição da empresa, assinatura e exclusão 
-  36 did not run
-  6 passed (56.6s)
-/home/runner/work/crm-wta/crm-wta/apps/web:
- ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @crm/web@ e2e: `playwright test`
-Exit status 1
+  ✓   1 [chromium] › e2e/acesso.spec.ts:12:1 › a tela de login é acessível, no computador e no celular (1.4s)
+  ✓   2 [chromium] › e2e/acesso.spec.ts:24:1 › senha errada mostra a mensagem e não entra (359ms)
+  ✓   3 [chromium] › e2e/acesso.spec.ts:30:1 › sem sessão, a área interna manda para o login e volta depois (516ms)
+  ✓   4 [chromium] › e2e/acesso.spec.ts:40:1 › o administrador entra e vê o aviso para ativar a verificação em duas etapas (1.9s)
+  ✓   5 [chromium] › e2e/acesso.spec.ts:49:1 › convite: a pessoa cria a conta e entra (1.7s)
+  ✓   6 [chromium] › e2e/acesso.spec.ts:72:1 › esqueci a senha: o link do e-mail cria uma senha nova (1.9s)
+  ✓   7 [chromium] › e2e/acesso.spec.ts:99:1 › verificação em duas etapas: ativar, sair e entrar com o código (3.7s)
+  ✓   8 [chromium] › e2e/admin.spec.ts:14:1 › convidar, aceitar, trocar o perfil e desativar (3.3s)
+  ✓   9 [chromium] › e2e/admin.spec.ts:54:1 › equipes: criar e definir as pessoas (2.3s)
+  ✓  10 [chromium] › e2e/admin.spec.ts:72:1 › perfis: o administrador é protegido; um perfil novo nasce de um modelo (2.7s)
+  ✓  11 [chromium] › e2e/admin.spec.ts:89:1 › identidade visual: recusa cor sem contraste, aplica a nova e restaura (2.9s)
+  ✓  12 [chromium] › e2e/admin.spec.ts:119:1 › auditoria mostra o que foi feito, com filtro (2.0s)
+  ✓  13 [chromium] › e2e/admin.spec.ts:130:1 › plataforma: criar e suspender uma empresa (2.1s)
+  ✓  14 [chromium] › e2e/crm.spec.ts:9:1 › contatos: cadastrar, anotar, agendar, anexar e achar duplicado (5.0s)
+  ✓  15 [chromium] › e2e/crm.spec.ts:91:1 › negócios: funil padrão, quadro, regras de etapa, ganho e perda (5.8s)
+  ✓  16 [chromium] › e2e/crm.spec.ts:165:1 › dado inesperado num negócio mostra um aviso, sem derrubar o CRM (2.2s)
+  ✓  17 [chromium] › e2e/crm.spec.ts:193:1 › leads: cadastrar e qualificar em negócio (2.2s)
+  ✓  18 [chromium] › e2e/crm.spec.ts:213:1 › agenda e painel (2.9s)
+  ✓  19 [chromium] › e2e/crm.spec.ts:236:1 › importar planilha CSV com erro por linha (5.4s)
+  ✓  20 [chromium] › e2e/crm.spec.ts:262:1 › planilha modelo: baixar, importar sem mexer em nada e reconhecer todas as colunas (4.6s)
+  ✓  21 [chromium] › e2e/crm.spec.ts:287:1 › Pipedrive: exportação de pessoas e de negócios entra sem erro (7.5s)
+  ✓  22 [chromium] › e2e/crm.spec.ts:330:1 › contatos em lote: excluir os criados por uma importação e restaurar da lixeira (2.2s)
+  ✓  23 [chromium] › e2e/crm.spec.ts:348:1 › funis: arquivar, ver nos arquivados, renomear, desarquivar; limpar negócios e excluir (2.7s)
+  ✓  24 [chromium] › e2e/crm.spec.ts:381:1 › configurações do CRM: funis e campos (4.3s)
+  ✓  25 [chromium] › e2e/formularios.spec.ts:15:1 › formulários do CRM: importar do WTA Forms, publicar, responder e ver a resposta parcial (29.2s)
+  ✓  26 [chromium] › e2e/mensagens-automacoes.spec.ts:11:1 › automação: contato novo vira tarefa, com o histórico da execução (7.5s)
+  ✓  27 [chromium] › e2e/mensagens-automacoes.spec.ts:67:1 › n8n: chave de API mostrada uma vez, cadastro de contato e negócio pela entrada, revogar (2.9s)
+  ✓  28 [chromium] › e2e/mensagens-automacoes.spec.ts:99:1 › formulário externo: endereço exclusivo, envio sem chave e campos recebidos na tela (3.6s)
+  ✓  29 [chromium] › e2e/mensagens.spec.ts:19:1 › WhatsApp: conectar pelo QR code, receber e responder pelas Conversas (36.4s)
+  ✓  30 [chromium] › e2e/mensagens.spec.ts:107:1 › e-mail da empresa: cadastrar, testar e enviar pelo contato (4.0s)
+  ✓  31 [chromium] › e2e/mensagens.spec.ts:147:1 › conversas: nova conversa com quem nunca escreveu, resposta pronta pelo atalho, estado e filtros (6.1s)
+  ✓  32 [chromium] › e2e/mensagens.spec.ts:222:1 › campanha de WhatsApp: cinco passos, público, envio no ritmo e relatório (21.9s)
+  ✓  33 [chromium] › e2e/mensagens.spec.ts:275:1 › painel da operação: status agora, tendências, mapa de calor e atendentes (2.4s)
+  ✓  34 [chromium] › e2e/mensagens.spec.ts:291:1 › indicadores comerciais: resultado da call e números de contato, calls e vendas (4.1s)
+  ✓  35 [chromium] › e2e/mensagens.spec.ts:329:1 › KPIs: investimento lançado e importado da Meta, planilha por período e fator de escala (6.9s)
+  ✓  36 [chromium] › e2e/mensagens.spec.ts:438:1 › ações agendadas: agendar pelo contato e pela conversa, mudar e cancelar (3.6s)
+  ✓  37 [chromium] › e2e/meta.spec.ts:33:1 › WhatsApp oficial: cadastrar, avisos da Meta, modelo aprovado (6.0s)
+  ✓  38 [chromium] › e2e/meta.spec.ts:92:1 › WhatsApp oficial nas Conversas: recebe, responde e usa modelo fora das 24 h (3.2s)
+  ✓  39 [chromium] › e2e/meta.spec.ts:124:1 › Instagram: cadastrar, receber a mensagem direta e responder (2.9s)
+  ✓  40 [chromium] › e2e/meta.spec.ts:156:1 › passo a passo em página própria, para abrir ao lado do site da Meta (2.9s)
+  ✓  41 [chromium] › e2e/meta.spec.ts:169:1 › Instagram: fluxo de comentário "eu quero" — criar, testar, publicar e rodar (7.7s)
+  ✓  42 [chromium] › e2e/meta.spec.ts:246:1 › modelo do WhatsApp oficial com imagem, rodapé e botões de link e telefone, com prévia no celular (2.2s)
+  ✓  43 [chromium] › e2e/meta.spec.ts:281:1 › mídia do direct no CRM: imagem ampliada, PDF e vídeo na janela, áudio no player; gravar e mandar áudio (5.0s)
+  ✓  44 [chromium] › e2e/meta.spec.ts:324:1 › WhatsApp: transmissão com fluxo — modelo com botões, o que cada botão responde, publicar e enviar (6.8s)
+  ✓  45 [chromium] › e2e/plataforma.spec.ts:19:1 › plataforma: plano com limites, edição da empresa, assinatura e exclusão (3.3s)
+  ✓  46 [chromium] › e2e/plataforma.spec.ts:86:1 › conta que perdeu a empresa entra e aceita o convite de uma empresa nova (4.0s)
+  ✓  47 [chromium] › e2e/plataforma.spec.ts:137:1 › identidade visual: modelo de cores, menu e logotipo (2.4s)
+  ✓  48 [chromium] › e2e/plataforma.spec.ts:163:1 › domínio próprio: instruções, cadastro e login com a marca da empresa (2.8s)
+  ✓  49 [chromium] › e2e/plataforma.spec.ts:201:1 › backups: fazer cópia agora, baixar e restaurar uma empresa (11.9s)
+  ✓  50 [chromium] › e2e/plataforma.spec.ts:236:1 › cópias dentro da empresa: o administrador faz, baixa e restaura só a própria empresa (9.2s)
+
+  50 passed (4.6m)
