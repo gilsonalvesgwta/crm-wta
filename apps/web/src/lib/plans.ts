@@ -19,6 +19,7 @@ export const LIMITS: { key: string; label: string; kind: 'number' | 'bool' }[] =
   { key: 'max_whatsapp', label: 'Números de WhatsApp', kind: 'number' },
   { key: 'max_email_accounts', label: 'Contas de e-mail', kind: 'number' },
   { key: 'max_automations', label: 'Automações ativas', kind: 'number' },
+  { key: 'max_forms', label: 'Formulários do CRM', kind: 'number' },
   { key: 'custom_domain', label: 'Domínio próprio', kind: 'bool' },
   { key: 'api_access', label: 'API e webhooks (n8n)', kind: 'bool' },
 ];

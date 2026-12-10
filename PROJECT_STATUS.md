@@ -10,6 +10,18 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Formulários do CRM, entrega 1: motor, página pública, respostas parciais e importação do WTA Forms (10 dez 2026)
+
+Plano aprovado em 10/12/2026 (8 entregas; documento "Formulários nativos no CRM WTA — diagnóstico e plano"). Endereço público `f.wtatech.com.br`; mais tarde `forms.wtatech.com.br`.
+
+- Motor do WTA Forms (`shared/engine.js`, `shared/br.js`, `server/templates.js`) portado sem mudar uma linha para `apps/api/src/forms/engine/` (TypeScript sem checagem de tipos, o mesmo arquivo compilado roda na API e no navegador). Os 12 testes do motor portados; teste de equivalência contra o código original (600 respostas sorteadas em 4 configurações: evaluate, próximo passo, textos, variáveis, payload e telefones idênticos).
+- Banco (migração 0043, só cria): `qual_forms` (mesmo JSON do WTA Forms, rascunho × publicado, final do link por empresa, link curto único na plataforma), `qual_form_responses` (resposta parcial a cada pergunta, token guardado como hash, ligações com contato/negócio/nota para a entrega 2), `qual_form_events`, `qual_form_daily`; funções `app.qual_form_public` e `app.qual_form_owner`. 26_formularios_nativos.sql.
+- Página pública gerada no servidor (OG tags, Pixel, GTM, GA4, Google Ads, TikTok, código livre) com o script do WTA Forms sem mudança (só os rótulos ligados aos campos, para acessibilidade); pode ser incorporada (iframe). Envios do navegador com o mesmo contrato do WTA Forms (`/api/p/...`): lead ao informar nome + WhatsApp válido, atualização a cada pergunta, qualificado no momento configurado, concluído, agendado; o servidor recalcula tudo e descarta respostas fora do caminho.
+- Endereço dos formulários: roteador `crmwta-formularios` no Traefik (rótulos da API) e reescrita na API (o que não começa com `/api` vira a página). Link curto `/{link}` e `/f/{link}` para manter os links já divulgados quando `forms.wtatech.com.br` apontar para o CRM.
+- Menu **Formulários**: lista, "Importar do WTA Forms" (.json), novo a partir do modelo, publicar/publicar alterações, pausar, tirar do ar, arquivar, links (final, link curto, parâmetros do Meta, incorporação), pré-visualização do rascunho e respostas com os 8 filtros. Configurações › Formulários com as duas partes (do CRM e externos). Limite `max_forms` no plano (vazio = sem limite).
+- Testes: API (importação sem segredos, rascunho/publicado, página, peças, respostas parciais, ordem dos eventos, link curto, pausa, limite do plano) e ponta a ponta (importar, publicar, responder no navegador com acessibilidade, resposta parcial no CRM).
+- Ainda não: contato e negócio no CRM, etiquetas, automações e Calendly → Agenda (entrega 2); webhooks e API de Conversões (entrega 4); painel de edição (entrega 3).
+
 ### Formulário que envia a resposta aos poucos: sem contato, negócio ou nota repetidos (10 dez 2026)
 
 - O WTA Forms passou a mandar um aviso a cada pergunta (`lead.created`, `lead.updated`, `lead.qualified`, `response.completed`…), todos com o mesmo `response_id`. O primeiro aviso cria contato, negócio e nota; os seguintes atualizam esses mesmos registros (migração 0042, `lead_form_responses`, só cria tabela).

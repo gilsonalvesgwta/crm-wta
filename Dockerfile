@@ -64,6 +64,8 @@ WORKDIR /app
 COPY --from=build /out/api/node_modules ./node_modules
 COPY --from=build /out/api/package.json ./package.json
 COPY --from=build /repo/apps/api/dist ./dist
+# Página pública dos formulários: script e estilo (o motor vem compilado em dist/forms/engine).
+COPY --from=build /repo/apps/api/static ./static
 COPY --from=whisper /opt/whisper /opt/whisper
 COPY packages/db /app/db
 COPY deploy/backup /app/backup

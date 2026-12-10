@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useDismiss } from '@/lib/use-dismiss';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Building, Building2, CalendarDays, ChevronDown, Handshake, HeartHandshake, House, Inbox, LogOut, Menu, MessagesSquare, Send, Settings, ShieldCheck, UserRound, Megaphone, Users, Workflow, X, Zap } from 'lucide-react';
+import { Building, Building2, CalendarDays, ChevronDown, ClipboardList, Handshake, HeartHandshake, House, Inbox, LogOut, Menu, MessagesSquare, Send, Settings, ShieldCheck, UserRound, Megaphone, Users, Workflow, X, Zap } from 'lucide-react';
 import { Notifications } from './notifications';
 import { NewVersionBanner } from './new-version';
 import { api } from '@/lib/api';
@@ -43,6 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     { href: '/contatos', label: 'Contatos', icon: <Users size={18} strokeWidth={1.75} aria-hidden />, show: can('contacts:view') },
     { href: '/organizacoes', label: 'Organizações', icon: <Building size={18} strokeWidth={1.75} aria-hidden />, show: can('contacts:view') },
     { href: '/automacoes', label: 'Automações', icon: <Zap size={18} strokeWidth={1.75} aria-hidden />, show: can('automations:view') },
+    { href: '/formularios', label: 'Formulários', icon: <ClipboardList size={18} strokeWidth={1.75} aria-hidden />, show: can('integrations:admin') },
     { href: '/campanhas', label: 'Campanhas', icon: <Megaphone size={18} strokeWidth={1.75} aria-hidden />, show: can('campaigns:view') },
     { href: '/instagram', label: 'Instagram', icon: <Workflow size={18} strokeWidth={1.75} aria-hidden />, show: can('campaigns:view') },
     { href: '/whatsapp', label: 'WhatsApp', icon: <Send size={18} strokeWidth={1.75} aria-hidden />, show: can('campaigns:view') },

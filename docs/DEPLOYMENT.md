@@ -120,7 +120,16 @@ Decisão do responsável em 13 de outubro de 2026: a stack é a do editor web do
 | `BACKUP_HORA` | Não (padrão `03:30`) | Horário da cópia automática |
 | `EVOLUTION_URL` | Para o WhatsApp | Endereço da Evolution API, sem barra no final |
 | `EVOLUTION_CHAVE` | Para o WhatsApp | Chave global da Evolution (`AUTHENTICATION_API_KEY` da stack dela) |
+| `DOMINIO_FORMULARIOS` | Não (padrão `f.wtatech.com.br`) | Endereço público dos formulários do CRM (ver abaixo) |
 | `ENDERECO_DO_CRM_PARA_EVOLUTION` | Não | Só se a Evolution não alcançar `https://<DOMINIO>`; por exemplo `http://crmwta_api:3001`, quando as duas estão na mesma rede |
+
+## Endereço dos formulários
+
+Os formulários do CRM (menu Formulários) abrem num endereço separado do CRM, `https://f.wtatech.com.br/{empresa}/{formulario}` ou pelo link curto `https://f.wtatech.com.br/{link}`. Separado porque cada empresa pode pôr no formulário código próprio (Gerenciador de Tags, pixels, código livre): nesse endereço o login do CRM não é enviado.
+
+- DNS: registro de `f.wtatech.com.br` apontando para a VPS (já feito em 10/12/2026).
+- Stack: o roteador `crmwta-formularios` (rótulos da API) manda todo esse endereço para a API; o que não começa com `/api` vira a página pública do formulário. Só acrescenta um roteador; os demais não mudam.
+- Outro endereço (por exemplo `forms.wtatech.com.br`, quando o WTA Forms for desligado): defina `DOMINIO_FORMULARIOS` e atualize a stack. Os links curtos continuam iguais.
 
 ## Domínio próprio das empresas
 

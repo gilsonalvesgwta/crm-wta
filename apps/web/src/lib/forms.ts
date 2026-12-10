@@ -1,0 +1,34 @@
+// Formulários de qualificação do CRM (réplica do WTA Forms).
+
+export type QualFormSummary = {
+  id: string; name: string; slug: string; shortSlug: string | null; status: 'draft' | 'published'; closed: boolean;
+  publishedAt: string | null; updatedAt: string; responses: number; leads: number; qualified: number; lastResponseAt: string | null;
+  url: string; shortUrl: string | null;
+};
+
+export type QualForm = {
+  id: string; name: string; slug: string; shortSlug: string | null; status: 'draft' | 'published';
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  config: any; published: any; publishedAt: string | null; hasDraftChanges: boolean; url: string; shortUrl: string | null;
+};
+
+export type QualResponse = {
+  id: string; status: 'in_progress' | 'completed'; name: string | null; email: string | null; phone: string | null; phoneE164: string | null;
+  state: string | null; score: number; classification: string | null; isLead: boolean; isQualified: boolean; lastQuestion: string | null;
+  scheduledAt: string | null; createdAt: string; updatedAt: string; completedAt: string | null; contactId: string | null; dealId: string | null;
+  utmContent: string | null; utmCampaign: string | null;
+};
+
+export const RESPONSE_FILTERS: { key: string; label: string }[] = [
+  { key: 'all', label: 'Todas' },
+  { key: 'leads', label: 'Leads' },
+  { key: 'qualified', label: 'Qualificados' },
+  { key: 'not_qualified', label: 'Não qualificados' },
+  { key: 'scheduled', label: 'Agendados' },
+  { key: 'partial_lead', label: 'Parou no meio' },
+  { key: 'completed', label: 'Concluídas' },
+  { key: 'no_contact', label: 'Sem contato' },
+];
+
+/** Parâmetros prontos para os anúncios do Meta (Gerenciador de Anúncios › Parâmetros de URL). */
+export const META_URL_PARAMS = 'utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&utm_term={{adset.name}}&utm_id={{campaign.id}}&ad_id={{ad.id}}';

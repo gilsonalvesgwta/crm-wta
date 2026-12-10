@@ -1,6 +1,7 @@
 'use client';
 import { useState, type FormEvent } from 'react';
-import { ChevronDown, Copy, FileInput, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronDown, ClipboardList, Copy, FileInput, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { dateTime } from '@/lib/admin-types';
@@ -169,7 +170,11 @@ export default function LeadFormsPage() {
   if (forms.error) return <LoadError error={forms.error} retry={forms.reload} />;
   return (
     <div className="flex flex-col gap-5">
-      <Panel title="Formulários" description="Receba os leads da sua página de captura, Elementor, Typeform, Tally ou qualquer formulário direto no CRM: crie o formulário aqui e cole o endereço no webhook da ferramenta."
+      <Panel title="Formulários do CRM" description="Formulários de qualificação feitos aqui no CRM (réplica do WTA Forms), com link próprio, pontuação e qualificação."
+        actions={<Link href="/formularios" className="inline-flex h-10 items-center gap-2 rounded-[6px] border border-line bg-surface px-3.5 text-sm font-medium text-ink hover:bg-surface-2"><ClipboardList size={16} aria-hidden />Abrir Formulários</Link>}>
+        <p className="text-[13px] text-muted">Crie, importe do WTA Forms, publique e acompanhe as respostas no menu <strong>Formulários</strong>.</p>
+      </Panel>
+      <Panel title="Formulários externos" description="Receba os leads da sua página de captura, Elementor, Typeform, Tally ou qualquer formulário direto no CRM: crie o formulário aqui e cole o endereço no webhook da ferramenta."
         actions={<Button onClick={() => setDialog('new')}><Plus size={16} aria-hidden />Novo formulário</Button>}>
         {err ? <Alert tone="error">{err}</Alert> : null}
         {!forms.data ? <Loading /> : !forms.data.length ? (

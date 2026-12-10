@@ -140,6 +140,14 @@ begin
   -- Pós-venda: configuração e a situação de um negócio.
   insert into aftersale_settings (tenant_id, enabled, alert_text, customer_text, updated_by) values (p_tenant, false, 'Aviso', 'Mensagem', p_member);
   insert into lead_forms (tenant_id, name, created_by) values (p_tenant, 'Formulário do site', p_member);
+  insert into qual_forms (tenant_id, name, slug, status, config, published, created_by)
+  values (p_tenant, 'Consultoria', 'consultoria', 'published', '{"questions": []}', '{"questions": []}', p_member);
+  insert into qual_form_responses (tenant_id, form_id, token_hash, is_lead, contact_id)
+  values (p_tenant, (select id from qual_forms where tenant_id = p_tenant limit 1), '\x00', true, t.id(p_tenant, 2));
+  insert into qual_form_events (tenant_id, response_id, type)
+  values (p_tenant, (select id from qual_form_responses where tenant_id = p_tenant limit 1), 'lead.created');
+  insert into qual_form_daily (tenant_id, form_id, day, views, starts)
+  values (p_tenant, (select id from qual_forms where tenant_id = p_tenant limit 1), current_date, 3, 1);
   insert into lead_form_responses (tenant_id, form_id, response_key, contact_id)
   values (p_tenant, (select id from lead_forms where tenant_id = p_tenant limit 1), 'resp-1', t.id(p_tenant, 2));
   insert into deal_aftersale (tenant_id, deal_id, notified_count) values (p_tenant, (select id from deals where tenant_id = p_tenant limit 1), 1);
