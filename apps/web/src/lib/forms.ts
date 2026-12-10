@@ -10,6 +10,23 @@ export type QualForm = {
   id: string; name: string; slug: string; shortSlug: string | null; status: 'draft' | 'published';
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   config: any; published: any; publishedAt: string | null; hasDraftChanges: boolean; url: string; shortUrl: string | null;
+  crm: CrmConfig; calendlyConfigured: boolean; calendlyAccount?: string | null;
+};
+
+/** Destino no CRM (mesmo formato da API, apps/api/src/forms/crm-config.ts). */
+export type CrmConfig = {
+  createContact: boolean;
+  pipelineId: string | null;
+  stageId: string | null;
+  stages: { qualified: string | null; notQualified: string | null; scheduled: string | null };
+  reuseOpenDeal: boolean;
+  dealTitle: string | null;
+  owner: { mode: 'fixed' | 'round_robin'; membershipIds: string[] };
+  tags: { lead: string[]; qualified: string[]; notQualified: string[]; scheduled: string[]; abandoned: string[]; classes: Record<string, string[]>; utmContent: boolean };
+  fields: { questionId: string; subField: string | null; target: string }[];
+  note: boolean;
+  abandonMinutes: number | null;
+  calendar: { createActivity: boolean; reminderMinutes: number | null };
 };
 
 export type QualResponse = {

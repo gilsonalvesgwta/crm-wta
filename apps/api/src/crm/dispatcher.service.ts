@@ -14,6 +14,7 @@ import { AdsService } from './ads.service.js';
 import { IgFlowEngine } from './ig-flows.engine.js';
 import { StaleDealsService } from './stale-deals.service.js';
 import { MetaService } from './meta.service.js';
+import { FormsCrmService } from '../forms/forms-crm.service.js';
 
 /**
  * Trabalho em segundo plano da Fase 2, dentro do processo da API: lembretes,
@@ -44,6 +45,7 @@ export class DispatcherService implements OnApplicationBootstrap, OnApplicationS
     @Inject(StaleDealsService) private readonly stale: StaleDealsService,
     @Inject(ContactTrashService) private readonly trash: ContactTrashService,
     @Inject(WhatsappNamesService) private readonly names: WhatsappNamesService,
+    @Inject(FormsCrmService) private readonly forms: FormsCrmService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -100,6 +102,8 @@ export class DispatcherService implements OnApplicationBootstrap, OnApplicationS
     await this.aftersale.dispatch().catch((err) => this.log.error(`pós-venda: ${String(err)}`));
     await this.trash.purgeExpired().catch((err) => this.log.error(`lixeira de contatos: ${String(err)}`));
     await this.names.dispatch().catch((err) => this.log.error(`nomes do WhatsApp: ${String(err)}`));
+    await this.forms.sweepAbandoned().catch((err) => this.log.error(`formulários (parou no meio): ${String(err)}`));
+    await this.forms.pollCalendly().catch((err) => this.log.error(`formulários (Calendly): ${String(err)}`));
     return { reminders, importBatches, seriesExtended, expired, automations, campaigns, scheduled };
   }
 

@@ -249,6 +249,13 @@ export function timelineText(e: TimelineEntry): string {
     case 'attribution.recorded': return `Nova origem registrada${d.source ? `: ${d.source}` : ''}`;
     case 'message.received': return `Mensagem recebida (${CHANNEL_LABEL[String(d.channel)] ?? d.channel})`;
     case 'message.sent': return `Mensagem enviada (${CHANNEL_LABEL[String(d.channel)] ?? d.channel})`;
+    case 'form.lead_created': return `Formulário "${d.formName ?? ''}": informou o contato`;
+    case 'form.answered': return `Formulário "${d.formName ?? ''}": respondeu mais uma pergunta`;
+    case 'form.qualified': return `Formulário "${d.formName ?? ''}": lead qualificado${d.classification ? ` (${d.classification})` : ''}`;
+    case 'form.not_qualified': return `Formulário "${d.formName ?? ''}": não qualificado`;
+    case 'form.completed': return `Formulário "${d.formName ?? ''}": concluiu${d.score ? ` (${d.score} pontos)` : ''}`;
+    case 'form.scheduled': return `Formulário "${d.formName ?? ''}": agendou reunião${d.via === 'calendly' ? ' pelo Calendly' : ''}`;
+    case 'form.abandoned': return `Formulário "${d.formName ?? ''}": parou no meio`;
     case 'message.failed': return `Mensagem não enviada (${CHANNEL_LABEL[String(d.channel)] ?? d.channel})`;
     default: return e.kind;
   }

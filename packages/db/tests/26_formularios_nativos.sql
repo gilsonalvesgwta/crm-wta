@@ -33,3 +33,24 @@ set role crm_app;
 select t.ok(app.qual_form_owner(null, current_setting('t.qresp')::uuid) = t.a(), 'dona da resposta');
 reset role;
 delete from qual_forms where slug = 'curto';
+
+-- Entrega 2: reuniões do Calendly, despachante (parou no meio, Calendly) e gatilhos de formulário.
+set role crm_app;
+select t.ctx(t.a(), t.ua());
+select t.ok((select count(*) from calendly_bookings) = 1, 'a empresa vê as próprias reuniões do Calendly');
+select t.throws($$insert into calendly_bookings (tenant_id, form_id, event_uri) values (t.a(), (select id from qual_forms limit 1), 'https://exemplo.test/x')$$,
+  '23514', 'só endereços da API do Calendly');
+select t.throws($$select * from app.qual_form_abandon_due(10)$$, '42501', 'a aplicação não lê as respostas de todas as empresas');
+select t.ctx(null, null);
+reset role;
+set session_replication_role = replica; -- sem o gatilho que atualiza updated_at
+update qual_form_responses set updated_at = now() - interval '1 hour', status = 'in_progress', abandoned_at = null where tenant_id = t.a();
+set session_replication_role = origin;
+set role crm_dispatch;
+select t.ok((select count(*) from app.qual_form_abandon_due(10) where tenant_id = t.a()) = 1, 'despachante acha quem parou no meio');
+select t.ok((select count(*) from app.qual_form_calendly_forms(10)) = 0, 'sem token do Calendly, nada a conferir');
+reset role;
+update qual_form_responses set abandoned_at = now() where tenant_id = t.a();
+set role crm_dispatch;
+select t.ok((select count(*) from app.qual_form_abandon_due(10) where tenant_id = t.a()) = 0, 'avisa uma vez só');
+reset role;

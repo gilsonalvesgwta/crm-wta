@@ -22,9 +22,9 @@ export type ResponseRow = {
 };
 export type FormRow = { id: string; tenant_id: string; name: string; slug: string; short_slug: string | null; status: string; config: any; published: any; crm: any };
 
-/** Evento de uma resposta (lead.created, lead.updated…), com a resposta já recalculada. */
-export type FormEvent = { event: string; form: FormRow; config: any; row: any };
-export type FormEventListener = (q: Q, e: FormEvent) => Promise<void>;
+/** Eventos de uma resposta (lead.created, lead.updated…), entregues depois de gravar a resposta. */
+export type FormEvents = { tenantId: string; formId: string; responseId: string; events: string[] };
+export type FormEventListener = (e: FormEvents) => Promise<void>;
 
 const RESERVED = new Set(['admin', 'api', 'assets', 'shared', 'uploads', 'f', 'preview', 'health', 'login', 'favicon.ico', 'robots.txt', 'sitemap.xml']);
 const SLUG = /^[a-z0-9][a-z0-9-]{1,60}$/;
@@ -74,9 +74,21 @@ export class FormsPublicService {
 
   constructor(@Inject(Db) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config) {}
 
-  /** Quem age sobre os eventos (CRM, webhooks…): roda na mesma transação da resposta. */
-  onEvent(fn: FormEventListener) {
+  /** Quem age sobre os eventos (CRM, webhooks…): roda depois de a resposta estar gravada. */
+  onEvents(fn: FormEventListener) {
     this.listeners.push(fn);
+  }
+
+  /** Entrega os eventos aos interessados. Falha no CRM nunca desfaz a resposta: fica no registro. */
+  async deliver(e: FormEvents) {
+    if (!e.events.length) return;
+    for (const fn of this.listeners) {
+      try {
+        await fn(e);
+      } catch (err) {
+        this.log.error(`formulário ${e.formId}, resposta ${e.responseId} (${e.events.join(', ')}): ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
+      }
+    }
   }
 
   private rateLimit(key: string, max: number) {
@@ -163,25 +175,33 @@ export class FormsPublicService {
     const tenantId = await this.owner(formId, null);
     const token = randomBytes(18).toString('base64url');
     const meta = { ip: req.ip, ua: req.ua.slice(0, 400), lang: req.lang.slice(0, 60), ...deviceOf(req.ua) };
-    return this.db.app(this.ctx(tenantId), async (q) => {
+    const sink: string[] = [];
+    let rid = '';
+    const out = await this.db.app(this.ctx(tenantId), async (q) => {
       const form = this.live((await q.query<FormRow>(
         'select id, tenant_id, name, slug, short_slug, status, config, published, crm from qual_forms where id = $1', [formId])).rows[0] ?? null);
       const row = (await q.query<ResponseRow>(
         `insert into qual_form_responses (tenant_id, form_id, token_hash, tracking, meta) values (app.tenant_id(), $1, $2, $3, $4) returning *`,
         [form.id, hashToken(token), JSON.stringify(cleanTracking(body?.tracking)), JSON.stringify(meta)])).rows[0]!;
+      rid = row.id;
       await this.bump(q, form.id, 'starts');
-      const out = await this.recompute(q, form, row, body ?? {});
-      await this.emit(q, 'response.started', form, form.published, { ...row, contact: Engine.extractContact(form.published, row.answers) });
-      return { ...out, token };
+      const res = await this.recompute(q, form, row, body ?? {}, sink);
+      await this.emit(q, 'response.started', row.id, sink);
+      return { ...res, token };
     });
+    await this.deliver({ tenantId, formId, responseId: rid, events: sink });
+    return out;
   }
 
   /** Cada pergunta respondida: atualiza a mesma resposta (só com o token dela). */
   async update(responseId: string, body: any, ip: string) {
     this.rateLimit(`upd:${ip}`, 240);
     const tenantId = await this.owner(null, responseId);
-    return this.db.app(this.ctx(tenantId), async (q) => {
+    const sink: string[] = [];
+    let formId = '';
+    const out = await this.db.app(this.ctx(tenantId), async (q) => {
       const row = await this.lockResponse(q, responseId, body?.token);
+      formId = row.form_id;
       const form = (await q.query<FormRow>(
         'select id, tenant_id, name, slug, short_slug, status, config, published, crm from qual_forms where id = $1', [row.form_id])).rows[0];
       if (!form || form.status === 'archived') throw Problem.notFound('Formulário não encontrado');
@@ -190,9 +210,11 @@ export class FormsPublicService {
         row.tracking = merged;
         await q.query('update qual_form_responses set tracking = $2 where id = $1', [row.id, JSON.stringify(merged)]);
       }
-      const out = await this.recompute(q, form, row, body ?? {});
-      return { ...out, token: body.token };
+      const res = await this.recompute(q, form, row, body ?? {}, sink);
+      return { ...res, token: body.token };
     });
+    await this.deliver({ tenantId, formId, responseId, events: sink });
+    return out;
   }
 
   private async lockResponse(q: Q, id: string, token: unknown): Promise<ResponseRow> {
@@ -206,26 +228,26 @@ export class FormsPublicService {
   async scheduled(responseId: string, body: any, ip: string) {
     this.rateLimit(`sched:${ip}`, 20);
     const tenantId = await this.owner(null, responseId);
-    return this.db.app(this.ctx(tenantId), async (q) => {
+    const sink: string[] = [];
+    let formId = '';
+    const out = await this.db.app(this.ctx(tenantId), async (q) => {
       const row = await this.lockResponse(q, responseId, body?.token);
-      const form = (await q.query<FormRow>(
-        'select id, tenant_id, name, slug, short_slug, status, config, published, crm from qual_forms where id = $1', [row.form_id])).rows[0]!;
-      const cfg = form.published ?? form.config;
+      formId = row.form_id;
       let meeting = row.meeting;
       if (!row.scheduled_at) {
         const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : null);
         meeting = { provider: str(body?.provider, 20) ?? 'manual', event_uri: str(body?.event_uri, 300), invitee_uri: str(body?.invitee_uri, 300), start_time: null };
-        const r = (await q.query<ResponseRow>(
-          'update qual_form_responses set meeting = $2, scheduled_at = now() where id = $1 returning *', [row.id, JSON.stringify(meeting)])).rows[0]!;
-        const ev = Engine.evaluate(cfg, row.answers);
-        await this.emit(q, 'meeting.scheduled', form, cfg, { ...r, answers: ev.answers, contact: ev.contact });
+        await q.query('update qual_form_responses set meeting = $2, scheduled_at = now() where id = $1', [row.id, JSON.stringify(meeting)]);
+        await this.emit(q, 'meeting.scheduled', row.id, sink);
       }
       return { meeting };
     });
+    await this.deliver({ tenantId, formId, responseId, events: sink });
+    return out;
   }
 
   /** Recalcula tudo no servidor e dispara os eventos que ainda não foram disparados. */
-  private async recompute(q: Q, form: FormRow, row: ResponseRow, body: any) {
+  private async recompute(q: Q, form: FormRow, row: ResponseRow, body: any, sink: string[]) {
     const cfg = form.published ?? form.config;
     const answers = body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : row.answers;
     const ev = Engine.evaluate(cfg, answers);
@@ -252,30 +274,20 @@ export class FormsPublicService {
         ev.isLead || row.is_lead, qualifiedNow, c.name ? String(c.name).slice(0, 300) : null, c.email ? String(c.email).slice(0, 320) : null,
         c.phone ? String(c.phone).slice(0, 40) : null, c.phone_e164 ? String(c.phone_e164).slice(0, 20) : null, c.state ? String(c.state).slice(0, 10) : null,
         becameCompleted, ev.ending ? String(ev.ending.id).slice(0, 60) : null, becameLead, becameQualified])).rows[0]!;
-    const full = { ...fresh, answers: ev.answers, path: clientPath, contact: c, ending_name: ev.ending ? ev.ending.name : null };
-    if (becameLead) await this.emit(q, 'lead.created', form, cfg, full);
-    else if (row.is_lead && answersChanged && !becameCompleted) await this.emit(q, 'lead.updated', form, cfg, full);
-    if (becameQualified) await this.emit(q, 'lead.qualified', form, cfg, full);
-    if (becameCompleted) await this.emit(q, 'response.completed', form, cfg, full);
+    if (becameLead) await this.emit(q, 'lead.created', row.id, sink);
+    else if (row.is_lead && answersChanged && !becameCompleted) await this.emit(q, 'lead.updated', row.id, sink);
+    if (becameQualified) await this.emit(q, 'lead.qualified', row.id, sink);
+    if (becameCompleted) await this.emit(q, 'response.completed', row.id, sink);
     return {
       id: row.id, isLead: !!fresh.is_lead, qualified: qualifiedNow, score: ev.score,
       classification: ev.classification, ending: ev.ending ? ev.ending.id : null, completed: fresh.status === 'completed',
     };
   }
 
-  private async emit(q: Q, event: string, form: FormRow, config: any, row: any) {
-    await q.query('insert into qual_form_events (tenant_id, response_id, type, created_at) values (app.tenant_id(), $1, $2, clock_timestamp())', [row.id, event]);
-    for (const fn of this.listeners) {
-      try {
-        await q.query('savepoint form_event');
-        await fn(q, { event, form, config, row });
-        await q.query('release savepoint form_event');
-      } catch (err) {
-        // Falha no CRM nunca impede gravar a resposta: fica no registro para conferir.
-        await q.query('rollback to savepoint form_event');
-        this.log.error(`formulário ${form.id}, ${event}: ${err instanceof Error ? err.message : String(err)}`);
-      }
-    }
+  /** Registra o evento na linha do tempo da resposta; os interessados recebem depois de gravar. */
+  async emit(q: Q, event: string, responseId: string, sink: string[]) {
+    await q.query('insert into qual_form_events (tenant_id, response_id, type, created_at) values (app.tenant_id(), $1, $2, clock_timestamp())', [responseId, event]);
+    sink.push(event);
   }
 
   static validSlug(s: string): boolean {
