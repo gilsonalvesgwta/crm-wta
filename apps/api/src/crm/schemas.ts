@@ -270,7 +270,8 @@ export const activityBody = z.object({
   recurrence: recurrence.optional(),
 });
 export const activityPatch = activityBody.omit({ recurrence: true, type: true }).partial()
-  .extend({ type: activityBody.shape.type.optional(), scope: z.enum(['this', 'following']).default('this') });
+  // Sem o tipo, o tipo não muda (o padrão "task" da criação não vale na edição).
+  .extend({ type: z.enum(['task', 'call', 'meeting', 'email', 'visit', 'other']).optional(), scope: z.enum(['this', 'following']).default('this') });
 export const activityQuery = z.object({
   from: isoDateTime.optional(), to: isoDateTime.optional(), ownerId: uuid.optional(), teamId: uuid.optional(),
   status: z.enum(['open', 'done', 'all']).default('open'), type: z.enum(['task', 'call', 'meeting', 'email', 'visit', 'other']).optional(),

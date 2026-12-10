@@ -130,6 +130,14 @@ begin
   values (p_tenant, 'meta', t.id(p_tenant, 28), current_date - 1, current_date - 1, 15000);
   insert into ad_spend (tenant_id, platform, description, first_day, last_day, amount_cents, created_by)
   values (p_tenant, 'google', 'Pesquisa', current_date - 7, current_date - 1, 70000, p_member);
+  insert into google_connections (id, tenant_id, membership_id, purpose, email, secret, calendar_enabled)
+  values (t.id(p_tenant, 64), p_tenant, p_member, 'calendar', 'agenda@gmail.test', '\x00', true);
+  insert into google_connections (id, tenant_id, membership_id, purpose, email, secret, contacts_enabled)
+  values (t.id(p_tenant, 65), p_tenant, p_member, 'contacts', 'rhus@gmail.test', '\x00', true);
+  insert into google_event_links (tenant_id, connection_id, activity_id, event_id, origin)
+  values (p_tenant, t.id(p_tenant, 64), t.id(p_tenant, 11), 'ev-' || p_tenant::text, 'crm');
+  insert into google_contact_links (tenant_id, connection_id, contact_id, resource_name)
+  values (p_tenant, t.id(p_tenant, 65), t.id(p_tenant, 2), 'people/c' || left(md5(p_tenant::text), 10));
   insert into ad_insights (tenant_id, ad_account_id, day, ad_id, ad_name, campaign_name, spend_cents, impressions, clicks)
   values (p_tenant, t.id(p_tenant, 28), current_date - 1, '120200000001', 'P2-A', 'Dezembro', 15000, 4000, 80);
 

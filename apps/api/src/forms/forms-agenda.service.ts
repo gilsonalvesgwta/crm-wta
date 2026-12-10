@@ -97,7 +97,7 @@ export class FormsAgendaService {
           where not exists (
             select 1 from activities a
              where a.owner_membership_id = x.m and a.status = 'open' and a.starts_at is not null and not a.all_day
-               and a.type in ('meeting', 'call', 'visit')
+               and a.type in ('meeting', 'call', 'visit', 'other')
                and tstzrange(a.starts_at - make_interval(mins => $9::int), coalesce(a.ends_at, a.starts_at + interval '30 minutes') + make_interval(mins => $9::int))
                    && tstzrange(s.start, s.start + make_interval(mins => $6::int)))
           order by x.i limit 1) as member

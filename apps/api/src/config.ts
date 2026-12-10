@@ -71,6 +71,11 @@ const schema = z.object({
   CHANNEL_ALLOW_PRIVATE_HOSTS: bool,
   /** API do Calendly. Só muda nos testes (servidor de mentira). */
   CALENDLY_API_URL: z.string().url().default('https://api.calendly.com').transform((v) => v.replace(/\/+$/, '')),
+  /** Google (Agenda e Contatos): credencial OAuth do projeto no Google Cloud. Sem elas, a integração fica indisponível. */
+  GOOGLE_CLIENT_ID: z.string().optional().transform((v) => (v && v.trim() ? v.trim() : undefined)),
+  GOOGLE_CLIENT_SECRET: z.string().optional().transform((v) => (v && v.trim() ? v.trim() : undefined)),
+  /** Só testes: um servidor de mentira no lugar de todos os endereços do Google. */
+  GOOGLE_BASE_URL: z.string().optional().transform((v) => (v && /^https?:\/\/[^\s]+$/.test(v.trim()) ? v.trim().replace(/\/+$/, '') : undefined)),
   /** Endereço público dos formulários do CRM (página separada do CRM, sem o login do CRM). */
   FORMS_URL: z.string().optional().transform((v) => (v && /^https?:\/\/[^\s/]+$/.test(v.trim()) ? v.trim() : 'https://f.wtatech.com.br')),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'silent']).default('info'),

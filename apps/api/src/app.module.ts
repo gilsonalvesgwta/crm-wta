@@ -43,6 +43,9 @@ import { IgFlowsController } from './crm/ig-flows.controller.js';
 import { WaFlowsController } from './crm/wa-flows.controller.js';
 import { KpisService } from './crm/kpis.service.js';
 import { KpisController } from './crm/kpis.controller.js';
+import { GoogleController } from './crm/google.controller.js';
+import { GoogleService } from './crm/google.service.js';
+import { GoogleApi } from './infra/google.js';
 import { ScheduledController } from './crm/scheduled.controller.js';
 import { ScheduledService } from './crm/scheduled.service.js';
 import { CampaignsController, UnsubscribeController } from './crm/campaigns.controller.js';
@@ -90,7 +93,7 @@ export class AppModule {
       controllers: [
         HealthController, AuthController, AdminController, PlatformController, WebhooksController, TenantFeaturesController, ContactsController, OrganizationsController,
         CatalogController, PipelinesController, DealsController, LeadsController, ActivitiesController, RecordsController,
-        ImportsController, PrivacyController, DashboardController, KpisController, IgFlowsController, WaFlowsController, ChannelsController, MessagesController, ConversationsController, QuickRepliesController, CampaignsController, UnsubscribeController, VoiceController, VoiceWebhookController, AftersaleController, ContactTrashController, WhatsappNamesController, ScheduledController, EvolutionWebhookController, MetaController, MetaWebhookController, BackupsController, TenantBackupsController, AutomationsController, IntegrationsController, LeadFormsController, LeadFormsPublicController, FormsController, FormsPublicController,
+        ImportsController, PrivacyController, DashboardController, KpisController, IgFlowsController, WaFlowsController, ChannelsController, MessagesController, ConversationsController, QuickRepliesController, CampaignsController, UnsubscribeController, VoiceController, VoiceWebhookController, AftersaleController, ContactTrashController, WhatsappNamesController, ScheduledController, EvolutionWebhookController, MetaController, MetaWebhookController, BackupsController, TenantBackupsController, AutomationsController, IntegrationsController, LeadFormsController, LeadFormsPublicController, FormsController, FormsPublicController, GoogleController,
       ],
       providers: [
         { provide: CONFIG, useValue: cfg },
@@ -129,6 +132,8 @@ export class AppModule {
         FormsHooksService,
         FormsResponsesService,
         FormsAgendaService,
+        GoogleApi,
+        GoogleService,
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: APP_FILTER, useClass: ProblemFilter },
       ],
