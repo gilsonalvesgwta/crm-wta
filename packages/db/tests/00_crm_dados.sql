@@ -146,6 +146,8 @@ begin
   values (p_tenant, (select id from qual_forms where tenant_id = p_tenant limit 1), '\x00', true, t.id(p_tenant, 2));
   insert into qual_form_events (tenant_id, response_id, type)
   values (p_tenant, (select id from qual_form_responses where tenant_id = p_tenant limit 1), 'lead.created');
+  insert into calendly_bookings (tenant_id, form_id, event_uri, status)
+  values (p_tenant, (select id from qual_forms where tenant_id = p_tenant limit 1), 'https://api.calendly.com/scheduled_events/' || p_tenant::text, 'active');
   insert into qual_form_daily (tenant_id, form_id, day, views, starts)
   values (p_tenant, (select id from qual_forms where tenant_id = p_tenant limit 1), current_date, 3, 1);
   insert into lead_form_responses (tenant_id, form_id, response_key, contact_id)

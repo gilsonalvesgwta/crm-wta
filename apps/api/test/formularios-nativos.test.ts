@@ -1,6 +1,8 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -9,6 +11,8 @@ import * as BR0 from '../src/forms/engine/br.js';
 import * as E0 from '../src/forms/engine/engine.js';
 import * as T0 from '../src/forms/engine/templates.js';
 import { readImport } from '../src/forms/forms.service.js';
+import { FormsCrmService } from '../src/forms/forms-crm.service.js';
+import { DispatcherService } from '../src/crm/dispatcher.service.js';
 import { Browser, createDatabase, createUser, dropDatabase, startApi, type Fixture } from './helpers.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -245,9 +249,44 @@ async function visitor(method: 'GET' | 'POST' | 'PATCH', url: string, body?: unk
   return { status: r.statusCode, body: parsed, headers: r.headers };
 }
 
+// Calendly de mentira: token "tok-ok", reuniões em `cal.events` (o teste muda a lista).
+const CAL = 'https://api.calendly.com';
+const cal: { events: any[]; invitees: Record<string, any> } = { events: [], invitees: {} };
+let calServer: Server;
+function calendlyFake(): Promise<string> {
+  calServer = createServer((req, res) => {
+    const send = (code: number, body: unknown) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
+    if (req.headers.authorization !== 'Bearer tok-ok') return send(401, { title: 'Unauthenticated' });
+    const url = new URL(req.url ?? '/', 'http://x');
+    const p = url.pathname;
+    if (p === '/users/me') return send(200, { resource: { uri: `${CAL}/users/U1`, name: 'Rhus Moreira' } });
+    if (p === '/event_types/T1') return send(200, { resource: { uri: `${CAL}/event_types/T1`, scheduling_url: 'https://calendly.com/servocarconsorcios/consultoriapatrimonial' } });
+    if (p === '/event_types/T2') return send(200, { resource: { uri: `${CAL}/event_types/T2`, scheduling_url: 'https://calendly.com/servocarconsorcios/outra-coisa' } });
+    if (p === '/scheduled_events') return send(200, { collection: cal.events, pagination: { next_page: null } });
+    let m = /^\/scheduled_events\/([^/]+)\/invitees$/.exec(p);
+    if (m) return send(200, { collection: cal.invitees[m[1]!] ? [cal.invitees[m[1]!]] : [] });
+    m = /^\/scheduled_events\/([^/]+)\/invitees\/([^/]+)$/.exec(p);
+    if (m) return cal.invitees[m[1]!] ? send(200, { resource: cal.invitees[m[1]!] }) : send(404, {});
+    m = /^\/scheduled_events\/([^/]+)$/.exec(p);
+    if (m) { const ev = cal.events.find((e) => e.uri === `${CAL}/scheduled_events/${m![1]}`); return ev ? send(200, { resource: ev }) : send(404, {}); }
+    send(404, {});
+  });
+  return new Promise((ok) => calServer.listen(0, '127.0.0.1', () => ok(`http://127.0.0.1:${(calServer.address() as AddressInfo).port}`)));
+}
+function calEvent(id: string, start: string, opts: { status?: string; type?: string; invitee?: any } = {}) {
+  const uri = `${CAL}/scheduled_events/${id}`;
+  const ev = { uri, name: 'Consultoria patrimonial', start_time: start, end_time: new Date(new Date(start).getTime() + 45 * 60_000).toISOString(),
+    status: opts.status ?? 'active', event_type: `${CAL}/event_types/${opts.type ?? 'T1'}`, location: { join_url: 'https://meet.test/abc' } };
+  cal.events = [...cal.events.filter((e) => e.uri !== uri), ev];
+  cal.invitees[id] = { uri: `${uri}/invitees/I${id}`, name: 'Maria Teste', email: 'maria@cliente.test', status: opts.status === 'canceled' ? 'canceled' : 'active',
+    cancel_url: 'https://calendly.com/cancel/x', reschedule_url: 'https://calendly.com/reschedule/x', ...(opts.invitee ?? {}) };
+  return ev;
+}
+
 before(async () => {
   f = await createDatabase();
-  ({ app } = await startApi(f));
+  const calUrl = await calendlyFake();
+  ({ app } = await startApi(f, { CALENDLY_API_URL: calUrl }));
   await createUser(f, 'admin@a.test', [{ tenant: f.tenantA, role: 'admin' }]);
   await createUser(f, 'vendas@a.test', [{ tenant: f.tenantA, role: 'sales' }]);
   await createUser(f, 'admin@b.test', [{ tenant: f.tenantB, role: 'admin' }]);
@@ -259,6 +298,7 @@ before(async () => {
 
 after(async () => {
   await app?.close();
+  calServer?.close();
   await dropDatabase(f);
 });
 
@@ -418,5 +458,205 @@ describe('formulários do CRM', () => {
     const over = await admin.post('/api/v1/forms', { name: 'Terceiro', template: 'blank' });
     assert.equal(over.status, 403);
     assert.match(over.body.title, /Formulários do CRM/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Entrega 2: destino no CRM (sem duplicar), automações, parou no meio e Calendly → Agenda.
+// ---------------------------------------------------------------------------
+describe('formulários do CRM: destino no CRM', () => {
+  let form: any;
+  let pipelineId = '';
+  const st: Record<string, string> = {};
+  const tag: Record<string, string> = {};
+  let adminMember = '';
+  const q1 = async <T = any>(sql: string, params: unknown[] = []) => (await f.admin.query<any>(sql, params)).rows as T[];
+
+  test('configura o destino: funil, etapas, responsável, etiquetas, campos e Calendly', async () => {
+    await q1('delete from tenant_subscriptions where tenant_id = $1', [f.tenantA]); // sem o limite de formulários do teste anterior
+    const p = await admin.post('/api/v1/pipelines', { name: 'Funil Formulário' });
+    pipelineId = p.body.id;
+    const pipe = (await admin.get('/api/v1/pipelines')).body.find((x: { id: string }) => x.id === pipelineId);
+    for (const s of pipe.stages) st[s.name] = s.id;
+    st['Reunião agendada'] = (await q1(`insert into pipeline_stages (tenant_id, pipeline_id, name, position, kind) values ($1, $2, 'Reunião agendada', 2, 'open') returning id`, [f.tenantA, pipelineId]))[0].id;
+    for (const n of ['Lead formulário', 'Qualificado', 'Agendou', 'Parou no meio', 'Morno', 'Quente', 'Boas-vindas']) {
+      tag[n] = (await q1(`insert into tags (tenant_id, name) values ($1, $2) returning id`, [f.tenantA, n]))[0].id;
+    }
+    await q1(`insert into custom_field_definitions (tenant_id, entity, key, label, type, options) values ($1, 'deal', 'objetivo', 'Objetivo', 'select', $2)`,
+      [f.tenantA, JSON.stringify([{ value: 'imovel', label: 'Comprar meu imóvel e sair do aluguel' }, { value: 'renda', label: 'Ter renda de aluguel / me aposentar com imóveis' }])]);
+    adminMember = (await q1(`select m.id from memberships m join users u on u.id = m.user_id where u.email = 'admin@a.test'`))[0].id;
+
+    const imp = await admin.post('/api/v1/forms/import', { ...servocar(), form: { name: 'Destino CRM', slug: 'destino-crm' } });
+    form = imp.body;
+    assert.equal((await admin.post(`/api/v1/forms/${form.id}/publish`)).status, 200);
+    const crm = {
+      pipelineId, stageId: st['Qualificação'], stages: { qualified: st['Contato feito'], notQualified: null, scheduled: st['Reunião agendada'] },
+      owner: { mode: 'fixed', membershipIds: [adminMember] },
+      tags: { lead: [tag['Lead formulário']], qualified: [tag['Qualificado']], scheduled: [tag['Agendou']], abandoned: [tag['Parou no meio']],
+        classes: { Morno: [tag['Morno']], Quente: [tag['Quente']] }, utmContent: true },
+      fields: [{ questionId: 'q_objetivo', target: 'deal.custom.objetivo' }],
+    };
+    assert.equal((await sales.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm })).status, 403);
+    assert.equal((await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm: { ...crm, stageId: st['Ganho'] } })).status, 422, 'etapa de ganho não serve');
+    assert.equal((await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm, calendlyToken: 'tok-errado' })).status, 422, 'token conferido no Calendly');
+    const r = await admin.req('PUT', `/api/v1/forms/${form.id}/crm`, { crm, calendlyToken: 'tok-ok' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.calendlyConfigured, true);
+    assert.equal(r.body.calendlyAccount, 'Rhus Moreira');
+    assert.equal(r.body.crm.stages.scheduled, st['Reunião agendada']);
+    assert.ok(!JSON.stringify(r.body).includes('tok-ok'), 'o token não volta para a tela');
+    const secret = (await q1('select secrets from qual_forms where id = $1', [form.id]))[0].secrets as Buffer;
+    assert.ok(!secret.toString('latin1').includes('tok-ok'), 'token guardado cifrado');
+  });
+
+  test('uma pessoa = um contato e um negócio, atualizados a cada resposta', async () => {
+    // Automação "Formulário: lead criado" deste formulário.
+    const rule = await admin.post('/api/v1/automations', {
+      name: 'Boas-vindas do formulário', active: true, trigger: { type: 'form.lead_created', formId: form.id }, filters: {},
+      actions: [{ type: 'add_tag', tagId: tag['Boas-vindas'] }],
+    });
+    assert.equal(rule.status, 201, JSON.stringify(rule.body));
+
+    const tracking = { utm_source: 'facebook', utm_campaign: 'dez', utm_content: 'P2-A', fbclid: 'abc' };
+    const a: any = { q_contato: { nome: 'Maria Teste', whatsapp: '+55 (48) 97777-1111' } };
+    const c1 = await visitor('POST', `/api/p/${form.id}/responses`, { answers: a, last: 'q_objetivo', tracking }, '203.0.113.30');
+    assert.equal(c1.status, 201);
+    const { id, token } = c1.body;
+    const contacts = async () => q1(`select c.id, c.first_name, c.last_name, c.owner_membership_id from contacts c join contact_phones p on p.contact_id = c.id where p.e164 = '+5548977771111'`);
+    let cs = await contacts();
+    assert.equal(cs.length, 1, 'contato na hora, só com nome e WhatsApp');
+    assert.equal(cs[0].first_name, 'Maria');
+    assert.equal(cs[0].last_name, 'Teste');
+    const contactId = cs[0].id;
+    const deals = async () => q1('select id, stage_id, title, owner_membership_id, custom from deals where contact_id = $1', [contactId]);
+    let ds = await deals();
+    assert.equal(ds.length, 1);
+    assert.equal(ds[0].stage_id, st['Qualificação']);
+    assert.equal(ds[0].title, 'Destino CRM – Maria Teste');
+    assert.equal(ds[0].owner_membership_id, adminMember);
+    const dealId = ds[0].id;
+    const tagsOf = async () => (await q1('select t.name from contact_tags ct join tags t on t.id = ct.tag_id where ct.contact_id = $1 order by t.name', [contactId])).map((x) => x.name);
+    assert.deepEqual(await tagsOf(), ['Lead formulário', 'P2-A'], 'etiqueta do lead e do anúncio');
+    assert.equal((await q1('select 1 from deal_tags where deal_id = $1 and tag_id = $2', [dealId, tag['Lead formulário']])).length, 1, 'etiqueta também no negócio');
+    const touch = (await q1('select source, content, campaign, click_ids, deal_id from attribution_touches where contact_id = $1 order by occurred_at', [contactId]));
+    assert.equal(touch[0].content, 'P2-A');
+    assert.equal(touch[0].click_ids.fbclid, 'abc');
+    assert.ok(touch.some((t) => t.deal_id === dealId), 'origem também no negócio');
+
+    for (const [k, v] of [['q_objetivo', 'o_casa'], ['q_prazo', 'p_agora'], ['q_patrimonio', 'v_1m'], ['q_parcela', 'pa_4'], ['q_reserva', 'r_nao']] as const) {
+      a[k] = v;
+      assert.equal((await visitor('PATCH', `/api/p/responses/${id}`, { token, answers: a, last: k }, '203.0.113.30')).status, 200);
+    }
+    cs = await contacts();
+    ds = await deals();
+    assert.equal(cs.length, 1, 'sem contato repetido');
+    assert.equal(ds.length, 1, 'sem negócio repetido');
+    assert.equal(ds[0].custom.objetivo, 'imovel', 'pergunta ligada ao campo do negócio (lista de opções)');
+    const notes = await q1('select body from notes where deal_id = $1', [dealId]);
+    assert.equal(notes.length, 1, 'uma nota só, atualizada');
+    assert.match(notes[0].body, /Qual parcela mensal caberia no seu planejamento\?: R\$2\.000 a R\$4\.000/);
+    assert.match(notes[0].body, /Situação: Respondendo/);
+    assert.match(notes[0].body, /anúncio P2-A/);
+    const tl = async (kind: string) => (await q1('select count(*)::int as n from timeline_entries where contact_id = $1 and kind = $2', [contactId, kind]))[0].n;
+    assert.equal(await tl('form.lead_created'), 1);
+    assert.equal(await tl('form.answered'), 5);
+    assert.equal(ds[0].stage_id, st['Qualificação'], 'qualificado só ao terminar: não muda de etapa no meio');
+
+    Object.assign(a, { q_consorcio: 'c_nunca', q_estado: 'SC', q_decisor: 'd_conjuge' });
+    const fin = await visitor('PATCH', `/api/p/responses/${id}`, { token, answers: a, last: null, final: true }, '203.0.113.30');
+    assert.equal(fin.body.qualified, true);
+    ds = await deals();
+    assert.equal(ds[0].stage_id, st['Contato feito'], 'qualificado: muda para a etapa escolhida');
+    assert.deepEqual(await tagsOf(), ['Lead formulário', 'Morno', 'P2-A', 'Qualificado']);
+    assert.equal(await tl('form.qualified'), 1);
+    assert.equal(await tl('form.completed'), 1);
+    assert.equal(await tl('form.not_qualified'), 0);
+    assert.match((await q1('select body from notes where deal_id = $1', [dealId]))[0].body, /Lead qualificado: Sim[\s\S]*Concluiu o formulário/);
+
+    // Agendou pelo Calendly: compromisso na Agenda do responsável, ligado ao contato e ao negócio.
+    const start = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 16) + ':00.000Z';
+    calEvent('E1', start);
+    const sch = await visitor('POST', `/api/p/responses/${id}/scheduled`, { token, provider: 'calendly', event_uri: `${CAL}/scheduled_events/E1`, invitee_uri: `${CAL}/scheduled_events/E1/invitees/IE1` }, '203.0.113.30');
+    assert.equal(sch.status, 200);
+    const acts = async () => q1(`select id, type, status, starts_at, owner_membership_id, contact_id, deal_id, reminder_minutes from activities where contact_id = $1 and type = 'meeting'`, [contactId]);
+    let ac = await acts();
+    assert.equal(ac.length, 1, 'compromisso criado');
+    assert.equal(new Date(ac[0].starts_at).toISOString(), start);
+    assert.equal(ac[0].owner_membership_id, adminMember);
+    assert.equal(ac[0].deal_id, dealId);
+    assert.equal(ac[0].reminder_minutes, 60);
+    ds = await deals();
+    assert.equal(ds[0].stage_id, st['Reunião agendada'], 'agendou: muda para a etapa escolhida');
+    assert.ok((await tagsOf()).includes('Agendou'));
+    assert.equal(await tl('form.scheduled'), 1);
+    assert.match((await q1('select body from notes where deal_id = $1', [dealId]))[0].body, /Reunião agendada: \d{2}\/\d{2}\/\d{4}/);
+    const row = (await q1('select meeting from qual_form_responses where id = $1', [id]))[0];
+    assert.equal(row.meeting.start_time, start);
+
+    // Remarcou no Calendly: o mesmo compromisso muda de horário (não fica um cancelado e outro novo).
+    const start2 = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 16) + ':00.000Z';
+    calEvent('E1', start, { status: 'canceled', invitee: { rescheduled: true } });
+    calEvent('E2', start2, { invitee: { old_invitee: `${CAL}/scheduled_events/E1/invitees/IE1` } });
+    await app.get(FormsCrmService).pollCalendly(true);
+    ac = await acts();
+    assert.equal(ac.length, 1, 'um compromisso só');
+    assert.equal(ac[0].status, 'open');
+    assert.equal(new Date(ac[0].starts_at).toISOString(), start2);
+    await app.get(FormsCrmService).pollCalendly(true);
+    assert.equal((await acts())[0].status, 'open', 'a reunião antiga cancelada não cancela o compromisso remarcado');
+
+    // Cancelou no Calendly: o compromisso fica cancelado.
+    calEvent('E2', start2, { status: 'canceled', invitee: { old_invitee: `${CAL}/scheduled_events/E1/invitees/IE1` } });
+    await app.get(FormsCrmService).pollCalendly(true);
+    assert.equal((await acts())[0].status, 'canceled');
+
+    // Reunião marcada direto no link do Calendly (pessoa nova): contato novo com o compromisso. Outro tipo de evento não entra.
+    calEvent('E3', start2, { invitee: { name: 'João Direto', email: 'joao@direto.test', text_reminder_number: '+55 48 96666-2222' } });
+    calEvent('E4', start2, { type: 'T2', invitee: { name: 'Pessoal', email: 'pessoal@x.test' } });
+    await app.get(FormsCrmService).pollCalendly(true);
+    const joao = await q1(`select c.id from contacts c join contact_emails e on e.contact_id = c.id where e.email = 'joao@direto.test'`);
+    assert.equal(joao.length, 1);
+    assert.equal((await q1(`select 1 from activities where contact_id = $1 and type = 'meeting'`, [joao[0].id])).length, 1);
+    assert.equal((await q1(`select 1 from contact_emails where email = 'pessoal@x.test'`)).length, 0, 'reunião de outro tipo de evento fica de fora');
+
+    // A automação "Formulário: lead criado" rodou (uma vez).
+    await new Promise((ok) => setTimeout(ok, 2200));
+    const disp = app.get(DispatcherService);
+    await disp.runOnce();
+    await disp.runOnce();
+    assert.ok((await tagsOf()).includes('Boas-vindas'), 'automação do formulário');
+    assert.equal((await q1(`select count(*)::int as n from automation_runs where rule_id = $1`, [rule.body.id]))[0].n, 1);
+  });
+
+  test('contato que já existe (mesmo WhatsApp) é reaproveitado, com o nome do cadastro', async () => {
+    const existing = await admin.post('/api/v1/contacts', { firstName: 'Carlos', lastName: 'Antigo', phones: [{ number: '+5548955553333', isPrimary: true }] });
+    assert.equal(existing.status, 201, JSON.stringify(existing.body));
+    const c = await visitor('POST', `/api/p/${form.id}/responses`, { answers: { q_contato: { nome: 'Carlos Novo', whatsapp: '48 95555-3333' } } }, '203.0.113.31');
+    assert.equal(c.body.isLead, true);
+    const rows = await q1(`select c.id, c.first_name, c.last_name from contacts c join contact_phones p on p.contact_id = c.id where p.e164 = '+5548955553333'`);
+    assert.equal(rows.length, 1, 'não duplica');
+    assert.equal(rows[0].id, existing.body.id);
+    assert.equal(rows[0].last_name, 'Antigo', 'o nome que já estava no cadastro fica');
+    assert.equal((await q1('select 1 from deals where contact_id = $1', [existing.body.id])).length, 1);
+  });
+
+  test('parou no meio: etiqueta e gatilho depois dos minutos do formulário', async () => {
+    const c = await visitor('POST', `/api/p/${form.id}/responses`, { answers: { q_contato: { nome: 'Paula Parada', whatsapp: '48 94444-5555' } }, last: 'q_objetivo' }, '203.0.113.32');
+    const contactId = (await q1(`select contact_id from qual_form_responses where id = $1`, [c.body.id]))[0].contact_id;
+    assert.ok(contactId);
+    const svc = app.get(FormsCrmService);
+    await svc.sweepAbandoned();
+    assert.equal((await q1('select abandoned_at from qual_form_responses where id = $1', [c.body.id]))[0].abandoned_at, null, 'ainda dentro dos 20 minutos');
+    await f.admin.query(`set session_replication_role = replica`);
+    await f.admin.query(`update qual_form_responses set updated_at = now() - interval '25 minutes' where id = $1`, [c.body.id]);
+    await f.admin.query(`set session_replication_role = origin`);
+    await svc.sweepAbandoned();
+    assert.ok((await q1('select abandoned_at from qual_form_responses where id = $1', [c.body.id]))[0].abandoned_at);
+    assert.equal((await q1('select 1 from contact_tags where contact_id = $1 and tag_id = $2', [contactId, tag['Parou no meio']])).length, 1);
+    assert.equal((await q1(`select 1 from timeline_entries where contact_id = $1 and kind = 'form.abandoned'`, [contactId])).length, 1);
+    await svc.sweepAbandoned();
+    assert.equal((await q1(`select 1 from timeline_entries where contact_id = $1 and kind = 'form.abandoned'`, [contactId])).length, 1, 'uma vez só');
+    const list = await admin.get(`/api/v1/forms/${form.id}/responses?filter=partial_lead`);
+    assert.ok(list.body.items.some((x: any) => x.contactId === contactId && x.dealId), 'na lista, com o contato e o negócio');
   });
 });

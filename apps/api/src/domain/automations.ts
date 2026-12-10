@@ -4,7 +4,8 @@ import { z } from 'zod';
 
 const uuid = z.string().uuid({ message: 'Escolha um item da lista.' });
 
-export const EVENT_TRIGGERS = ['contact.created', 'lead.created', 'deal.created', 'deal.stage_changed', 'deal.won', 'deal.lost', 'message.received'] as const;
+export const FORM_TRIGGERS = ['form.lead_created', 'form.answered', 'form.qualified', 'form.not_qualified', 'form.completed', 'form.scheduled', 'form.abandoned'] as const;
+export const EVENT_TRIGGERS = ['contact.created', 'lead.created', 'deal.created', 'deal.stage_changed', 'deal.won', 'deal.lost', 'message.received', ...FORM_TRIGGERS] as const;
 
 export const trigger = z.discriminatedUnion('type', [
   z.object({ type: z.literal('contact.created') }),
@@ -14,6 +15,8 @@ export const trigger = z.discriminatedUnion('type', [
   z.object({ type: z.literal('deal.won') }),
   z.object({ type: z.literal('deal.lost') }),
   z.object({ type: z.literal('message.received') }),
+  // Formulários do CRM: de um formulário (formId) ou de todos.
+  ...FORM_TRIGGERS.map((t) => z.object({ type: z.literal(t), formId: uuid.nullable().optional() })),
   z.object({ type: z.literal('birthday'), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Use HH:MM.' }).default('09:00') }),
   z.object({ type: z.literal('deal.inactive'), days: z.number().int().min(1, { message: 'Mínimo 1 dia.' }).max(365) }),
 ]);
@@ -66,7 +69,8 @@ export type RuleInput = z.infer<typeof ruleBody>;
 
 /** Gatilhos que não têm negócio: ações de negócio não fazem sentido neles. */
 export function dealActionsAllowed(t: Trigger): boolean {
-  return t.type.startsWith('deal.');
+  // Formulário com destino no funil também tem negócio.
+  return t.type.startsWith('deal.') || t.type.startsWith('form.');
 }
 
 export const VARIABLES: { key: string; label: string }[] = [

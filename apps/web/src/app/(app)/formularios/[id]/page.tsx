@@ -15,6 +15,8 @@ import { Confirm } from '@/components/ui/confirm';
 import { LoadError, Loading } from '@/components/ui/states';
 import { PageHeader } from '@/components/ui/misc';
 import { CopyLink, FormStatus, linkButton } from '@/components/forms/bits';
+import { CrmDestination } from '@/components/forms/crm-destination';
+import Link from 'next/link';
 
 const PAGE = 50;
 
@@ -118,7 +120,10 @@ function ResponsesPanel({ formId }: { formId: string }) {
                 {list.data.items.map((r) => (
                   <tr key={r.id} className="border-b border-line last:border-0">
                     <td className="whitespace-nowrap py-2 pr-3">{dateTime.format(new Date(r.createdAt))}</td>
-                    <td className="py-2 pr-3">{r.name || '—'}</td>
+                    <td className="py-2 pr-3">
+                      {r.dealId ? <Link href={`/negocios/${r.dealId}`} className="font-medium hover:underline">{r.name || 'Negócio'}</Link>
+                        : r.contactId ? <Link href={`/contatos/${r.contactId}`} className="font-medium hover:underline">{r.name || 'Contato'}</Link> : r.name || '—'}
+                    </td>
                     <td className="whitespace-nowrap py-2 pr-3">{r.phone || r.email || '—'}</td>
                     <td className="py-2 pr-3">{situation(r)}</td>
                     <td className="whitespace-nowrap py-2 pr-3">{r.score}{r.classification ? ` · ${r.classification}` : ''}</td>
@@ -181,6 +186,7 @@ export default function FormPage({ params }: { params: Promise<{ id: string }> }
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="flex flex-col gap-5">
           <LinksPanel form={f} onSaved={(x) => form.setData(x)} />
+          <CrmDestination key={f.id} form={f} onSaved={(x) => form.setData(x)} />
           <ResponsesPanel formId={f.id} />
         </div>
         <Panel title="Pré-visualização" description="Rascunho, sem gravar respostas e sem disparar eventos.">

@@ -10,6 +10,16 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Formulários do CRM, entrega 2: destino no CRM, automações, parou no meio e Calendly → Agenda (10 dez 2026)
+
+- **Destino no CRM** (aba no formulário, `PUT /api/v1/forms/{id}/crm`): criar/atualizar o contato quando vira lead (achado pelo WhatsApp em E.164, depois e-mail; contato na lixeira não é reaproveitado; nome já cadastrado não é trocado), negócio no funil/etapa escolhidos (ou o em andamento do contato), responsável fixo ou rodízio, etapas automáticas ao qualificar, não qualificar e agendar (cada uma uma vez), etiquetas por regra (lead, qualificado, não qualificado, agendou, parou no meio, por faixa, com o nome do anúncio) no contato e no negócio, perguntas ligadas a campos do contato/negócio (inclusive listas de opções), nota única atualizada a cada resposta, origem (UTMs, fbclid, ad_id) no contato e no negócio.
+- Sem duplicar: cada resposta guarda contato, negócio e nota; as atualizações da mesma resposta passam uma de cada vez. O CRM é atualizado logo depois de gravar a resposta; falha no CRM não perde a resposta.
+- **Automações**: gatilhos novos "Formulário: lead criado / respondeu / qualificado / não qualificado / concluiu / agendou / parou no meio", de um formulário ou de todos; com negócio, dá para mover de etapa. Linha do tempo do contato e do negócio com cada um.
+- **Parou no meio**: o despachante marca quem informou o contato e não terminou depois dos minutos do formulário (padrão 20), com etiqueta e gatilho, uma vez só.
+- **Calendly → Agenda**: token do Calendly por formulário (conferido na API do Calendly, guardado cifrado, nunca volta para a tela). Agendou pelo formulário → compromisso (reunião) na Agenda do responsável, ligado ao contato e ao negócio, com lembrete; a nota mostra dia e horário. A cada 5 minutos o CRM confere as reuniões no Calendly: remarcação muda o horário do mesmo compromisso, cancelamento cancela, e reunião marcada direto no link do Calendly do formulário cria o compromisso (contato achado pelo e-mail/telefone ou criado). Outros tipos de evento do Calendly ficam de fora.
+- Migração 0044 (só acrescenta): `qual_forms.rr_cursor`, `qual_form_responses.crm_sync`, `calendly_bookings`, `app.qual_form_abandon_due`, `app.qual_form_calendly_forms`; `app.automation_scan_events` substituída (mesma assinatura) com os gatilhos de formulário.
+- Testes: banco (683) e API com Calendly de mentira (destino completo, sem duplicar, campo de lista, etapas, etiquetas, origem, automação, remarcação, cancelamento, reunião direta, contato existente, parou no meio).
+
 ### Formulários do CRM, entrega 1: motor, página pública, respostas parciais e importação do WTA Forms (10 dez 2026)
 
 Plano aprovado em 10/12/2026 (8 entregas; documento "Formulários nativos no CRM WTA — diagnóstico e plano"). Endereço público `f.wtatech.com.br`; mais tarde `forms.wtatech.com.br`.

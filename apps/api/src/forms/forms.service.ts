@@ -7,6 +7,8 @@ import { assertWithin } from '../crm/limits.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
 import * as Templates from './engine/templates.js';
+import { crmConfig, readCrm, type CrmConfig } from './crm-config.js';
+import { FormsCalendlyService } from './forms-calendly.service.js';
 import { FormsPublicService, type FormRow } from './forms-public.service.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -55,6 +57,7 @@ export class FormsService {
     @Inject(Db) private readonly db: Db,
     @Inject(CONFIG) private readonly cfg: Config,
     @Inject(FormsPublicService) private readonly pub: FormsPublicService,
+    @Inject(FormsCalendlyService) private readonly calendly: FormsCalendlyService,
   ) {}
 
   private async tenantSlug(q: Q): Promise<string> {
@@ -105,6 +108,7 @@ export class FormsService {
       return {
         id: f.id, name: f.name, slug: f.slug, shortSlug: f.short_slug, status: f.status, config: f.config, published: f.published,
         publishedAt: f.published_at, hasDraftChanges: !!f.published && JSON.stringify(f.published) !== JSON.stringify(f.config),
+        crm: readCrm(f.crm), calendlyConfigured: !!this.calendly.open(f.id, f.secrets).calendlyToken,
         ...this.links(await this.tenantSlug(q), f),
       };
     });
@@ -165,6 +169,65 @@ export class FormsService {
       await audit(q, actor, 'qual_form.updated', 'qual_form', id, { fields: Object.keys(input) });
     });
     return this.get(actor, id);
+  }
+
+  /**
+   * Destino no CRM (contato, negócio, etapas, responsável, etiquetas, campos, nota) e o
+   * token do Calendly (guardado cifrado; vazio apaga; ausente mantém).
+   */
+  async updateCrm(actor: Actor, id: string, body: { crm: unknown; calendlyToken?: string | null }) {
+    const parsed = crmConfig.safeParse(body.crm ?? {});
+    if (!parsed.success) {
+      throw Problem.badRequest('Confira o destino no CRM.', parsed.error.issues.map((i) => ({ field: `crm.${i.path.join('.')}`, message: i.message })));
+    }
+    const crm = parsed.data;
+    let calendly: { ok: boolean; name: string | null } | null = null;
+    if (body.calendlyToken) {
+      calendly = await this.calendly.check(body.calendlyToken.trim());
+      if (!calendly.ok) throw Problem.badRequest('Token do Calendly inválido.', [{ field: 'calendlyToken', message: 'O Calendly não aceitou este token. Gere outro em Integrações › API e webhooks.' }]);
+    }
+    await this.db.app(tenantCtx(actor), async (q) => {
+      const cur = (await q.query<{ id: string }>('select id from qual_forms where id = $1 and status <> $2 for update', [id, 'archived'])).rows[0];
+      if (!cur) throw Problem.notFound('Formulário não encontrado.');
+      await this.checkCrm(q, crm);
+      await q.query('update qual_forms set crm = $2 where id = $1', [id, JSON.stringify(crm)]);
+      if (body.calendlyToken !== undefined) {
+        await q.query('update qual_forms set secrets = $2 where id = $1', [id, body.calendlyToken ? this.calendly.seal(id, { calendlyToken: body.calendlyToken }) : null]);
+      }
+      await audit(q, actor, 'qual_form.crm_updated', 'qual_form', id, { calendly: body.calendlyToken === undefined ? 'mantido' : body.calendlyToken ? 'definido' : 'removido' });
+    });
+    return { ...(await this.get(actor, id)), calendlyAccount: calendly?.name ?? null };
+  }
+
+  /** Funil, etapas (em andamento, do mesmo funil), pessoas ativas, etiquetas e campos existentes. */
+  private async checkCrm(q: Q, crm: CrmConfig) {
+    const bad = (field: string, message: string) => Problem.badRequest('Confira o destino no CRM.', [{ field: `crm.${field}`, message }]);
+    if (crm.pipelineId) {
+      if (!(await q.query('select 1 from pipelines where id = $1 and archived_at is null', [crm.pipelineId])).rowCount) throw bad('pipelineId', 'Escolha um funil ativo.');
+      const stages = [['stageId', crm.stageId], ['stages.qualified', crm.stages.qualified], ['stages.notQualified', crm.stages.notQualified], ['stages.scheduled', crm.stages.scheduled]] as const;
+      for (const [f, sid] of stages) {
+        if (sid && !(await q.query(`select 1 from pipeline_stages where id = $1 and pipeline_id = $2 and kind = 'open'`, [sid, crm.pipelineId])).rowCount) {
+          throw bad(f, 'Escolha uma etapa em andamento deste funil.');
+        }
+      }
+    } else if (crm.stageId || crm.stages.qualified || crm.stages.notQualified || crm.stages.scheduled) {
+      throw bad('pipelineId', 'Escolha o funil das etapas.');
+    }
+    for (const m of crm.owner.membershipIds) {
+      if (!(await q.query(`select 1 from memberships where id = $1 and status = 'active'`, [m])).rowCount) throw bad('owner', 'Escolha pessoas ativas da empresa.');
+    }
+    const tagIds = [...crm.tags.lead, ...crm.tags.qualified, ...crm.tags.notQualified, ...crm.tags.scheduled, ...crm.tags.abandoned, ...Object.values(crm.tags.classes).flat()];
+    if (tagIds.length) {
+      const n = (await q.query<{ n: number }>('select count(*)::int as n from tags where id = any($1::uuid[])', [[...new Set(tagIds)]])).rows[0]!.n;
+      if (n !== new Set(tagIds).size) throw bad('tags', 'Escolha etiquetas da lista.');
+    }
+    for (const m of crm.fields) {
+      const [entity, kind, key] = m.target.split('.');
+      if (kind !== 'custom') continue;
+      if (!(await q.query('select 1 from custom_field_definitions where entity = $1 and key = $2 and archived_at is null', [entity, key])).rowCount) {
+        throw bad('fields', 'Escolha campos que existem no CRM.');
+      }
+    }
   }
 
   /** Publica o rascunho: é o que o público passa a ver. */

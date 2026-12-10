@@ -22,6 +22,10 @@ const updateBody = z.object({
   shortSlug: z.union([slug, z.literal(''), z.null()]).optional(),
   config: z.record(z.string(), z.unknown()).optional(),
 });
+const crmBody = z.object({
+  crm: z.unknown(),
+  calendlyToken: z.string().trim().max(2000).nullable().optional(),
+});
 const listQuery = z.object({
   filter: z.enum(['all', 'leads', 'qualified', 'not_qualified', 'scheduled', 'partial_lead', 'completed', 'no_contact']).default('all'),
   limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -61,6 +65,13 @@ export class FormsController {
   @Put(':id')
   update(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
     return this.svc.update(a, parse(uuid, id), parse(updateBody, b));
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Put(':id/crm')
+  updateCrm(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
+    const body = parse(crmBody, b);
+    return this.svc.updateCrm(a, parse(uuid, id), { crm: body.crm, calendlyToken: body.calendlyToken });
   }
 
   @Require('integrations:admin', 'tenant')

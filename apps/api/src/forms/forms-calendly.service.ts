@@ -1,0 +1,134 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { CONFIG, type Config } from '../config.js';
+import { SecretBox } from '../domain/secrets.js';
+import type { Q } from '../infra/db.js';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+const CANON = 'https://api.calendly.com';
+
+export type CalendlyBooking = {
+  eventUri: string; inviteeUri: string | null; title: string | null; startTime: string | null; endTime: string | null; status: 'active' | 'canceled';
+  location: string | null; eventTypeUri: string | null; name: string | null; email: string | null; phone: string | null;
+  cancelUrl: string | null; rescheduleUrl: string | null; oldInviteeUri: string | null;
+};
+
+/**
+ * Calendly pela API, com o token pessoal guardado cifrado no formulário (nunca vai para
+ * o navegador): dados da reunião marcada, reuniões do período (para remarcações,
+ * cancelamentos e reuniões marcadas direto no link) e o link de cada tipo de evento.
+ */
+@Injectable()
+export class FormsCalendlyService {
+  private readonly log = new Logger('calendly');
+  private readonly box: SecretBox;
+  private readonly users = new Map<string, string>();
+  private readonly eventTypes = new Map<string, string>();
+
+  constructor(@Inject(CONFIG) private readonly cfg: Config) {
+    this.box = new SecretBox(cfg.masterKeys, cfg.currentKey);
+  }
+
+  /** Segredos do formulário (token do Calendly), cifrados com o identificador do formulário. */
+  seal(formId: string, secrets: { calendlyToken?: string | null }): Buffer | null {
+    const clean = { calendlyToken: secrets.calendlyToken?.trim() || undefined };
+    if (!clean.calendlyToken) return null;
+    return this.box.seal(Buffer.from(JSON.stringify(clean), 'utf8'), `qual_form:${formId}`);
+  }
+
+  open(formId: string, sealed: Buffer | null): { calendlyToken?: string } {
+    if (!sealed) return {};
+    try {
+      return JSON.parse(this.box.open(sealed, `qual_form:${formId}`).toString('utf8'));
+    } catch {
+      return {};
+    }
+  }
+
+  async token(q: Q, formId: string): Promise<string | null> {
+    const r = (await q.query<{ secrets: Buffer | null }>('select secrets from qual_forms where id = $1', [formId])).rows[0];
+    return this.open(formId, r?.secrets ?? null).calendlyToken ?? null;
+  }
+
+  static isApiUri(u: unknown): u is string {
+    return typeof u === 'string' && u.startsWith(`${CANON}/`) && u.length <= 300;
+  }
+
+  private async get(token: string, uri: string): Promise<any> {
+    const url = uri.startsWith(CANON) ? this.cfg.CALENDLY_API_URL + uri.slice(CANON.length) : uri;
+    const r = await fetch(url, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
+    if (!r.ok) throw new Error(`Calendly respondeu ${r.status}`);
+    return r.json();
+  }
+
+  /** Confere o token (para avisar na tela se estiver errado). */
+  async check(token: string): Promise<{ ok: boolean; name: string | null }> {
+    try {
+      const me = (await this.get(token, `${CANON}/users/me`)).resource;
+      return { ok: true, name: me?.name ?? null };
+    } catch {
+      return { ok: false, name: null };
+    }
+  }
+
+  private static booking(ev: any, inv: any): CalendlyBooking {
+    const loc = ev?.location ?? {};
+    const phone = inv?.text_reminder_number
+      ?? (Array.isArray(inv?.questions_and_answers) ? inv.questions_and_answers.find((x: any) => /whats|telefone|celular|phone/i.test(String(x?.question ?? '')))?.answer : null)
+      ?? null;
+    return {
+      eventUri: ev.uri, inviteeUri: inv?.uri ?? null, title: ev.name ?? null, startTime: ev.start_time ?? null, endTime: ev.end_time ?? null,
+      status: ev.status === 'canceled' || inv?.status === 'canceled' ? 'canceled' : 'active',
+      location: loc.join_url || loc.location || null, eventTypeUri: ev.event_type ?? null,
+      name: inv?.name ?? null, email: inv?.email ? String(inv.email).toLowerCase() : null, phone: phone ? String(phone) : null,
+      cancelUrl: inv?.cancel_url ?? null, rescheduleUrl: inv?.reschedule_url ?? null, oldInviteeUri: inv?.old_invitee ?? null,
+    };
+  }
+
+  /** Reunião marcada pelo formulário (o Calendly avisa o navegador com os endereços do evento e do convidado). */
+  async booking(token: string, eventUri: string, inviteeUri: string | null): Promise<CalendlyBooking | null> {
+    try {
+      const ev = (await this.get(token, eventUri)).resource;
+      let inv: any = null;
+      if (inviteeUri && FormsCalendlyService.isApiUri(inviteeUri)) inv = (await this.get(token, inviteeUri).catch(() => null))?.resource ?? null;
+      if (!inv) inv = (await this.get(token, `${eventUri}/invitees?count=1`).catch(() => null))?.collection?.[0] ?? null;
+      return FormsCalendlyService.booking(ev, inv);
+    } catch (err) {
+      this.log.warn(`reunião ${eventUri}: ${err instanceof Error ? err.message : String(err)}`);
+      return null;
+    }
+  }
+
+  /** Reuniões do usuário do token a partir de `since` (marcadas e canceladas), com o convidado. */
+  async recent(token: string, since: Date): Promise<CalendlyBooking[]> {
+    let user = this.users.get(token);
+    if (!user) {
+      user = (await this.get(token, `${CANON}/users/me`)).resource.uri as string;
+      this.users.set(token, user);
+    }
+    const out: CalendlyBooking[] = [];
+    let next: string | null = `${CANON}/scheduled_events?user=${encodeURIComponent(user)}&min_start_time=${encodeURIComponent(since.toISOString())}&count=100&sort=start_time:asc`;
+    for (let page = 0; next && page < 5; page++) {
+      const r: any = await this.get(token, next);
+      for (const ev of r.collection ?? []) {
+        const inv = (await this.get(token, `${ev.uri}/invitees?count=1`).catch(() => null))?.collection?.[0] ?? null;
+        out.push(FormsCalendlyService.booking(ev, inv));
+      }
+      next = r.pagination?.next_page ?? null;
+    }
+    return out;
+  }
+
+  /** Link público do tipo de evento (para saber se a reunião é do formulário). */
+  async schedulingUrl(token: string, eventTypeUri: string): Promise<string | null> {
+    const hit = this.eventTypes.get(eventTypeUri);
+    if (hit) return hit;
+    try {
+      const url = (await this.get(token, eventTypeUri)).resource?.scheduling_url ?? null;
+      if (url) this.eventTypes.set(eventTypeUri, url);
+      return url;
+    } catch {
+      return null;
+    }
+  }
+}

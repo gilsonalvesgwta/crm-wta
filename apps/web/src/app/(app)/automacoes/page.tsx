@@ -21,6 +21,7 @@ import { PageHeader } from '@/components/ui/misc';
 
 type Trigger =
   | { type: 'contact.created' | 'lead.created' | 'deal.created' | 'deal.won' | 'deal.lost' | 'message.received' }
+  | { type: FormTrigger; formId?: string | null }
   | { type: 'deal.stage_changed'; stageId?: string | null }
   | { type: 'birthday'; time: string }
   | { type: 'deal.inactive'; days: number };
@@ -48,6 +49,9 @@ type Run = {
   log: { at: string; action: string; ok: boolean; detail: string }[];
 };
 
+type FormTrigger = 'form.lead_created' | 'form.answered' | 'form.qualified' | 'form.not_qualified' | 'form.completed' | 'form.scheduled' | 'form.abandoned';
+const isFormTrigger = (t: string): t is FormTrigger => t.startsWith('form.');
+
 const TRIGGERS: { type: Trigger['type']; label: string }[] = [
   { type: 'contact.created', label: 'Contato novo' },
   { type: 'lead.created', label: 'Lead novo' },
@@ -58,6 +62,13 @@ const TRIGGERS: { type: Trigger['type']; label: string }[] = [
   { type: 'deal.inactive', label: 'Negócio parado há alguns dias (follow-up)' },
   { type: 'message.received', label: 'Mensagem de WhatsApp recebida' },
   { type: 'birthday', label: 'Aniversário do contato' },
+  { type: 'form.lead_created', label: 'Formulário: lead criado (informou o contato)' },
+  { type: 'form.answered', label: 'Formulário: respondeu mais uma pergunta' },
+  { type: 'form.qualified', label: 'Formulário: lead qualificado' },
+  { type: 'form.not_qualified', label: 'Formulário: não qualificado' },
+  { type: 'form.completed', label: 'Formulário: concluiu' },
+  { type: 'form.scheduled', label: 'Formulário: agendou reunião' },
+  { type: 'form.abandoned', label: 'Formulário: parou no meio' },
 ];
 const ACTIONS: { type: Action['type']; label: string }[] = [
   { type: 'send_whatsapp', label: 'Enviar WhatsApp' },
@@ -266,7 +277,8 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
   const { data: pipelines } = usePipelines();
   const { data: tags } = useTags();
   const allStages = (pipelines ?? []).flatMap((p) => p.stages.map((s) => ({ ...s, pipeline: p.name, pipelineId: p.id })));
-  const isDeal = d.trigger.type.startsWith('deal.');
+  const isDeal = d.trigger.type.startsWith('deal.') || isFormTrigger(d.trigger.type);
+  const forms = useLoad(() => api<{ items: { id: string; name: string }[] }>('GET', '/api/v1/forms').then((r) => r.items).catch(() => []), []);
 
   const setAction = (i: number, a: Action) => setD({ ...d, actions: d.actions.map((x, j) => (j === i ? a : x)) });
   const move = (i: number, by: number) => {
@@ -305,8 +317,8 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
           <Select label="Acontecimento" value={d.trigger.type}
             onChange={(e) => {
               const t = e.target.value as Trigger['type'];
-              const trigger: Trigger = t === 'birthday' ? { type: t, time: '09:00' } : t === 'deal.inactive' ? { type: t, days: 3 } : t === 'deal.stage_changed' ? { type: t, stageId: null } : { type: t } as Trigger;
-              setD({ ...d, trigger, actions: t.startsWith('deal.') ? d.actions : d.actions.filter((a) => a.type !== 'move_stage') });
+              const trigger: Trigger = t === 'birthday' ? { type: t, time: '09:00' } : t === 'deal.inactive' ? { type: t, days: 3 } : t === 'deal.stage_changed' ? { type: t, stageId: null } : isFormTrigger(t) ? { type: t, formId: null } : { type: t } as Trigger;
+              setD({ ...d, trigger, actions: t.startsWith('deal.') || isFormTrigger(t) ? d.actions : d.actions.filter((a) => a.type !== 'move_stage') });
             }}>
             {TRIGGERS.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}
           </Select>
@@ -314,6 +326,13 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
             <Select label="Etapa de destino" value={d.trigger.stageId ?? ''} onChange={(e) => setD({ ...d, trigger: { type: 'deal.stage_changed', stageId: e.target.value || null } })}>
               <option value="">Qualquer etapa</option>
               {allStages.map((s) => <option key={s.id} value={s.id}>{s.pipeline} › {s.name}</option>)}
+            </Select>
+          ) : null}
+          {isFormTrigger(d.trigger.type) ? (
+            <Select label="Formulário" value={(d.trigger as { formId?: string | null }).formId ?? ''}
+              onChange={(e) => setD({ ...d, trigger: { type: d.trigger.type as FormTrigger, formId: e.target.value || null } })}>
+              <option value="">Qualquer formulário</option>
+              {(forms.data ?? []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
             </Select>
           ) : null}
           {d.trigger.type === 'birthday' ? (

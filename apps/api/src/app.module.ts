@@ -72,6 +72,8 @@ import { LeadFormsService } from './integrations/lead-forms.service.js';
 import { FormsController, FormsPublicController } from './forms/forms.controller.js';
 import { FormsPublicService } from './forms/forms-public.service.js';
 import { FormsService } from './forms/forms.service.js';
+import { FormsCrmService } from './forms/forms-crm.service.js';
+import { FormsCalendlyService } from './forms/forms-calendly.service.js';
 import {
   ActivitiesController, CatalogController, ContactsController, DashboardController, DealsController, ImportsController,
   LeadsController, OrganizationsController, PipelinesController, PrivacyController, RecordsController,
@@ -119,6 +121,8 @@ export class AppModule {
         LeadFormsService,
         FormsPublicService,
         FormsService,
+        FormsCalendlyService,
+        FormsCrmService,
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: APP_FILTER, useClass: ProblemFilter },
       ],
