@@ -148,6 +148,9 @@ begin
   values (p_tenant, (select id from qual_form_responses where tenant_id = p_tenant limit 1), 'lead.created');
   insert into calendly_bookings (tenant_id, form_id, event_uri, status)
   values (p_tenant, (select id from qual_forms where tenant_id = p_tenant limit 1), 'https://api.calendly.com/scheduled_events/' || p_tenant::text, 'active');
+  insert into qual_form_deliveries (tenant_id, form_id, response_id, kind, target_id, target_name, event, url, payload)
+  values (p_tenant, (select id from qual_forms where tenant_id = p_tenant limit 1), (select id from qual_form_responses where tenant_id = p_tenant limit 1),
+          'webhook', 'w_1', 'n8n', 'lead.created', 'https://n8n.exemplo.test/webhook/x', '{"event": "lead.created"}');
   insert into qual_form_daily (tenant_id, form_id, day, views, starts)
   values (p_tenant, (select id from qual_forms where tenant_id = p_tenant limit 1), current_date, 3, 1);
   insert into lead_form_responses (tenant_id, form_id, response_key, contact_id)

@@ -10,6 +10,17 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+### Formulários do CRM, entrega 4: rastreamento, API de Conversões e webhooks (10 dez 2026)
+
+- Editor › **Rastreamento** (vale no formulário publicado): ID do Pixel do Meta, nomes dos eventos (Lead, LeadQualificado, CompleteRegistration, Schedule, início opcional), Google Tag Manager, GA4, Google Ads (rótulos de Lead e Qualificado), TikTok e código livre no `<head>`, com a lista dos eventos do dataLayer.
+- Aba **Integrações** (`GET/PUT /api/v1/forms/{id}/integrations`, salva na hora):
+  - **API de Conversões do Meta**: token opcional guardado cifrado (nunca volta para a tela nem para a página), código de evento de teste. PageView com o mesmo ID do pixel (uma tentativa na hora; se falhar, vai para a fila), Lead, Lead qualificado, Concluiu e Agendou com o `event_id` igual ao do navegador (sem contar duas vezes), e-mail, telefone, nome, sobrenome, estado e país em SHA-256, IP, navegador, fbp, fbc e external_id.
+  - **Webhooks** (n8n, Make, Zapier, outro), até 10: nome, endereço, eventos (`response.started`, `lead.created`, `lead.updated`, `lead.qualified`, `response.completed`, `meeting.scheduled`, `lead.abandoned`), cabeçalhos de autenticação com o valor cifrado, ativo/pausado, "Enviar teste" (última resposta real ou de exemplo). Mesmo payload do WTA Forms.
+  - Fila de envios (`qual_form_deliveries`, migração 0045, só acrescenta): enviado logo depois de gravar a resposta, em ordem dentro da mesma resposta; erro tenta de novo em 1, 5, 30, 120 e 360 minutos (até 6 tentativas; erro 4xx desiste), pelo despachante; vários servidores não repetem o mesmo envio. Webhooks só para endereços públicos, sem seguir redirecionamento, 15 s de limite.
+  - **Histórico de envios** com filtro, detalhes (endereço sem token, dados enviados, resposta) e **Reenviar**; exemplo dos dados enviados.
+- O token do Calendly e o da API de Conversões ficam no mesmo cofre do formulário; trocar um não apaga o outro.
+- Testes de banco (isolamento, fila do despachante) e de API (PageView, Lead com hash e mesmo ID, lead.updated em ordem, sem duplicar no Meta, erro 500 → nova tentativa → Reenviar, despachante, enviar teste, segredos fora da tela e da página pública, permissão e outra empresa) e ponta a ponta (abas Rastreamento e Integrações com acessibilidade).
+
 ### Formulários do CRM, entrega 3: painel de edição (10 dez 2026)
 
 - Tela do formulário com abas **Editar formulário**, **Destino no CRM**, **Compartilhar** (nome, final do link, link curto, parâmetros do Meta, incorporação) e **Respostas**; menu Mais com duplicar, exportar a configuração (JSON, sem tokens e webhooks), descartar alterações não publicadas, tirar do ar e arquivar.
@@ -43,7 +54,7 @@ Plano aprovado em 10/12/2026 (8 entregas; documento "Formulários nativos no CRM
 - Endereço dos formulários: roteador `crmwta-formularios` no Traefik (rótulos da API) e reescrita na API (o que não começa com `/api` vira a página). Link curto `/{link}` e `/f/{link}` para manter os links já divulgados quando `forms.wtatech.com.br` apontar para o CRM.
 - Menu **Formulários**: lista, "Importar do WTA Forms" (.json), novo a partir do modelo, publicar/publicar alterações, pausar, tirar do ar, arquivar, links (final, link curto, parâmetros do Meta, incorporação), pré-visualização do rascunho e respostas com os 8 filtros. Configurações › Formulários com as duas partes (do CRM e externos). Limite `max_forms` no plano (vazio = sem limite).
 - Testes: API (importação sem segredos, rascunho/publicado, página, peças, respostas parciais, ordem dos eventos, link curto, pausa, limite do plano) e ponta a ponta (importar, publicar, responder no navegador com acessibilidade, resposta parcial no CRM).
-- Ainda não: contato e negócio no CRM, etiquetas, automações e Calendly → Agenda (entrega 2); webhooks e API de Conversões (entrega 4); painel de edição (entrega 3).
+- Ainda não: contato e negócio no CRM, etiquetas, automações e Calendly → Agenda (entrega 2); painel de edição (entrega 3).
 
 ### Formulário que envia a resposta aos poucos: sem contato, negócio ou nota repetidos (10 dez 2026)
 

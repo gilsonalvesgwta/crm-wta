@@ -17,6 +17,7 @@ import { PageHeader } from '@/components/ui/misc';
 import { CopyLink, FormStatus, linkButton } from '@/components/forms/bits';
 import { CrmDestination } from '@/components/forms/crm-destination';
 import { FormEditor } from '@/components/forms/editor/editor';
+import { FormIntegrations } from '@/components/forms/integrations';
 import Link from 'next/link';
 
 const PAGE = 50;
@@ -144,7 +145,7 @@ function ResponsesPanel({ formId }: { formId: string }) {
   );
 }
 
-const PAGE_TABS = [['editar', 'Editar formulário'], ['destino', 'Destino no CRM'], ['compartilhar', 'Compartilhar'], ['respostas', 'Respostas']] as const;
+const PAGE_TABS = [['editar', 'Editar formulário'], ['destino', 'Destino no CRM'], ['integracoes', 'Integrações'], ['compartilhar', 'Compartilhar'], ['respostas', 'Respostas']] as const;
 type PageTab = (typeof PAGE_TABS)[number][0];
 
 export default function FormPage({ params }: { params: Promise<{ id: string }> }) {
@@ -236,8 +237,9 @@ export default function FormPage({ params }: { params: Promise<{ id: string }> }
             className={`-mb-px h-10 border-b-2 px-3 text-sm font-medium ${tab === k ? 'border-primary text-ink' : 'border-transparent text-muted hover:text-ink'}`}>{l}</button>
         ))}
       </div>
-      {tab === 'editar' ? <FormEditor key={`${f.id}-${editorKey}`} form={f} onSaved={(x) => form.setData(x)} flushRef={flush} /> : null}
+      {tab === 'editar' ? <FormEditor key={`${f.id}-${editorKey}`} form={f} onSaved={(x) => form.setData(x)} flushRef={flush} onIntegrations={() => { void flush.current?.(); setTab('integracoes'); }} /> : null}
       {tab === 'destino' ? <CrmDestination key={f.id} form={f} onSaved={(x) => form.setData(x)} /> : null}
+      {tab === 'integracoes' ? <FormIntegrations key={f.id} form={f} /> : null}
       {tab === 'compartilhar' ? <LinksPanel form={f} onSaved={(x) => form.setData(x)} /> : null}
       {tab === 'respostas' ? <ResponsesPanel formId={f.id} /> : null}
       <Confirm open={discard} title="Descartar as alterações não publicadas?" confirmLabel="Descartar"

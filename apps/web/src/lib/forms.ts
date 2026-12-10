@@ -49,3 +49,17 @@ export const RESPONSE_FILTERS: { key: string; label: string }[] = [
 
 /** Parâmetros prontos para os anúncios do Meta (Gerenciador de Anúncios › Parâmetros de URL). */
 export const META_URL_PARAMS = 'utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&utm_term={{adset.name}}&utm_id={{campaign.id}}&ad_id={{ad.id}}';
+
+/** Aba Integrações (apps/api/src/forms/forms-hooks.service.ts). Valores dos cabeçalhos e o token nunca voltam. */
+export type FormWebhook = {
+  id: string; name: string; url: string; events: string[]; active: boolean;
+  headers: { key: string; hasValue?: boolean; value?: string }[];
+};
+export type FormIntegrations = {
+  metaTestCode: string | null; capiConfigured: boolean; pixelId: string | null; draftPixelId: string | null;
+  webhooks: FormWebhook[]; events: Record<string, string>; defaultEvents: string[];
+};
+export type FormDelivery = {
+  id: string; kind: 'webhook' | 'capi'; targetName: string; event: string; status: 'pending' | 'success' | 'failed'; attempts: number;
+  lastCode: number | null; lastError: string | null; createdAt: string; updatedAt: string; nextAttemptAt: string | null; responseId: string | null; name: string | null;
+};

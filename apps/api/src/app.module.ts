@@ -74,6 +74,7 @@ import { FormsPublicService } from './forms/forms-public.service.js';
 import { FormsService } from './forms/forms.service.js';
 import { FormsCrmService } from './forms/forms-crm.service.js';
 import { FormsCalendlyService } from './forms/forms-calendly.service.js';
+import { FormsHooksService } from './forms/forms-hooks.service.js';
 import {
   ActivitiesController, CatalogController, ContactsController, DashboardController, DealsController, ImportsController,
   LeadsController, OrganizationsController, PipelinesController, PrivacyController, RecordsController,
@@ -123,6 +124,7 @@ export class AppModule {
         FormsService,
         FormsCalendlyService,
         FormsCrmService,
+        FormsHooksService,
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: APP_FILTER, useClass: ProblemFilter },
       ],
