@@ -1100,7 +1100,7 @@ describe('formulários do CRM: agenda do CRM e lembrete antes do compromisso', (
   test('automação "antes do compromisso" com data e hora na mensagem', async () => {
     const v = appointmentVars({ title: 'Consultoria', starts_at: new Date('2026-12-11T17:30:00Z'), location: 'https://meet.test/x' }, 'America/Sao_Paulo');
     assert.equal(v.compromisso_hora, '14:30');
-    assert.match(v.compromisso_data, /sexta-feira, 11\/12/);
+    assert.match(v.compromisso_data ?? "", /sexta-feira, 11\/12/);
     const tag = (await q1(`insert into tags (tenant_id, name) values ($1, 'Lembrete enviado') returning id`, [f.tenantA]))[0].id;
     const rule = await admin.post('/api/v1/automations', {
       name: 'Lembrete', active: true, trigger: { type: 'activity.before', minutes: 20160, activityType: 'meeting' }, filters: {},
