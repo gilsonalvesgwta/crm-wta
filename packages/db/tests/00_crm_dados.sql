@@ -130,6 +130,8 @@ begin
   values (p_tenant, 'meta', t.id(p_tenant, 28), current_date - 1, current_date - 1, 15000);
   insert into ad_spend (tenant_id, platform, description, first_day, last_day, amount_cents, created_by)
   values (p_tenant, 'google', 'Pesquisa', current_date - 7, current_date - 1, 70000, p_member);
+  insert into ad_insights (tenant_id, ad_account_id, day, ad_id, ad_name, campaign_name, spend_cents, impressions, clicks)
+  values (p_tenant, t.id(p_tenant, 28), current_date - 1, '120200000001', 'P2-A', 'Dezembro', 15000, 4000, 80);
 
   -- KPIs: etiqueta de lead e um registro fora da conta.
   insert into kpi_settings (tenant_id, lead_tag_ids) values (p_tenant, array[t.id(p_tenant, 14)]);

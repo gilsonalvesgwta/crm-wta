@@ -104,6 +104,61 @@ export class AdsService {
     return { ...r, amountCents: Number(r.amountCents) };
   }
 
+  // ---- Por anúncio ---------------------------------------------------------------------
+
+  /**
+   * KPIs por anúncio da Meta no período (dias no fuso da empresa): investimento, impressões
+   * e cliques importados; leads (contatos cujo primeiro contato veio do anúncio, pelo ad_id
+   * ou pelo nome do anúncio no utm_content); qualificados e agendados dos formulários do CRM;
+   * vendas (negócios ganhos de quem veio do anúncio). Os custos saem desses números.
+   */
+  async byAd(actor: Actor, from: string, to: string) {
+    AdsService.assertCompanyView(actor);
+    return this.db.app(tenantCtx(actor), async (q) => {
+      const rows = (await q.query<Record<string, string | null>>(
+        `with tz as (select timezone as z from tenants where id = app.tenant_id()),
+         lim as (select ($1::date)::timestamp at time zone (select z from tz) as t0, ($2::date + 1)::timestamp at time zone (select z from tz) as t1),
+         names as (select distinct on (ad_name) ad_name, ad_id from ad_insights where ad_name is not null order by ad_name, day desc),
+         info as (select distinct on (ad_id) ad_id, ad_name, adset_name, campaign_name from ad_insights order by ad_id, day desc),
+         ins as (select ad_id, sum(spend_cents) as spend, sum(impressions) as impressions, sum(clicks) as clicks
+                   from ad_insights where day between $1::date and $2::date group by ad_id),
+         ft as (select distinct on (t.contact_id) t.contact_id, t.occurred_at,
+                       coalesce(nullif(t.click_ids->>'ad_id', ''), (select n.ad_id from names n where n.ad_name = t.content)) as ad_id
+                  from attribution_touches t order by t.contact_id, t.occurred_at, t.id),
+         lds as (select ft.ad_id, count(*) as n from ft join contacts c on c.id = ft.contact_id
+                    where ft.ad_id is not null and c.anonymized_at is null and c.deleted_at is null
+                      and ft.occurred_at >= (select t0 from lim) and ft.occurred_at < (select t1 from lim)
+                      and not exists (select 1 from kpi_exclusions x where x.kind = 'contact' and x.record_id = ft.contact_id)
+                    group by 1),
+         resp as (select coalesce(nullif(r.tracking->>'ad_id', ''), (select n.ad_id from names n where n.ad_name = r.tracking->>'utm_content')) as ad_id,
+                         r.is_lead, r.is_qualified, r.scheduled_at
+                    from qual_form_responses r where r.created_at >= (select t0 from lim) and r.created_at < (select t1 from lim)),
+         fq as (select ad_id, count(*) filter (where is_lead and is_qualified) as qualified, count(*) filter (where scheduled_at is not null) as scheduled
+                  from resp where ad_id is not null group by 1),
+         won as (select ft.ad_id, count(*) as n, sum(d.value_cents) as revenue from deals d
+                   join ft on ft.contact_id = coalesce(d.contact_id, (select l.contact_id from leads l where l.id = d.lead_id))
+                  where d.status = 'won' and d.closed_at >= (select t0 from lim) and d.closed_at < (select t1 from lim) and ft.ad_id is not null
+                    and not exists (select 1 from kpi_exclusions x where x.kind = 'deal' and x.record_id = d.id)
+                  group by 1),
+         keys as (select ad_id from ins union select ad_id from lds union select ad_id from fq union select ad_id from won)
+         select k.ad_id as "adId", i.ad_name as "adName", i.adset_name as "adsetName", i.campaign_name as "campaignName",
+                coalesce(s.spend, 0)::text as "spendCents", coalesce(s.impressions, 0)::text as impressions, coalesce(s.clicks, 0)::text as clicks,
+                coalesce(l.n, 0)::text as leads, coalesce(f.qualified, 0)::text as qualified, coalesce(f.scheduled, 0)::text as scheduled,
+                coalesce(w.n, 0)::text as sales, coalesce(w.revenue, 0)::text as "revenueCents"
+           from keys k left join info i on i.ad_id = k.ad_id left join ins s on s.ad_id = k.ad_id left join lds l on l.ad_id = k.ad_id
+           left join fq f on f.ad_id = k.ad_id left join won w on w.ad_id = k.ad_id
+          order by coalesce(s.spend, 0) desc, coalesce(l.n, 0) desc limit 300`, [from, to])).rows;
+      const items = rows.map((r) => ({
+        adId: r.adId, adName: r.adName, adsetName: r.adsetName, campaignName: r.campaignName,
+        spendCents: Number(r.spendCents), impressions: Number(r.impressions), clicks: Number(r.clicks), leads: Number(r.leads),
+        qualified: Number(r.qualified), scheduled: Number(r.scheduled), sales: Number(r.sales), revenueCents: Number(r.revenueCents),
+      }));
+      const accounts = (await q.query<{ n: number; synced: Date | null }>(
+        `select count(*)::int as n, max(ads_synced_at) as synced from ad_accounts where platform = 'meta'`)).rows[0]!;
+      return { from, to, accounts: accounts.n, adsSyncedAt: accounts.synced, items };
+    });
+  }
+
   // ---- Contas da Meta Ads ------------------------------------------------------------
 
   async accounts(actor: Actor) {
@@ -171,9 +226,9 @@ export class AdsService {
    */
   private async sync(tenantId: string, accountId: string): Promise<void> {
     const ctx = { tenantId, userId: null };
-    const a = await this.db.app(ctx, async (q) => (await q.query<{ id: string; external_id: string; secret: Buffer; last_sync_at: Date | null; tz: string }>(
-      `select a.id, a.external_id, a.secret, a.last_sync_at, t.timezone as tz from ad_accounts a join tenants t on t.id = a.tenant_id where a.id = $1`,
-      [accountId])).rows[0]);
+    const a = await this.db.app(ctx, async (q) => (await q.query(
+      `select a.id, a.external_id, a.secret, a.last_sync_at, a.ads_synced_at, t.timezone as tz from ad_accounts a join tenants t on t.id = a.tenant_id where a.id = $1`,
+      [accountId])).rows[0] as { id: string; external_id: string; secret: Buffer; last_sync_at: Date | null; ads_synced_at: Date | null; tz: string } | undefined);
     if (!a) return;
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: a.tz }).format(new Date());
     const since = new Intl.DateTimeFormat('en-CA', { timeZone: a.tz }).format(new Date(Date.now() - (a.last_sync_at ? 7 : 90) * 86_400_000));
@@ -192,11 +247,41 @@ export class AdsService {
         await q.query(
           `update ad_accounts set status = 'connected', last_error = null, last_sync_at = now(), sync_after = now() + interval '${SYNC_EVERY}' where id = $1`, [a.id]);
       });
+      await this.syncAds(ctx, a, today);
     } catch (err) {
       const msg = err instanceof MetaError ? err.message : 'Falha ao importar o gasto da Meta.';
       this.log.warn(`importação de anúncios (${a.id}): ${msg}`);
       await this.db.app(ctx, (q) => q.query(
         `update ad_accounts set status = 'error', last_error = $2, sync_after = now() + interval '1 hour' where id = $1`, [a.id, msg.slice(0, 1000)]));
+    }
+  }
+
+  /**
+   * Gasto por anúncio e por dia (KPIs por anúncio): na primeira vez, 90 dias; depois, os
+   * últimos 7. Falha aqui não atrapalha o gasto da conta (só fica no registro).
+   */
+  private async syncAds(ctx: { tenantId: string; userId: null }, a: { id: string; external_id: string; secret: Buffer; ads_synced_at: Date | null; tz: string }, today: string) {
+    const since = new Intl.DateTimeFormat('en-CA', { timeZone: a.tz }).format(new Date(Date.now() - (a.ads_synced_at ? 7 : 90) * 86_400_000));
+    try {
+      const rows = await this.meta.adInsightsByDay(a.external_id, this.open(a.id, a.secret), since, today);
+      await this.db.app(ctx, async (q) => {
+        await q.query('delete from ad_insights where ad_account_id = $1 and day between $2::date and $3::date', [a.id, since, today]);
+        for (const r of rows) {
+          if (r.spend <= 0 && r.impressions <= 0) continue;
+          const t = (v: string | null) => (v ? v.slice(0, 400) : null);
+          await q.query(
+            `insert into ad_insights (tenant_id, ad_account_id, day, ad_id, ad_name, adset_id, adset_name, campaign_id, campaign_name, spend_cents, impressions, clicks)
+             values (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+             on conflict (ad_account_id, day, ad_id) do update set ad_name = excluded.ad_name, adset_id = excluded.adset_id, adset_name = excluded.adset_name,
+               campaign_id = excluded.campaign_id, campaign_name = excluded.campaign_name, spend_cents = excluded.spend_cents,
+               impressions = excluded.impressions, clicks = excluded.clicks`,
+            [a.id, r.day, r.adId, t(r.adName), r.adsetId?.slice(0, 30) ?? null, t(r.adsetName), r.campaignId?.slice(0, 30) ?? null, t(r.campaignName),
+              Math.round(r.spend * 100), Math.round(r.impressions), Math.round(r.clicks)]);
+        }
+        await q.query('update ad_accounts set ads_synced_at = now() where id = $1', [a.id]);
+      });
+    } catch (err) {
+      this.log.warn(`gasto por anúncio (${a.id}): ${err instanceof MetaError ? err.message : String(err)}`);
     }
   }
 

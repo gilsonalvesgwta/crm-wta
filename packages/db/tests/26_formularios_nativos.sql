@@ -98,3 +98,12 @@ select app.automation_scan_schedules();
 reset role;
 select t.ok((select count(*) from automation_runs where rule_id = t.id(t.a(), 63)) = 2, 'remarcada: avisa de novo para o novo horário');
 update activities set status = 'canceled' where id = t.id(t.a(), 62);
+
+-- Entrega 7: gasto por anúncio.
+set role crm_app;
+select t.ctx(t.a(), t.ua());
+select t.ok((select count(*) from ad_insights) = 1, 'a empresa vê o próprio gasto por anúncio');
+select t.throws($$insert into ad_insights (tenant_id, ad_account_id, day, ad_id) values (t.a(), t.id(t.a(), 28), current_date, 'abc')$$, '23514', 'id do anúncio só com números');
+select t.throws($$insert into ad_insights (tenant_id, ad_account_id, day, ad_id) values (t.b(), t.id(t.b(), 28), current_date, '1')$$, '42501', 'não grava gasto de outra empresa');
+select t.ctx(null, null);
+reset role;

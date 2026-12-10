@@ -4,6 +4,7 @@ import { CalendarCheck, Copy, Download, Gauge, HandCoins, Megaphone, Receipt, Ta
 import { api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { money, moneyInput, parseMoney } from '@/lib/crm';
+import { AdsByAdPanel } from './ads-by-ad';
 import { Card } from './operation-dashboard';
 import { AdSpendPanel, PLATFORM_NAME, fmtDay } from './ad-spend';
 import { FunnelDialog, KpiDetailsDialog, METRIC_NAME, type KpiFunnel, type KpiMetric } from './kpi-check';
@@ -367,6 +368,8 @@ export function KpiDashboard() {
       </Panel>
 
       {k.funnel?.manualProspecting ? <ProspectingPanel funnelId={k.funnel.id} from={k.period.from} to={k.period.to} onChange={() => void data.reload()} /> : null}
+
+      {!k.funnel || k.funnel.receivesAdSpend ? <AdsByAdPanel from={k.period.from} to={k.period.to} /> : null}
 
       {!k.funnel || k.funnel.receivesAdSpend ? <AdSpendPanel from={k.period.from} to={k.period.to} onChange={() => void data.reload()} /> : (
         <p className="rounded-[10px] border border-line bg-surface p-4 text-[13px] text-muted">

@@ -225,6 +225,8 @@ export class FakeMeta {
   readonly refreshed: string[] = [];
   /** Gasto da conta de anúncios falsa, por dia (AAAA-MM-DD → valor na moeda da conta). */
   readonly adSpend = new Map<string, number>();
+  /** Gasto por anúncio e por dia (insights com level=ad), como a Meta devolve. */
+  readonly adRows: Record<string, string>[] = [];
   /** Instagram: quem fez cada comentário (para a resposta privada devolver o IGSID). */
   readonly commenters = new Map<string, string>();
   /** Instagram: quem segue a conta. */
@@ -291,6 +293,10 @@ export class FakeMeta {
           if (!edge) return send(200, { id, name: 'Anúncios Empresa Teste', currency: 'BRL', account_status: 1 });
           if (edge === 'insights') {
             const r = JSON.parse(u.searchParams.get('time_range') ?? '{}') as { since: string; until: string };
+            if (u.searchParams.get('level') === 'ad') {
+              const data = this.adRows.filter((x) => x.date_start! >= r.since && x.date_start! <= r.until).map((x) => ({ ...x, date_stop: x.date_start }));
+              return send(200, { data, paging: { cursors: { before: 'a', after: 'b' } } });
+            }
             const data = [...this.adSpend].filter(([d]) => d >= r.since && d <= r.until).sort()
               .map(([d, v]) => ({ spend: v.toFixed(2), date_start: d, date_stop: d, account_id: id!.slice(4) }));
             return send(200, { data, paging: { cursors: { before: 'a', after: 'b' } } });
