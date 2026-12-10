@@ -105,7 +105,7 @@ export class FormsHooksService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.pub.onEvents((e) => this.onEvents(e));
+    this.pub.onEvents(async (e) => { await this.emitFor(e); });
     this.pub.onPageView((v) => this.pageView(v));
   }
 
@@ -172,8 +172,8 @@ export class FormsHooksService implements OnModuleInit {
     return { url: this.capiUrl(pixel), payload: JSON.parse(JSON.stringify(payload)), name };
   }
 
-  /** Eventos da resposta → envios na fila (webhooks do formulário e API de Conversões), enviados em seguida. */
-  private async onEvents(e: FormEvents) {
+  /** Eventos da resposta → envios na fila (webhooks do formulário e API de Conversões), enviados em seguida. Devolve quantos. */
+  async emitFor(e: FormEvents): Promise<number> {
     const ids = await this.db.app(this.ctx(e.tenantId), async (q) => {
       const form = await this.loadForm(q, e.formId);
       if (!form) return [];
@@ -197,6 +197,7 @@ export class FormsHooksService implements OnModuleInit {
       return out;
     });
     if (ids.length) this.kick(e.tenantId, e.responseId, ids);
+    return ids.length;
   }
 
   private async enqueue(q: Q, d: { form_id: string; response_id: string | null; kind: string; target_id: string | null; target_name: string; event: string; url: string; payload: any }) {

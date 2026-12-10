@@ -33,7 +33,31 @@ export type QualResponse = {
   id: string; status: 'in_progress' | 'completed'; name: string | null; email: string | null; phone: string | null; phoneE164: string | null;
   state: string | null; score: number; classification: string | null; isLead: boolean; isQualified: boolean; lastQuestion: string | null;
   scheduledAt: string | null; createdAt: string; updatedAt: string; completedAt: string | null; contactId: string | null; dealId: string | null;
-  utmContent: string | null; utmCampaign: string | null;
+  utmContent: string | null; utmCampaign: string | null; progress?: number;
+};
+
+/** Uma resposta aberta (detalhe). */
+export type QualResponseDetail = {
+  id: string; status: 'in_progress' | 'completed'; name: string | null; email: string | null; phone: string | null; phoneE164: string | null; state: string | null;
+  score: number; classification: string | null; isLead: boolean; isQualified: boolean;
+  createdAt: string; updatedAt: string; leadAt: string | null; qualifiedAt: string | null; completedAt: string | null; scheduledAt: string | null; abandonedAt: string | null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  meeting: any; ending: string | null; tracking: Record<string, string>; device: { device: string | null; os: string | null; browser: string | null; ip: string | null };
+  contactId: string | null; dealId: string | null; dealTitle: string | null;
+  qa: { id: string; key: string; title: string; type: string; answered: boolean; answer: string; extra: string; points: number | null; visited: boolean }[];
+  events: { type: string; at: string }[];
+  deliveries: { id: string; kind: string; targetName: string; event: string; status: 'pending' | 'success' | 'failed'; attempts: number; lastCode: number | null; lastError: string | null; createdAt: string }[];
+};
+
+export type DimRow = { value: string; starts: number; leads: number; qualified: number; completed: number; scheduled: number };
+export type FormAnalytics = {
+  from: string; to: string;
+  totals: { views: number; starts: number; leads: number; qualified: number; completed: number; scheduled: number; avgScore: number };
+  series: { day: string; views: number; starts: number; leads: number; qualified: number; scheduled: number }[];
+  funnel: { id: string; title: string; type: string; reached: number; answered: number }[];
+  distribution: { id: string; title: string; options: { label: string; count: number }[] }[];
+  dimensions: Record<string, DimRow[]>;
+  classes: Record<string, number>;
 };
 
 export const RESPONSE_FILTERS: { key: string; label: string }[] = [

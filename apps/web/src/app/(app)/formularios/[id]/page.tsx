@@ -1,16 +1,15 @@
 'use client';
 import { use, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Archive, ExternalLink, MoreHorizontal, Pause, Play, RotateCcw, Upload } from 'lucide-react';
+import { Archive, ExternalLink, MoreHorizontal, Pause, Play, Upload } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { dateTime } from '@/lib/admin-types';
-import { META_URL_PARAMS, RESPONSE_FILTERS, type QualForm, type QualResponse } from '@/lib/forms';
+import { META_URL_PARAMS, type QualForm } from '@/lib/forms';
 import { Panel } from '@/components/ui/panel';
 import { Field } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Confirm } from '@/components/ui/confirm';
 import { LoadError, Loading } from '@/components/ui/states';
 import { PageHeader } from '@/components/ui/misc';
@@ -18,9 +17,8 @@ import { CopyLink, FormStatus, linkButton } from '@/components/forms/bits';
 import { CrmDestination } from '@/components/forms/crm-destination';
 import { FormEditor } from '@/components/forms/editor/editor';
 import { FormIntegrations } from '@/components/forms/integrations';
-import Link from 'next/link';
-
-const PAGE = 50;
+import { ResponsesPanel } from '@/components/forms/responses';
+import { FormAnalyticsPanel } from '@/components/forms/analytics';
 
 function LinksPanel({ form, onSaved }: { form: QualForm; onSaved: (f: QualForm) => void }) {
   const [name, setName] = useState(form.name);
@@ -84,68 +82,7 @@ function LinksPanel({ form, onSaved }: { form: QualForm; onSaved: (f: QualForm) 
   );
 }
 
-function situation(r: QualResponse) {
-  if (r.scheduledAt) return <Badge tone="ok">Agendou</Badge>;
-  if (r.status === 'completed') return r.isQualified ? <Badge tone="ok">Qualificado</Badge> : <Badge>Não qualificado</Badge>;
-  if (!r.isLead) return <Badge>Sem contato</Badge>;
-  return <Badge tone="warn">Parou no meio</Badge>;
-}
-
-function ResponsesPanel({ formId }: { formId: string }) {
-  const [filter, setFilter] = useState('all');
-  const [limit, setLimit] = useState(PAGE);
-  const list = useLoad(() => api<{ total: number; items: QualResponse[] }>('GET', `/api/v1/forms/${formId}/responses?filter=${filter}&limit=${limit}`), [formId, filter, limit]);
-  return (
-    <Panel title="Respostas" description="Cada resposta é gravada a cada pergunta: quem parou no meio também aparece aqui, com a última pergunta que viu."
-      actions={<Button variant="ghost" onClick={() => void list.reload()}><RotateCcw size={16} aria-hidden />Atualizar</Button>}>
-      <div role="tablist" aria-label="Filtrar respostas" className="mb-3 flex flex-wrap gap-1.5">
-        {RESPONSE_FILTERS.map((x) => (
-          <button key={x.key} type="button" role="tab" aria-selected={filter === x.key} onClick={() => { setFilter(x.key); setLimit(PAGE); }}
-            className={`h-8 rounded-full border px-3 text-[13px] font-medium ${filter === x.key ? 'border-primary bg-primary text-primary-fg' : 'border-line bg-surface text-ink hover:bg-surface-2'}`}>
-            {x.label}
-          </button>
-        ))}
-      </div>
-      {list.error ? <LoadError error={list.error} retry={list.reload} /> : !list.data ? <Loading /> : !list.data.items.length ? (
-        <p className="text-[13px] text-muted">Nenhuma resposta neste filtro.</p>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <p className="text-[13px] text-muted">{list.data.total} resposta(s)</p>
-          <div className="-mx-4 overflow-x-auto px-4">
-            <table className="w-full min-w-[760px] text-left text-[13px]">
-              <thead>
-                <tr className="border-b border-line text-muted">
-                  <th className="py-2 pr-3 font-medium">Quando</th><th className="py-2 pr-3 font-medium">Nome</th><th className="py-2 pr-3 font-medium">WhatsApp</th>
-                  <th className="py-2 pr-3 font-medium">Situação</th><th className="py-2 pr-3 font-medium">Pontos</th><th className="py-2 pr-3 font-medium">Parou em</th>
-                  <th className="py-2 font-medium">Anúncio</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.data.items.map((r) => (
-                  <tr key={r.id} className="border-b border-line last:border-0">
-                    <td className="whitespace-nowrap py-2 pr-3">{dateTime.format(new Date(r.createdAt))}</td>
-                    <td className="py-2 pr-3">
-                      {r.dealId ? <Link href={`/negocios/${r.dealId}`} className="font-medium hover:underline">{r.name || 'Negócio'}</Link>
-                        : r.contactId ? <Link href={`/contatos/${r.contactId}`} className="font-medium hover:underline">{r.name || 'Contato'}</Link> : r.name || '—'}
-                    </td>
-                    <td className="whitespace-nowrap py-2 pr-3">{r.phone || r.email || '—'}</td>
-                    <td className="py-2 pr-3">{situation(r)}</td>
-                    <td className="whitespace-nowrap py-2 pr-3">{r.score}{r.classification ? ` · ${r.classification}` : ''}</td>
-                    <td className="max-w-[220px] truncate py-2 pr-3">{r.status === 'completed' ? 'Concluiu' : r.lastQuestion ?? '—'}</td>
-                    <td className="max-w-[160px] truncate py-2">{r.utmContent || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {list.data.total > list.data.items.length ? <Button variant="secondary" className="self-start" onClick={() => setLimit(limit + PAGE)}>Mostrar mais</Button> : null}
-        </div>
-      )}
-    </Panel>
-  );
-}
-
-const PAGE_TABS = [['editar', 'Editar formulário'], ['destino', 'Destino no CRM'], ['integracoes', 'Integrações'], ['compartilhar', 'Compartilhar'], ['respostas', 'Respostas']] as const;
+const PAGE_TABS = [['editar', 'Editar formulário'], ['destino', 'Destino no CRM'], ['integracoes', 'Integrações'], ['compartilhar', 'Compartilhar'], ['respostas', 'Respostas'], ['analise', 'Análise']] as const;
 type PageTab = (typeof PAGE_TABS)[number][0];
 
 export default function FormPage({ params }: { params: Promise<{ id: string }> }) {
@@ -158,6 +95,7 @@ export default function FormPage({ params }: { params: Promise<{ id: string }> }
   const [archive, setArchive] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [tab, setTab] = useState<PageTab>('editar');
+  const [utm, setUtm] = useState<string | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const flush = useRef<(() => Promise<void>) | null>(null);
 
@@ -241,7 +179,8 @@ export default function FormPage({ params }: { params: Promise<{ id: string }> }
       {tab === 'destino' ? <CrmDestination key={f.id} form={f} onSaved={(x) => form.setData(x)} /> : null}
       {tab === 'integracoes' ? <FormIntegrations key={f.id} form={f} /> : null}
       {tab === 'compartilhar' ? <LinksPanel form={f} onSaved={(x) => form.setData(x)} /> : null}
-      {tab === 'respostas' ? <ResponsesPanel formId={f.id} /> : null}
+      {tab === 'respostas' ? <ResponsesPanel formId={f.id} utm={utm} onClearUtm={() => setUtm(null)} /> : null}
+      {tab === 'analise' ? <FormAnalyticsPanel formId={f.id} onLeads={(x) => { setUtm(x); setTab('respostas'); }} /> : null}
       <Confirm open={discard} title="Descartar as alterações não publicadas?" confirmLabel="Descartar"
         onConfirm={() => { setDiscard(false); void act('discard', 'discard', 'O rascunho voltou a ficar igual à versão publicada.'); }}
         onCancel={() => setDiscard(false)}>
