@@ -10,6 +10,8 @@ Atualizado em 9 de novembro de 2026.
 
 ## Concluído, com teste
 
+- E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
+
 ### Formulários do CRM, entrega 5: respostas e análise (10 dez 2026)
 
 - Aba **Respostas**: busca por nome, WhatsApp ou e-mail, período (no fuso da empresa), filtro pelo anúncio, contagem em cada filtro, barra de progresso e "Parou em", **Exportar planilha** (CSV com ponto e vírgula, abre no Excel, com os mesmos filtros, todas as perguntas e os dados de rastreamento; texto que começaria fórmula vai protegido).

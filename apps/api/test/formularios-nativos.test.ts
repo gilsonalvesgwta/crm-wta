@@ -621,6 +621,9 @@ describe('formulários do CRM: destino no CRM', () => {
     const acts = async () => q1(`select id, type, status, starts_at, owner_membership_id, contact_id, deal_id, reminder_minutes from activities where contact_id = $1 and type = 'meeting'`, [contactId]);
     let ac = await acts();
     assert.equal(ac.length, 1, 'compromisso criado');
+    const emails = await q1('select email, is_primary from contact_emails where contact_id = $1', [contactId]);
+    assert.deepEqual(emails.map((x: any) => [x.email, x.is_primary]), [['maria@cliente.test', true]], 'e-mail do Calendly entra no contato como principal');
+    assert.equal((await q1('select email from qual_form_responses where id = $1', [id]))[0].email, 'maria@cliente.test');
     assert.equal(new Date(ac[0].starts_at).toISOString(), start);
     assert.equal(ac[0].owner_membership_id, adminMember);
     assert.equal(ac[0].deal_id, dealId);
