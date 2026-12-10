@@ -185,7 +185,7 @@ function History({ formId }: { formId: string }) {
             <tbody>
               {list.data.items.map((d) => (
                 <tr key={d.id} className="border-t border-line">
-                  <td className="py-2 pr-3 whitespace-nowrap">{dateTime(d.createdAt)}</td>
+                  <td className="py-2 pr-3 whitespace-nowrap">{dateTime.format(new Date(d.createdAt))}</td>
                   <td className="py-2 pr-3">{d.targetName}</td>
                   <td className="py-2 pr-3 font-mono text-[12px]">{d.event}</td>
                   <td className="py-2 pr-3">{d.name ?? '—'}</td>
@@ -207,7 +207,7 @@ function History({ formId }: { formId: string }) {
               <dt className="text-muted">Destino</dt><dd className="break-all font-mono text-[12px]">{open.url}</dd>
               <dt className="text-muted">Situação</dt>
               <dd>{open.status === 'success' ? 'Enviado' : open.status === 'failed' ? 'Falhou' : 'Na fila'} · {open.attempts} tentativa(s) · HTTP {open.lastCode ?? '—'}</dd>
-              {open.nextAttemptAt ? <><dt className="text-muted">Próxima tentativa</dt><dd>{dateTime(open.nextAttemptAt)}</dd></> : null}
+              {open.nextAttemptAt ? <><dt className="text-muted">Próxima tentativa</dt><dd>{dateTime.format(new Date(open.nextAttemptAt))}</dd></> : null}
               {open.headers?.length ? <><dt className="text-muted">Cabeçalhos</dt><dd className="font-mono text-[12px]">{open.headers.join(', ')}</dd></> : null}
               {open.lastError ? <><dt className="text-muted">Erro</dt><dd>{open.lastError}</dd></> : null}
               {open.lastBody ? <><dt className="text-muted">Resposta</dt><dd className="break-all font-mono text-[12px]">{String(open.lastBody).slice(0, 500)}</dd></> : null}
