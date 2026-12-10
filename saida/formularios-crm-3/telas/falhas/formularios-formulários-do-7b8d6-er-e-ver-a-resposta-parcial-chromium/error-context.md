@@ -12,15 +12,11 @@
 # Error details
 
 ```
-Error: expect(received).toEqual(expected) // deep equality
+Test timeout of 120000ms exceeded.
+```
 
-- Expected  - 1
-+ Received  + 3
-
-- Array []
-+ Array [
-+   "target-size: input[aria-label=\"Opção 1\"], input[aria-label=\"Opção 2\"], input[aria-label=\"Opção 3\"], input[aria-label=\"Opção 4\"], input[aria-label=\"Opção 5\"]",
-+ ]
+```
+Error: page.evaluate: Target page, context or browser has been closed
 ```
 
 # Page snapshot
@@ -98,295 +94,183 @@ Error: expect(received).toEqual(expected) // deep equality
             - generic [ref=e118]:
               - generic [ref=e119]:
                 - tablist "Partes do formulário" [ref=e120]:
-                  - tab "Perguntas" [selected] [ref=e121]
+                  - tab "Perguntas" [ref=e121]
                   - tab "Qualificação" [ref=e122]
                   - tab "Telas finais" [ref=e123]
-                  - tab "Design" [ref=e124]
+                  - tab "Design" [active] [selected] [ref=e124]
                 - status [ref=e125]: Rascunho salvo
               - generic [ref=e126]:
-                - navigation "Perguntas do formulário" [ref=e127]:
-                  - generic [ref=e128]: Abertura
-                  - button "Sua estratégia personalizada para construir patrimônio com consórcio" [ref=e129]
-                  - generic [ref=e130]: Perguntas (9)
-                  - list [ref=e131]:
-                    - listitem [ref=e132]:
-                      - button "1. Para começar, como podemos falar com você? Dados de contato" [ref=e133]:
-                        - generic [ref=e141]:
-                          - generic [ref=e142]: 1. Para começar, como podemos falar com você?
-                          - generic [ref=e143]: Dados de contato
-                    - listitem [ref=e144]:
-                      - button "2. Qual é o seu principal objetivo hoje? Escolha única Pontos" [ref=e145]:
-                        - generic [ref=e153]:
-                          - generic [ref=e154]: 2. Qual é o seu principal objetivo hoje?
-                          - generic [ref=e155]:
-                            - text: Escolha única
-                            - generic [ref=e156]: Pontos
-                    - listitem [ref=e157]:
-                      - button "3. Em quanto tempo pretende começar? Escolha única Pontos" [ref=e158]:
-                        - generic [ref=e166]:
-                          - generic [ref=e167]: 3. Em quanto tempo pretende começar?
-                          - generic [ref=e168]:
-                            - text: Escolha única
-                            - generic [ref=e169]: Pontos
-                    - listitem [ref=e170]:
-                      - button "4. Qual valor de patrimônio você quer construir? Escolha única Pontos" [ref=e171]:
-                        - generic [ref=e179]:
-                          - generic [ref=e180]: 4. Qual valor de patrimônio você quer construir?
-                          - generic [ref=e181]:
-                            - text: Escolha única
-                            - generic [ref=e182]: Pontos
-                    - listitem [ref=e183]:
-                      - button "5. Qual parcela mensal caberia no seu planejamento? Escolha única Pontos" [ref=e184]:
-                        - generic [ref=e192]:
-                          - generic [ref=e193]: 5. Qual parcela mensal caberia no seu planejamento?
-                          - generic [ref=e194]:
-                            - text: Escolha única
-                            - generic [ref=e195]: Pontos
-                    - listitem [ref=e196]:
-                      - button "6. Você tem algum valor guardado que poderia usar para acelerar seu plano? Escolha única Pontos" [ref=e197]:
-                        - generic [ref=e205]:
-                          - generic [ref=e206]: 6. Você tem algum valor guardado que poderia usar para acelerar seu plano?
-                          - generic [ref=e207]:
-                            - text: Escolha única
-                            - generic [ref=e208]: Pontos
-                    - listitem [ref=e209]:
-                      - button "7. Você já teve consórcio? Escolha única Pontos" [ref=e210]:
-                        - generic [ref=e218]:
-                          - generic [ref=e219]: 7. Você já teve consórcio?
-                          - generic [ref=e220]:
-                            - text: Escolha única
-                            - generic [ref=e221]: Pontos
-                    - listitem [ref=e222]:
-                      - button "8. Em qual estado você mora? Estado (UF)" [ref=e223]:
-                        - generic [ref=e231]:
-                          - generic [ref=e232]: 8. Em qual estado você mora?
-                          - generic [ref=e233]: Estado (UF)
-                    - listitem [ref=e234]:
-                      - button "9. Quem decide junto com você? Escolha única Pontos" [ref=e235]:
-                        - generic [ref=e243]:
-                          - generic [ref=e244]: 9. Quem decide junto com você?
-                          - generic [ref=e245]:
-                            - text: Escolha única
-                            - generic [ref=e246]: Pontos
-                  - button "Adicionar pergunta" [ref=e247]
-                - generic [ref=e250]:
-                  - generic [ref=e251]:
-                    - generic [ref=e252]:
-                      - generic [ref=e253]: Pergunta 2
-                      - button "Escolha única · trocar tipo" [ref=e254]
-                      - button "Mover para cima" [ref=e255]
-                      - button "Mover para baixo" [ref=e258]
-                      - button "Duplicar pergunta" [ref=e261]
-                      - button "Excluir pergunta" [ref=e265]
-                    - generic [ref=e269]:
-                      - generic [ref=e270]: Pergunta
-                      - textbox "Pergunta" [active] [ref=e272]: Qual é o seu principal objetivo hoje?
-                    - generic [ref=e273]:
-                      - generic [ref=e274]: Texto de apoio (opcional)
-                      - textbox "Texto de apoio (opcional)" [ref=e276]:
-                        - /placeholder: Explicação curta abaixo da pergunta
-                    - generic [ref=e277]:
-                      - generic [ref=e278]: Opções de resposta
-                      - generic [ref=e280]:
-                        - generic: Texto
-                        - generic [ref=e283]: Pontos
-                        - generic "Número usado em regras do tipo maior que" [ref=e284]: Valor
-                      - list [ref=e286]:
-                        - listitem [ref=e287]:
-                          - generic [ref=e295]: A
-                          - textbox "Opção 1" [ref=e296]: Comprar meu imóvel e sair do aluguel
-                          - spinbutton "Pontos da opção 1" [ref=e297]: "10"
-                          - textbox "Valor da opção 1" [ref=e298]:
-                            - /placeholder: —
-                          - button "Remover opção 1" [ref=e299]
-                        - listitem [ref=e303]:
-                          - generic [ref=e311]: B
-                          - textbox "Opção 2" [ref=e312]: Ter renda de aluguel / me aposentar com imóveis
-                          - spinbutton "Pontos da opção 2" [ref=e313]: "10"
-                          - textbox "Valor da opção 2" [ref=e314]:
-                            - /placeholder: —
-                          - button "Remover opção 2" [ref=e315]
-                        - listitem [ref=e319]:
-                          - generic [ref=e327]: C
-                          - textbox "Opção 3" [ref=e328]: Multiplicar o patrimônio que eu já possuo
-                          - spinbutton "Pontos da opção 3" [ref=e329]: "10"
-                          - textbox "Valor da opção 3" [ref=e330]:
-                            - /placeholder: —
-                          - button "Remover opção 3" [ref=e331]
-                        - listitem [ref=e335]:
-                          - generic [ref=e343]: D
-                          - textbox "Opção 4" [ref=e344]: Ter uma estratégia para investir um capital que está parado
-                          - spinbutton "Pontos da opção 4" [ref=e345]: "10"
-                          - textbox "Valor da opção 4" [ref=e346]:
-                            - /placeholder: —
-                          - button "Remover opção 4" [ref=e347]
-                        - listitem [ref=e351]:
-                          - generic [ref=e359]: E
-                          - textbox "Opção 5" [ref=e360]: Levantar capital com os imóveis que já possuo
-                          - spinbutton "Pontos da opção 5" [ref=e361]: "10"
-                          - textbox "Valor da opção 5" [ref=e362]:
-                            - /placeholder: —
-                          - button "Remover opção 5" [ref=e363]
-                      - generic [ref=e367]:
-                        - button "Adicionar opção" [ref=e368]
-                        - button "Colar várias de uma vez" [ref=e370]
-                        - generic [ref=e371]: Enter cria nova opção
-                  - generic [ref=e372]:
-                    - heading "Configurações" [level=3] [ref=e374]
-                    - generic [ref=e375]:
-                      - checkbox "Resposta obrigatória" [checked] [ref=e376]
-                      - generic [ref=e377]: Resposta obrigatória
-                    - generic [ref=e379]:
-                      - 'checkbox "Campo de texto extra na mesma tela Ex.: \"Em uma frase, o que você quer conquistar?\" Com ele ativo, a pergunta pede clique em Continuar." [ref=e380]'
-                      - generic [ref=e381]:
-                        - generic [ref=e382]: Campo de texto extra na mesma tela
-                        - generic [ref=e383]: "Ex.: \"Em uma frase, o que você quer conquistar?\" Com ele ativo, a pergunta pede clique em Continuar."
-                    - generic [ref=e384]:
-                      - generic [ref=e385]:
-                        - generic [ref=e386]: Nome do campo no CRM / webhook
-                        - generic [ref=e387]: A resposta chega como answers.objetivo. Use só letras, números e _.
-                      - textbox "Nome do campo no CRM / webhook" [ref=e388]: objetivo
-                  - generic [ref=e389]:
-                    - heading "Lógica condicional" [level=3] [ref=e391]
-                    - generic [ref=e396]:
-                      - generic [ref=e397]:
-                        - text: Próxima pergunta conforme a resposta
-                        - paragraph [ref=e398]: Escolha para onde cada resposta leva. “Próxima pergunta” segue a ordem normal.
-                      - generic [ref=e399]:
-                        - generic [ref=e400]: → Comprar meu imóvel e sair do aluguel
-                        - combobox "Destino da resposta Comprar meu imóvel e sair do aluguel" [ref=e401]:
-                          - option "— Próxima pergunta (padrão) —" [selected]
-                          - option "1. Para começar, como podemos falar com você?"
-                          - option "3. Em quanto tempo pretende começar?"
-                          - option "4. Qual valor de patrimônio você quer construir?"
-                          - option "5. Qual parcela mensal caberia no seu planejamento?"
-                          - option "6. Você tem algum valor guardado que poderia usar para acelerar"
-                          - option "7. Você já teve consórcio?"
-                          - option "8. Em qual estado você mora?"
-                          - option "9. Quem decide junto com você?"
-                          - 'option "🏁 Tela final: Agendamento (qualificado)"'
-                          - 'option "🏁 Tela final: Não qualificado"'
-                          - option "🏁 Encerrar (tela final pelas regras)"
-                      - generic [ref=e402]:
-                        - generic [ref=e403]: → Ter renda de aluguel / me aposentar com imóveis
-                        - combobox "Destino da resposta Ter renda de aluguel / me aposentar com imóveis" [ref=e404]:
-                          - option "— Próxima pergunta (padrão) —" [selected]
-                          - option "1. Para começar, como podemos falar com você?"
-                          - option "3. Em quanto tempo pretende começar?"
-                          - option "4. Qual valor de patrimônio você quer construir?"
-                          - option "5. Qual parcela mensal caberia no seu planejamento?"
-                          - option "6. Você tem algum valor guardado que poderia usar para acelerar"
-                          - option "7. Você já teve consórcio?"
-                          - option "8. Em qual estado você mora?"
-                          - option "9. Quem decide junto com você?"
-                          - 'option "🏁 Tela final: Agendamento (qualificado)"'
-                          - 'option "🏁 Tela final: Não qualificado"'
-                          - option "🏁 Encerrar (tela final pelas regras)"
-                      - generic [ref=e405]:
-                        - generic [ref=e406]: → Multiplicar o patrimônio que eu já possuo
-                        - combobox "Destino da resposta Multiplicar o patrimônio que eu já possuo" [ref=e407]:
-                          - option "— Próxima pergunta (padrão) —" [selected]
-                          - option "1. Para começar, como podemos falar com você?"
-                          - option "3. Em quanto tempo pretende começar?"
-                          - option "4. Qual valor de patrimônio você quer construir?"
-                          - option "5. Qual parcela mensal caberia no seu planejamento?"
-                          - option "6. Você tem algum valor guardado que poderia usar para acelerar"
-                          - option "7. Você já teve consórcio?"
-                          - option "8. Em qual estado você mora?"
-                          - option "9. Quem decide junto com você?"
-                          - 'option "🏁 Tela final: Agendamento (qualificado)"'
-                          - 'option "🏁 Tela final: Não qualificado"'
-                          - option "🏁 Encerrar (tela final pelas regras)"
-                      - generic [ref=e408]:
-                        - generic [ref=e409]: → Ter uma estratégia para investir um capital que está parado
-                        - combobox "Destino da resposta Ter uma estratégia para investir um capital que está parado" [ref=e410]:
-                          - option "— Próxima pergunta (padrão) —" [selected]
-                          - option "1. Para começar, como podemos falar com você?"
-                          - option "3. Em quanto tempo pretende começar?"
-                          - option "4. Qual valor de patrimônio você quer construir?"
-                          - option "5. Qual parcela mensal caberia no seu planejamento?"
-                          - option "6. Você tem algum valor guardado que poderia usar para acelerar"
-                          - option "7. Você já teve consórcio?"
-                          - option "8. Em qual estado você mora?"
-                          - option "9. Quem decide junto com você?"
-                          - 'option "🏁 Tela final: Agendamento (qualificado)"'
-                          - 'option "🏁 Tela final: Não qualificado"'
-                          - option "🏁 Encerrar (tela final pelas regras)"
-                      - generic [ref=e411]:
-                        - generic [ref=e412]: → Levantar capital com os imóveis que já possuo
-                        - combobox "Destino da resposta Levantar capital com os imóveis que já possuo" [ref=e413]:
-                          - option "— Próxima pergunta (padrão) —" [selected]
-                          - option "1. Para começar, como podemos falar com você?"
-                          - option "3. Em quanto tempo pretende começar?"
-                          - option "4. Qual valor de patrimônio você quer construir?"
-                          - option "5. Qual parcela mensal caberia no seu planejamento?"
-                          - option "6. Você tem algum valor guardado que poderia usar para acelerar"
-                          - option "7. Você já teve consórcio?"
-                          - option "8. Em qual estado você mora?"
-                          - option "9. Quem decide junto com você?"
-                          - 'option "🏁 Tela final: Agendamento (qualificado)"'
-                          - 'option "🏁 Tela final: Não qualificado"'
-                          - option "🏁 Encerrar (tela final pelas regras)"
-                    - generic [ref=e414]:
-                      - generic [ref=e415]:
-                        - text: Regras avançadas de salto
-                        - paragraph [ref=e416]: Combine respostas de várias perguntas. A primeira regra verdadeira decide para onde ir.
-                      - generic [ref=e417]:
-                        - button "Nova regra" [ref=e418]
-                        - generic [ref=e420]:
-                          - text: "Caso nenhuma valha:"
-                          - combobox "Caso nenhuma valha:" [ref=e421]:
-                            - option "— Próxima pergunta (padrão) —" [selected]
-                            - option "1. Para começar, como podemos falar com você?"
-                            - option "3. Em quanto tempo pretende começar?"
-                            - option "4. Qual valor de patrimônio você quer construir?"
-                            - option "5. Qual parcela mensal caberia no seu planejamento?"
-                            - option "6. Você tem algum valor guardado que poderia usar para acelerar"
-                            - option "7. Você já teve consórcio?"
-                            - option "8. Em qual estado você mora?"
-                            - option "9. Quem decide junto com você?"
-                            - 'option "🏁 Tela final: Agendamento (qualificado)"'
-                            - 'option "🏁 Tela final: Não qualificado"'
-                            - option "🏁 Encerrar (tela final pelas regras)"
-                    - generic [ref=e422]:
-                      - generic [ref=e423]:
-                        - text: Exibir esta pergunta somente se…
-                        - paragraph [ref=e424]: Se a condição não for atendida, a pergunta é pulada.
-                      - generic [ref=e425]:
-                        - checkbox "Ativar exibição condicional" [ref=e426]
-                        - text: Ativar exibição condicional
-            - region "Pré-visualização ao vivo" [ref=e427]:
-              - generic [ref=e428]:
-                - generic [ref=e429]: Pré-visualização ao vivo
-                - radiogroup "Tamanho da tela" [ref=e430]:
-                  - radio "Computador" [checked] [ref=e431]
-                  - radio "Celular" [ref=e434]
-                - button "Recarregar a pré-visualização" [ref=e437]
-              - iframe [ref=e444]:
+                - generic [ref=e127]:
+                  - heading "Estilos prontos" [level=3] [ref=e129]
+                  - generic [ref=e130]:
+                    - button "Noite dourada" [pressed] [ref=e131]
+                    - button "Royal" [ref=e136]
+                    - button "Oceano" [ref=e141]
+                    - button "Floresta" [ref=e146]
+                    - button "Claro" [ref=e151]
+                    - button "Rosé" [ref=e156]
+                - generic [ref=e161]:
+                  - heading "Cores e tipografia" [level=3] [ref=e163]
+                  - generic [ref=e164]:
+                    - generic [ref=e165]:
+                      - generic [ref=e166]: Destaque (botões)
+                      - generic [ref=e168]:
+                        - textbox "Destaque (botões)" [ref=e169] [cursor=pointer]: "#c9a45c"
+                        - textbox "Destaque (botões) (código)" [ref=e170]: "#C9A45C"
+                    - generic [ref=e171]:
+                      - generic [ref=e172]: Fundo
+                      - generic [ref=e174]:
+                        - textbox "Fundo" [ref=e175] [cursor=pointer]: "#0e1116"
+                        - textbox "Fundo (código)" [ref=e176]: "#0E1116"
+                    - generic [ref=e177]:
+                      - generic [ref=e178]: Texto
+                      - generic [ref=e180]:
+                        - textbox "Texto" [ref=e181] [cursor=pointer]: "#f4f1ea"
+                        - textbox "Texto (código)" [ref=e182]: "#F4F1EA"
+                  - generic [ref=e183]:
+                    - generic [ref=e184]:
+                      - generic [ref=e185]: Fonte dos títulos
+                      - combobox "Fonte dos títulos" [ref=e187]:
+                        - option "Plus Jakarta Sans"
+                        - option "Inter"
+                        - option "Manrope"
+                        - option "DM Sans"
+                        - option "Outfit"
+                        - option "Sora"
+                        - option "Poppins"
+                        - option "Montserrat"
+                        - option "Lato"
+                        - option "Nunito"
+                        - option "Fraunces" [selected]
+                        - option "Playfair Display"
+                        - option "Lora"
+                        - option "Cormorant Garamond"
+                        - option "DM Serif Display"
+                        - option "Libre Baskerville"
+                    - generic [ref=e188]:
+                      - generic [ref=e189]: Fonte do texto
+                      - combobox "Fonte do texto" [ref=e191]:
+                        - option "Plus Jakarta Sans" [selected]
+                        - option "Inter"
+                        - option "Manrope"
+                        - option "DM Sans"
+                        - option "Outfit"
+                        - option "Sora"
+                        - option "Poppins"
+                        - option "Montserrat"
+                        - option "Lato"
+                        - option "Nunito"
+                        - option "Fraunces"
+                        - option "Playfair Display"
+                        - option "Lora"
+                        - option "Cormorant Garamond"
+                        - option "DM Serif Display"
+                        - option "Libre Baskerville"
+                  - generic [ref=e192]:
+                    - generic [ref=e193]: "Arredondamento dos cantos: 14px"
+                    - 'slider "Arredondamento dos cantos: 14px" [ref=e195]': "14"
+                  - generic [ref=e196]:
+                    - generic [ref=e197]: Alinhamento
+                    - radiogroup "Alinhamento" [ref=e198]:
+                      - radio "Esquerda" [checked] [ref=e199]
+                      - radio "Centralizado" [ref=e200]
+                - generic [ref=e201]:
+                  - heading "Imagens" [level=3] [ref=e203]
+                  - generic [ref=e204]:
+                    - generic [ref=e205]:
+                      - generic [ref=e206]: Imagem de fundo
+                      - generic [ref=e207]: Foto larga (1920×1080). Fica atrás de todas as telas, com uma camada escura por cima.
+                    - generic [ref=e208]:
+                      - textbox "Imagem de fundo" [ref=e209]:
+                        - /placeholder: https://… ou envie um arquivo
+                      - 'button "Enviar arquivo: Imagem de fundo" [ref=e210]'
+                      - button "Enviar" [ref=e211]
+                  - generic [ref=e215]:
+                    - generic [ref=e216]: Logotipo (canto superior)
+                    - generic [ref=e218]:
+                      - textbox "Logotipo (canto superior)" [ref=e219]:
+                        - /placeholder: https://… ou envie um arquivo
+                      - 'button "Enviar arquivo: Logotipo (canto superior)" [ref=e220]'
+                      - button "Enviar" [ref=e221]
+                - generic [ref=e225]:
+                  - heading "Experiência" [level=3] [ref=e227]
+                  - generic [ref=e228]:
+                    - generic [ref=e229]: Indicador de progresso
+                    - radiogroup [ref=e230]:
+                      - radio "Etapa X de N" [checked] [ref=e231]
+                      - radio "Só barra" [ref=e232]
+                      - radio "Nenhum" [ref=e233]
+                  - generic [ref=e234]:
+                    - generic [ref=e235]:
+                      - generic [ref=e236]: Texto do progresso
+                      - generic [ref=e237]: "{x} = etapa atual, {n} = total"
+                    - textbox "Texto do progresso" [ref=e238]:
+                      - /placeholder: "Etapa {x} de {n}"
+                      - text: "Etapa {x} de {n}"
+                  - generic [ref=e239]:
+                    - checkbox "Avançar sozinho ao clicar na resposta Escolha única, estado, avaliação e NPS" [checked] [ref=e240]
+                    - generic [ref=e241]:
+                      - generic [ref=e242]: Avançar sozinho ao clicar na resposta
+                      - generic [ref=e243]: Escolha única, estado, avaliação e NPS
+                  - generic [ref=e244]:
+                    - checkbox "Permitir voltar para a pergunta anterior" [checked] [ref=e245]
+                    - generic [ref=e246]: Permitir voltar para a pergunta anterior
+                  - generic [ref=e248]:
+                    - checkbox "Continuar de onde parou Se a pessoa fechar e voltar no mesmo aparelho, retoma a pergunta onde estava" [checked] [ref=e249]
+                    - generic [ref=e250]:
+                      - generic [ref=e251]: Continuar de onde parou
+                      - generic [ref=e252]: Se a pessoa fechar e voltar no mesmo aparelho, retoma a pergunta onde estava
+                  - generic [ref=e253]:
+                    - checkbox "Mostrar a dica \"pressione Enter\" no computador" [checked] [ref=e254]
+                    - generic [ref=e255]: Mostrar a dica "pressione Enter" no computador
+                  - generic [ref=e257]:
+                    - generic [ref=e258]:
+                      - generic [ref=e259]: Botão padrão
+                      - textbox "Botão padrão" [ref=e261]:
+                        - /placeholder: Continuar
+                        - text: Continuar
+                    - generic [ref=e262]:
+                      - generic [ref=e263]: Mensagem de resposta obrigatória
+                      - textbox "Mensagem de resposta obrigatória" [ref=e265]: Responda para continuar
+                - generic [ref=e266]:
+                  - heading "Compartilhamento (Facebook, WhatsApp)" [level=3] [ref=e268]
+                  - generic [ref=e269]:
+                    - generic [ref=e270]:
+                      - generic [ref=e271]: Título da página
+                      - generic [ref=e272]: Aparece na aba do navegador e na prévia do link.
+                    - textbox "Título da página" [ref=e273]: Sua estratégia patrimonial com consórcio — Rhus dos consórcios
+                  - generic [ref=e274]:
+                    - generic [ref=e275]: Descrição
+                    - textbox "Descrição" [ref=e277]: Responda em 2 minutos e agende uma conversa individual com o Rhus.
+                  - generic [ref=e278]:
+                    - generic [ref=e279]: Imagem de prévia (1200×630)
+                    - generic [ref=e281]:
+                      - textbox "Imagem de prévia (1200×630)" [ref=e282]:
+                        - /placeholder: https://… ou envie um arquivo
+                      - 'button "Enviar arquivo: Imagem de prévia (1200×630)" [ref=e283]'
+                      - button "Enviar" [ref=e284]
+                - generic [ref=e288]:
+                  - heading "Status" [level=3] [ref=e290]
+                  - generic [ref=e291]:
+                    - checkbox "Pausar formulário (não aceitar respostas) Vale quando publicar. Também dá para pausar pelo botão no topo." [ref=e292]
+                    - generic [ref=e293]:
+                      - generic [ref=e294]: Pausar formulário (não aceitar respostas)
+                      - generic [ref=e295]: Vale quando publicar. Também dá para pausar pelo botão no topo.
+            - region "Pré-visualização ao vivo" [ref=e296]:
+              - generic [ref=e297]:
+                - generic [ref=e298]: Pré-visualização ao vivo
+                - radiogroup "Tamanho da tela" [ref=e299]:
+                  - radio "Computador" [checked] [ref=e300]
+                  - radio "Celular" [ref=e303]
+                - button "Recarregar a pré-visualização" [ref=e306]
+              - iframe [ref=e313]:
                 - main [ref=f1e3]:
-                  - generic:
-                    - button "Voltar" [ref=f1e6] [cursor=pointer]
-                    - generic [ref=f1e9]: Etapa 2 de 9
-                  - generic [ref=f1e11]:
-                    - heading "Qual é o seu principal objetivo hoje?" [level=1] [ref=f1e13]
-                    - radiogroup "Qual é o seu principal objetivo hoje?" [ref=f1e15]:
-                      - radio "A Comprar meu imóvel e sair do aluguel" [ref=f1e16] [cursor=pointer]:
-                        - generic [ref=f1e17]: A
-                        - generic [ref=f1e18]: Comprar meu imóvel e sair do aluguel
-                      - radio "B Ter renda de aluguel / me aposentar com imóveis" [ref=f1e22] [cursor=pointer]:
-                        - generic [ref=f1e23]: B
-                        - generic [ref=f1e24]: Ter renda de aluguel / me aposentar com imóveis
-                      - radio "C Multiplicar o patrimônio que eu já possuo" [ref=f1e28] [cursor=pointer]:
-                        - generic [ref=f1e29]: C
-                        - generic [ref=f1e30]: Multiplicar o patrimônio que eu já possuo
-                      - radio "D Ter uma estratégia para investir um capital que está parado" [ref=f1e34] [cursor=pointer]:
-                        - generic [ref=f1e35]: D
-                        - generic [ref=f1e36]: Ter uma estratégia para investir um capital que está parado
-                      - radio "E Levantar capital com os imóveis que já possuo" [ref=f1e40] [cursor=pointer]:
-                        - generic [ref=f1e41]: E
-                        - generic [ref=f1e42]: Levantar capital com os imóveis que já possuo
-                  - generic [ref=f1e46]: PRÉ-VISUALIZAÇÃO
-              - paragraph [ref=e445]: Rascunho, sem gravar respostas e sem disparar eventos. Publique para valer no link.
+                  - generic [ref=f1e8]:
+                    - heading "Escolha o melhor horário para a sua estratégia personalizada" [level=1] [ref=f1e9]
+                    - paragraph [ref=f1e10]: Seu perfil é ideal para a consultoria. Escolha abaixo o dia e o horário.
+                    - iframe [ref=f1e12]
+                  - generic [ref=f1e13]: PRÉ-VISUALIZAÇÃO
+              - paragraph [ref=e314]: Rascunho, sem gravar respostas e sem disparar eventos. Publique para valer no link.
 ```
 
 # Test source
@@ -456,10 +340,10 @@ Error: expect(received).toEqual(expected) // deep equality
   62 | export async function expectAccessible(page: Page): Promise<void> {
   63 |   // Painéis que ainda carregam mudam a página no meio da análise.
   64 |   await page.waitForLoadState('networkidle').catch(() => undefined);
-  65 |   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+> 65 |   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+     |                                                                                                    ^ Error: page.evaluate: Target page, context or browser has been closed
   66 |   const serious = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-> 67 |   expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
-     |                                                                                               ^ Error: expect(received).toEqual(expected) // deep equality
+  67 |   expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
   68 | }
   69 | 
   70 | export async function login(page: Page, email: string, password: string): Promise<void> {
