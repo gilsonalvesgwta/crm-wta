@@ -48,6 +48,22 @@ export class GoogleController {
     }), b));
   }
 
+  /** Credencial do Google da empresa (projeto no Google Cloud): só quem administra as integrações. */
+  @Require('integrations:admin', 'tenant')
+  @Put('credential')
+  setCredential(@CurrentActor() a: Actor, @Body() b: unknown) {
+    return this.svc.setCredential(a, parse(z.object({
+      clientId: z.string().trim().max(300).regex(/^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$/, { message: 'Cole o "ID do cliente" (termina em .apps.googleusercontent.com).' }),
+      clientSecret: z.string().trim().max(500).nullable().optional(),
+    }), b));
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Delete('credential')
+  removeCredential(@CurrentActor() a: Actor) {
+    return this.svc.removeCredential(a);
+  }
+
   @Require('integrations:admin', 'tenant')
   @Put('contacts')
   setContacts(@CurrentActor() a: Actor, @Body() b: unknown) {

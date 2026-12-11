@@ -35,6 +35,7 @@ function fake(): Promise<string> {
       g.calls.push(`${req.method} ${p}`);
       if (p === '/token') {
         const b = body();
+        if (b.client_id !== '123-abc.apps.googleusercontent.com' || b.client_secret !== 'segredo-do-cliente') return send(401, { error: 'invalid_client' });
         if (b.grant_type === 'authorization_code') {
           if (b.code === 'code-cal') return send(200, { access_token: 'acc-cal', refresh_token: 'ref-cal', expires_in: 3600, scope: CAL_SCOPES });
           if (b.code === 'code-con') return send(200, { access_token: 'acc-con', refresh_token: 'ref-con', expires_in: 3600, scope: CON_SCOPES });
@@ -89,6 +90,7 @@ let f: Fixture;
 let app: NestFastifyApplication;
 let admin: Browser;
 let sales: Browser;
+let adminB: Browser;
 let ip = 0;
 
 async function login(email: string, mfa: boolean): Promise<Browser> {
@@ -108,6 +110,7 @@ async function connect(b: Browser, purpose: 'calendar' | 'contacts', code: strin
   const url = new URL(r.body.url);
   assert.equal(url.origin + url.pathname, `${base}/auth`);
   assert.equal(url.searchParams.get('access_type'), 'offline');
+  assert.equal(url.searchParams.get('client_id'), '123-abc.apps.googleusercontent.com', 'credencial da empresa');
   const back = await b.raw(`/api/v1/google/callback?code=${code}&state=${encodeURIComponent(url.searchParams.get('state')!)}`);
   assert.equal(back.status, 302);
   return String(back.headers.location);
@@ -118,11 +121,13 @@ const q1 = async (sql: string, params: unknown[] = []) => (await f.admin.query<a
 before(async () => {
   f = await createDatabase();
   base = await fake();
-  ({ app } = await startApi(f, { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'segredo', GOOGLE_BASE_URL: base }));
+  ({ app } = await startApi(f, { GOOGLE_BASE_URL: base }));
   await createUser(f, 'admin@a.test', [{ tenant: f.tenantA, role: 'admin' }]);
   await createUser(f, 'vendas@a.test', [{ tenant: f.tenantA, role: 'sales' }]);
+  await createUser(f, 'admin@b.test', [{ tenant: f.tenantB, role: 'admin' }]);
   admin = await login('admin@a.test', true);
   sales = await login('vendas@a.test', false);
+  adminB = await login('admin@b.test', true);
 });
 
 after(async () => {
@@ -134,6 +139,25 @@ after(async () => {
 test('telefones para comparar com o Google', () => {
   assert.deepEqual(phoneKeys('+5548999990001'), ['5548999990001', '554899990001']);
   assert.deepEqual(phoneKeys('(48) 99999-0001'), ['5548999990001', '554899990001']);
+});
+
+test('credencial do Google de cada empresa: cifrada, só dela, só administrador', async () => {
+  const st0 = (await admin.get('/api/v1/google')).body;
+  assert.equal(st0.configured, false, 'sem credencial da empresa, sem integração');
+  assert.equal((await admin.post('/api/v1/google/connect', { purpose: 'calendar' })).status, 409);
+  assert.equal((await sales.req('PUT', '/api/v1/google/credential', { clientId: '123-abc.apps.googleusercontent.com', clientSecret: 'segredo' })).status, 403);
+  assert.equal((await admin.req('PUT', '/api/v1/google/credential', { clientId: 'qualquer-coisa', clientSecret: 'segredo' })).status, 422);
+  assert.equal((await admin.req('PUT', '/api/v1/google/credential', { clientId: '123-abc.apps.googleusercontent.com' })).status, 422, 'primeira vez precisa da chave');
+  const r = await admin.req('PUT', '/api/v1/google/credential', { clientId: '123-abc.apps.googleusercontent.com', clientSecret: 'segredo-do-cliente' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.configured, true);
+  assert.equal(r.body.credential.clientId, '123-abc.apps.googleusercontent.com');
+  assert.ok(!JSON.stringify(r.body).includes('segredo-do-cliente'), 'a chave não volta');
+  const row = (await q1('select client_secret from google_settings where tenant_id = $1', [f.tenantA]))[0];
+  assert.ok(!row.client_secret.toString('latin1').includes('segredo-do-cliente'), 'chave guardada cifrada');
+  assert.equal((await admin.req('PUT', '/api/v1/google/credential', { clientId: '123-abc.apps.googleusercontent.com', clientSecret: null })).status, 200, 'sem chave: mantém a guardada');
+  assert.equal((await adminB.get('/api/v1/google')).body.configured, false, 'a outra empresa não usa a credencial desta');
+  assert.equal((await adminB.post('/api/v1/google/connect', { purpose: 'calendar' })).status, 409);
 });
 
 test('Google Agenda: conecta, envia compromissos do CRM e traz os eventos do Google', async () => {

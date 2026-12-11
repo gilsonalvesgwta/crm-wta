@@ -120,7 +120,6 @@ Decisão do responsável em 13 de outubro de 2026: a stack é a do editor web do
 | `BACKUP_HORA` | Não (padrão `03:30`) | Horário da cópia automática |
 | `EVOLUTION_URL` | Para o WhatsApp | Endereço da Evolution API, sem barra no final |
 | `EVOLUTION_CHAVE` | Para o WhatsApp | Chave global da Evolution (`AUTHENTICATION_API_KEY` da stack dela) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Para Google Agenda/Contatos | Credencial OAuth (Aplicativo da Web) do projeto no Google Cloud, com o endereço de retorno `https://<DOMINIO>/api/v1/google/callback` e as APIs Google Calendar e People ligadas |
 | `DOMINIO_FORMULARIOS` | Não (padrão `f.wtatech.com.br`) | Endereço dos formulários do CRM (continua funcionando) |
 | `DOMINIO_FORMULARIOS_PRINCIPAL` | Não (padrão `forms.wtatech.com.br`) | Endereço principal dos formulários: os links do CRM usam este (ver abaixo) |
 | `ENDERECO_DO_CRM_PARA_EVOLUTION` | Não | Só se a Evolution não alcançar `https://<DOMINIO>`; por exemplo `http://crmwta_api:3001`, quando as duas estão na mesma rede |

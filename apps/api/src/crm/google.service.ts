@@ -7,7 +7,7 @@ import { CONFIG, type Config } from '../config.js';
 import { SecretBox } from '../domain/secrets.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
-import { GoogleApi, GoogleError } from '../infra/google.js';
+import { GoogleApi, GoogleError, type GoogleCreds } from '../infra/google.js';
 import { ActivitiesService } from './activities.service.js';
 import { actorForMembership } from './system-actor.js';
 
@@ -61,19 +61,59 @@ export class GoogleService {
   // Conexão
   // ---------------------------------------------------------------------------
 
-  private requireConfigured() {
-    if (!this.api.configured) throw new Problem(409, 'A integração com o Google ainda não foi configurada no servidor (GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET).', 'google_not_configured');
+  /** Credencial do Google da empresa (cada empresa usa o próprio projeto no Google Cloud). */
+  private async creds(q: Q): Promise<GoogleCreds | null> {
+    const r = (await q.query<{ client_id: string; client_secret: Buffer; tenant_id: string }>('select tenant_id, client_id, client_secret from google_settings')).rows[0];
+    if (!r) return null;
+    try {
+      return { clientId: r.client_id, clientSecret: this.box.open(r.client_secret, `google-app:${r.tenant_id}`).toString('utf8') };
+    } catch {
+      return null;
+    }
+  }
+
+  private async requireCreds(q: Q): Promise<GoogleCreds> {
+    const c = await this.creds(q);
+    if (!c) throw new Problem(409, 'A empresa ainda não cadastrou a credencial do Google (Configurações › API e n8n › Google).', 'google_not_configured');
+    return c;
+  }
+
+  /** Cadastra (ou troca) a credencial do Google da empresa. Chave em branco mantém a guardada. */
+  async setCredential(actor: Actor, b: { clientId: string; clientSecret?: string | null }) {
+    await this.db.app(tenantCtx(actor), async (q) => {
+      const cur = (await q.query<{ client_secret: Buffer }>('select client_secret from google_settings for update')).rows[0];
+      const secret = b.clientSecret?.trim();
+      if (!secret && !cur) throw Problem.badRequest('Informe a chave secreta.', [{ field: 'clientSecret', message: 'Cole a "Chave secreta do cliente" do Google Cloud.' }]);
+      const sealed = secret ? this.box.seal(Buffer.from(secret, 'utf8'), `google-app:${actor.tenantId}`) : cur!.client_secret;
+      await q.query(
+        `insert into google_settings (tenant_id, client_id, client_secret, updated_by) values (app.tenant_id(), $1, $2, $3)
+         on conflict (tenant_id) do update set client_id = excluded.client_id, client_secret = excluded.client_secret, updated_by = excluded.updated_by`,
+        [b.clientId.trim(), sealed, actor.membershipId]);
+      await audit(q, actor, 'google.credential_updated', 'google_settings', actor.tenantId!, { secret: secret ? 'definida' : 'mantida' });
+    });
+    this.tokens.clear();
+    return this.status(actor);
+  }
+
+  /** Remove a credencial: as contas Google ligadas param até cadastrar outra. */
+  async removeCredential(actor: Actor) {
+    await this.db.app(tenantCtx(actor), async (q) => {
+      await q.query('delete from google_settings');
+      await audit(q, actor, 'google.credential_removed', 'google_settings', actor.tenantId!, {});
+    });
+    this.tokens.clear();
+    return this.status(actor);
   }
 
   /** Endereço de login do Google; o "state" cifrado diz quem pediu e para quê. */
-  start(actor: Actor, purpose: Purpose) {
-    this.requireConfigured();
+  async start(actor: Actor, purpose: Purpose) {
     if (purpose === 'contacts' && actor.permissions.get('integrations:admin') !== 'tenant') {
       throw Problem.forbidden('Só quem administra as integrações liga os contatos da empresa.');
     }
+    const creds = await this.db.app(tenantCtx(actor), (q) => this.requireCreds(q));
     const state = this.box.seal(Buffer.from(JSON.stringify({ t: actor.tenantId, m: actor.membershipId, p: purpose, e: Date.now() + 15 * 60_000, n: randomBytes(8).toString('hex') })), 'google-state')
       .toString('base64url');
-    return { url: this.api.authUrl(state, purpose) };
+    return { url: this.api.authUrl(creds, state, purpose) };
   }
 
   /** Volta do Google: guarda a conexão e devolve para onde levar a pessoa. */
@@ -89,7 +129,9 @@ export class GoogleService {
     if (st.e < Date.now() || st.t !== actor.tenantId || st.m !== actor.membershipId) return back(st.p, false, 'O pedido expirou ou é de outro usuário. Tente de novo.');
     if (q.error || !q.code) return back(st.p, false, q.error === 'access_denied' ? 'Você não autorizou o acesso.' : 'O Google não autorizou.');
     try {
-      const tk = await this.api.exchange(q.code);
+      const creds = await this.db.app(tenantCtx(actor), (db) => this.creds(db));
+      if (!creds) return back(st.p, false, 'A empresa não tem a credencial do Google cadastrada.');
+      const tk = await this.api.exchange(creds, q.code);
       const scopes = tk.scope ?? '';
       const need = st.p === 'calendar' ? 'calendar.events' : 'auth/contacts';
       if (!scopes.includes(need)) return back(st.p, false, 'Marque todas as permissões pedidas na tela do Google.');
@@ -137,7 +179,9 @@ export class GoogleService {
   private async access(c: Conn): Promise<string> {
     const hit = this.tokens.get(c.id);
     if (hit && hit.exp > Date.now() + 60_000) return hit.token;
-    const r = await this.api.refresh(this.open(c.id, c.secret));
+    const creds = await this.db.app({ tenantId: c.tenant_id, userId: null }, (q) => this.creds(q));
+    if (!creds) throw new GoogleError('A empresa não tem mais a credencial do Google cadastrada (Configurações › API e n8n › Google).', 400, 'no_credential');
+    const r = await this.api.refresh(creds, this.open(c.id, c.secret));
     this.tokens.set(c.id, { token: r.access_token, exp: Date.now() + (r.expires_in ?? 3600) * 1000 });
     return r.access_token;
   }
@@ -159,12 +203,14 @@ export class GoogleService {
         `select g.*, u.name as owner_name, (select count(*)::int from google_contact_links l where l.connection_id = g.id) as linked
            from google_connections g join memberships m on m.id = g.membership_id join users u on u.id = m.user_id
           where g.purpose = 'contacts' order by g.contacts_enabled desc, g.updated_at desc limit 1`)).rows[0];
+      const cred = (await q.query<{ client_id: string; updated_at: Date }>('select client_id, updated_at from google_settings')).rows[0];
       const pending = contacts ? (await q.query<{ n: number }>(
         `select count(*)::int as n from contacts c where c.deleted_at is null and c.anonymized_at is null
             and exists (select 1 from contact_phones p where p.contact_id = c.id)
             and not exists (select 1 from google_contact_links l where l.connection_id = $1 and l.contact_id = c.id)`, [contacts.id])).rows[0]!.n : 0;
       return {
-        configured: this.api.configured,
+        configured: !!cred,
+        credential: cred ? { clientId: cred.client_id, updatedAt: cred.updated_at } : null,
         redirectUri: this.api.redirectUri(),
         calendar: this.view(mine),
         contacts: contacts ? { ...this.view(contacts, contacts.linked), pending } : null,
@@ -247,7 +293,6 @@ export class GoogleService {
   // ---------------------------------------------------------------------------
 
   async dispatch(): Promise<number> {
-    if (!this.api.configured) return 0;
     const due = await this.db.dispatch(async (q) =>
       (await q.query<{ tenant_id: string; connection_id: string }>('select tenant_id, connection_id from app.google_sync_due(20)')).rows);
     for (const d of due) await this.syncOne(d.tenant_id, d.connection_id);
