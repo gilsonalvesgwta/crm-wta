@@ -177,6 +177,25 @@ export class FormsResponsesService {
     });
   }
 
+  /**
+   * "Apagar todas as respostas": zera o formulário antes de uma campanha (respostas, linha do
+   * tempo, histórico de envios, visitas e reuniões ligadas). Contatos, negócios e compromissos
+   * do CRM continuam. Pede a palavra APAGAR.
+   */
+  async reset(actor: Actor, id: string, confirm: string) {
+    if (confirm.trim().toUpperCase() !== 'APAGAR') throw Problem.badRequest('Confirme digitando APAGAR.', [{ field: 'confirm', message: 'Digite APAGAR para confirmar.' }]);
+    return this.db.app(tenantCtx(actor), async (q) => {
+      await this.form(q, id);
+      const n = (await q.query<{ n: number }>('select count(*)::int as n from qual_form_responses where form_id = $1', [id])).rows[0]!.n;
+      await q.query('delete from qual_form_deliveries where form_id = $1', [id]);
+      await q.query('delete from calendly_bookings where form_id = $1', [id]);
+      await q.query('delete from qual_form_responses where form_id = $1', [id]);
+      await q.query('delete from qual_form_daily where form_id = $1', [id]);
+      await audit(q, actor, 'qual_form.responses_reset', 'qual_form', id, { responses: n });
+      return { deleted: n };
+    });
+  }
+
   /** Planilha (CSV com ponto e vírgula, abre direto no Excel) com os mesmos filtros da lista. */
   async csv(actor: Actor, id: string, opts: Filter): Promise<{ name: string; data: Buffer }> {
     return this.db.app(tenantCtx(actor), async (q) => {
