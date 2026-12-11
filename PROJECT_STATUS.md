@@ -12,6 +12,10 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Automações: telefone e link do WhatsApp do contato (11 dez 2026)
+
+- Novas variáveis nas mensagens das automações: `{{telefone}}` (+55 47 99999-0000) e `{{whatsapp_link}}` (https://wa.me/55…, abre a conversa com o contato com um toque). Usa o telefone principal do contato.
+
 ### Google Agenda: trocar de conta (11 dez 2026)
 
 - Reconectar a agenda com outra conta Google tira do CRM os eventos importados da conta anterior (viram cancelados) e volta para a agenda principal da conta nova; o token guardado na memória é descartado na reconexão. A Agenda do CRM não mostra mais atividades canceladas.
