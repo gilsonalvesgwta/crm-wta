@@ -1,4 +1,5 @@
-// Google (OAuth, Agenda e Contatos) por HTTPS, sem biblioteca. Nos testes, um servidor de
+// Google (OAuth, Agenda e Contatos) por HTTPS, sem biblioteca. A credencial (projeto no Google
+// Cloud) é de cada empresa e vem em cada chamada. Nos testes, um servidor de
 // mentira entra no lugar de todos os endereços (GOOGLE_BASE_URL).
 import { Inject, Injectable } from '@nestjs/common';
 import { CONFIG, type Config } from '../config.js';
@@ -11,6 +12,9 @@ export class GoogleError extends Error {
   }
 }
 
+/** Credencial do projeto no Google Cloud de cada empresa. */
+export type GoogleCreds = { clientId: string; clientSecret: string };
+
 export const GOOGLE_SCOPES = {
   calendar: ['openid', 'email', 'https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/calendar.calendarlist.readonly'],
   contacts: ['openid', 'email', 'https://www.googleapis.com/auth/contacts'],
@@ -19,10 +23,6 @@ export const GOOGLE_SCOPES = {
 @Injectable()
 export class GoogleApi {
   constructor(@Inject(CONFIG) private readonly cfg: Config) {}
-
-  get configured(): boolean {
-    return !!(this.cfg.GOOGLE_CLIENT_ID && this.cfg.GOOGLE_CLIENT_SECRET);
-  }
 
   private url(kind: 'auth' | 'token' | 'userinfo' | 'revoke' | 'calendar' | 'people'): string {
     const b = this.cfg.GOOGLE_BASE_URL;
@@ -41,9 +41,9 @@ export class GoogleApi {
     return `${this.cfg.APP_URL.replace(/\/+$/, '')}/api/v1/google/callback`;
   }
 
-  authUrl(state: string, purpose: keyof typeof GOOGLE_SCOPES, loginHint?: string | null): string {
+  authUrl(creds: GoogleCreds, state: string, purpose: keyof typeof GOOGLE_SCOPES, loginHint?: string | null): string {
     const p = new URLSearchParams({
-      client_id: this.cfg.GOOGLE_CLIENT_ID ?? '', redirect_uri: this.redirectUri(), response_type: 'code',
+      client_id: creds.clientId, redirect_uri: this.redirectUri(), response_type: 'code',
       scope: GOOGLE_SCOPES[purpose].join(' '), access_type: 'offline', prompt: 'consent select_account', include_granted_scopes: 'true', state,
     });
     if (loginHint) p.set('login_hint', loginHint);
@@ -62,15 +62,15 @@ export class GoogleApi {
     return j;
   }
 
-  exchange(code: string): Promise<{ access_token: string; refresh_token?: string; expires_in: number; scope?: string }> {
+  exchange(creds: GoogleCreds, code: string): Promise<{ access_token: string; refresh_token?: string; expires_in: number; scope?: string }> {
     return this.form(this.url('token'), {
-      code, client_id: this.cfg.GOOGLE_CLIENT_ID ?? '', client_secret: this.cfg.GOOGLE_CLIENT_SECRET ?? '', redirect_uri: this.redirectUri(), grant_type: 'authorization_code',
+      code, client_id: creds.clientId, client_secret: creds.clientSecret, redirect_uri: this.redirectUri(), grant_type: 'authorization_code',
     });
   }
 
-  refresh(refreshToken: string): Promise<{ access_token: string; expires_in: number; scope?: string }> {
+  refresh(creds: GoogleCreds, refreshToken: string): Promise<{ access_token: string; expires_in: number; scope?: string }> {
     return this.form(this.url('token'), {
-      refresh_token: refreshToken, client_id: this.cfg.GOOGLE_CLIENT_ID ?? '', client_secret: this.cfg.GOOGLE_CLIENT_SECRET ?? '', grant_type: 'refresh_token',
+      refresh_token: refreshToken, client_id: creds.clientId, client_secret: creds.clientSecret, grant_type: 'refresh_token',
     });
   }
 

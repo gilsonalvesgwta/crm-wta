@@ -14,9 +14,11 @@ Atualizado em 9 de novembro de 2026.
 
 ### Google Agenda e Google Contatos (10 dez 2026)
 
+- **Credencial do Google por empresa** (Configurações › API e n8n › Google, quem administra as integrações): cada empresa cadastra o ID do cliente e a chave secreta do próprio projeto no Google Cloud (chave cifrada, só da empresa). Sem credencial, a empresa não tem a integração; não há credencial global no servidor. Migração 0049 (só cria `google_settings`).
+
 - **Google Agenda, por pessoa** (Minha conta › Google Agenda): conectar a conta Google (pode ser outra conta, ex. a da empresa), escolher a agenda. Reuniões, ligações e visitas do CRM vão para o Google (e mudanças e cancelamentos); eventos do Google entram na Agenda do CRM como compromisso "outro" (não contam nos KPIs) e ocupam o horário na Agenda do CRM dos formulários; mover ou cancelar no Google muda no CRM. Evento "livre" no Google não ocupa. A cada minuto pelo despachante; "Sincronizar agora".
 - **Google Contatos, da empresa** (Configurações › API e n8n › Google Contatos, quem administra as integrações): uma conta recebe todos os contatos com telefone (nome, telefones, e-mails), atualizados quando mudam no CRM; na primeira vez, quem já está no Google (pelo telefone) só é ligado, sem duplicar; uns 60 por minuto. Contatos apagados no CRM ficam no Google.
-- OAuth com o token de renovação cifrado, "state" cifrado, autorização recusada fica registrada ("Conecte de novo"), desconectar avisa o Google. Variáveis `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`. Migração 0048 (só cria tabelas). Testes de banco e de API (Google de mentira).
+- OAuth com o token de renovação cifrado, "state" cifrado, autorização recusada fica registrada ("Conecte de novo"), desconectar avisa o Google. Migração 0048 (só cria tabelas). Testes de banco e de API (Google de mentira).
 
 ### Formulários do CRM, entrega 8: forms.wtatech.com.br no CRM (10 dez 2026)
 

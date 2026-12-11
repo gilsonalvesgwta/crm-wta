@@ -112,6 +112,7 @@ reset role;
 set role crm_app;
 select t.ctx(t.a(), t.ua());
 select t.ok((select count(*) from google_connections) = 2, 'a empresa vê as próprias contas Google (agenda e contatos)');
+select t.ok((select count(*) from google_settings) = 1, 'a empresa vê só a própria credencial do Google');
 select t.ok((select count(*) from google_event_links) = 1 and (select count(*) from google_contact_links) = 1, 'e os vínculos dela');
 select t.throws($$insert into google_connections (tenant_id, membership_id, purpose, email, secret) values (t.b(), (select membership_id from google_connections limit 1), 'calendar', 'x@y.z', '\x00')$$, '42501', 'não grava conta de outra empresa');
 select t.throws($$select * from app.google_sync_due(10)$$, '42501', 'a aplicação não lê as contas de todas as empresas');

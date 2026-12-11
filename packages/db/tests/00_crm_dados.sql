@@ -130,6 +130,8 @@ begin
   values (p_tenant, 'meta', t.id(p_tenant, 28), current_date - 1, current_date - 1, 15000);
   insert into ad_spend (tenant_id, platform, description, first_day, last_day, amount_cents, created_by)
   values (p_tenant, 'google', 'Pesquisa', current_date - 7, current_date - 1, 70000, p_member);
+  insert into google_settings (tenant_id, client_id, client_secret, updated_by)
+  values (p_tenant, 'cliente-' || left(p_tenant::text, 8) || '.apps.googleusercontent.com', '\x00', p_member);
   insert into google_connections (id, tenant_id, membership_id, purpose, email, secret, calendar_enabled)
   values (t.id(p_tenant, 64), p_tenant, p_member, 'calendar', 'agenda@gmail.test', '\x00', true);
   insert into google_connections (id, tenant_id, membership_id, purpose, email, secret, contacts_enabled)
