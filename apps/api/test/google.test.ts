@@ -225,6 +225,15 @@ test('Google Agenda: conecta, envia compromissos do CRM e traz os eventos do Goo
   assert.equal((await admin.post(`/api/v1/activities/${act.body.id}/status`, { status: 'canceled' })).status, 200);
   await admin.post('/api/v1/google/sync', { purpose: 'calendar' });
   assert.equal(sent.status, 'cancelled');
+
+  // Evento do Google excluído no CRM: sai do Google também.
+  g.events.set('g3', touch({ id: 'g3', status: 'confirmed', summary: 'Visita técnica', start: { dateTime: gs.toISOString() }, end: { dateTime: new Date(gs.getTime() + 3_600_000).toISOString() } }));
+  await admin.post('/api/v1/google/sync', { purpose: 'calendar' });
+  const g3 = (await q1(`select activity_id from google_event_links where event_id = 'g3'`))[0].activity_id;
+  assert.equal((await admin.req('DELETE', `/api/v1/activities/${g3}`)).status, 204);
+  await admin.post('/api/v1/google/sync', { purpose: 'calendar' });
+  assert.equal(g.events.get('g3').status, 'cancelled');
+  assert.equal((await q1(`select count(*)::int as n from google_event_links where event_id = 'g3'`))[0].n, 0);
 });
 
 test('Google Contatos: só administrador, liga os que já existem e envia os novos sem duplicar', async () => {

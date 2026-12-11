@@ -31,19 +31,22 @@ const REMINDERS: [string, string][] = [['', 'Sem lembrete'], ['0', 'Na hora'], [
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 /** Criar ou editar tarefa, ligação, reunião... com repetição e lembrete. */
-export function ActivityDialog({ open, onClose, onSaved, activity, links, defaultStart }: {
-  open: boolean; onClose: () => void; onSaved: (a: Activity) => void; activity?: Activity | null; links?: ActivityLinks; defaultStart?: Date;
+export function ActivityDialog({ open, onClose, onSaved, onDeleted, activity, links, defaultStart }: {
+  open: boolean; onClose: () => void; onSaved: (a: Activity) => void; onDeleted?: () => void; activity?: Activity | null; links?: ActivityLinks; defaultStart?: Date;
 }) {
   return (
     <Dialog open={open} onClose={onClose} title={activity ? 'Editar atividade' : 'Nova atividade'} width={620}>
-      <ActivityForm activity={activity ?? null} links={links} defaultStart={defaultStart} onSaved={onSaved} onCancel={onClose} />
+      <ActivityForm activity={activity ?? null} links={links} defaultStart={defaultStart} onSaved={onSaved} onCancel={onClose}
+        onDeleted={onDeleted ?? (() => { if (activity) onSaved(activity); })} />
     </Dialog>
   );
 }
 
-function ActivityForm({ activity, links, defaultStart, onSaved, onCancel }: {
-  activity: Activity | null; links?: ActivityLinks; defaultStart?: Date; onSaved: (a: Activity) => void; onCancel: () => void;
+function ActivityForm({ activity, links, defaultStart, onSaved, onCancel, onDeleted }: {
+  activity: Activity | null; links?: ActivityLinks; defaultStart?: Date; onSaved: (a: Activity) => void; onCancel: () => void; onDeleted: () => void;
 }) {
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const { data: dir } = useDirectory();
   const [type, setType] = useState<ActivityType>(activity?.type ?? 'task');
   const [title, setTitle] = useState(activity?.title ?? '');
@@ -68,6 +71,19 @@ function ActivityForm({ activity, links, defaultStart, onSaved, onCancel }: {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
   const ownerValue = owner ?? dir?.me ?? null;
+
+  async function remove() {
+    if (!activity) return;
+    setDeleting(true);
+    setErr(null);
+    try {
+      await api('DELETE', `/api/v1/activities/${activity.id}${activity.seriesId ? `?scope=${scope}` : ''}`);
+      onDeleted();
+    } catch (x) {
+      setErr(x instanceof ApiError ? x : new ApiError(0, 'error', 'Não foi possível excluir.'));
+      setConfirmDel(false);
+    } finally { setDeleting(false); }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -170,8 +186,21 @@ function ActivityForm({ activity, links, defaultStart, onSaved, onCancel }: {
         <EntityPicker kind="deal" label="Negócio" value={deal} onChange={setDeal} />
       </div>
       <Textarea label="Descrição" value={description} onChange={(e) => setDescription(e.target.value)} />
-      <div className="flex justify-end gap-2 border-t border-line pt-4">
-        <Button type="button" variant="ghost" onClick={onCancel}>Cancelar</Button>
+      {confirmDel && activity ? (
+        <Alert tone="warning">
+          <span className="block">
+            Excluir esta atividade{activity.seriesId && scope === 'following' ? ' e as seguintes da série' : ''}? Não dá para desfazer.
+            Se ela estiver no Google Agenda, sai de lá também.
+          </span>
+          <span className="mt-2 flex gap-2">
+            <Button type="button" variant="danger" loading={deleting} onClick={() => void remove()}>Sim, excluir</Button>
+            <Button type="button" variant="ghost" onClick={() => setConfirmDel(false)}>Não</Button>
+          </span>
+        </Alert>
+      ) : null}
+      <div className="flex items-center justify-end gap-2 border-t border-line pt-4">
+        {activity ? <Button type="button" variant="danger" className="mr-auto" onClick={() => setConfirmDel(true)}>Excluir</Button> : null}
+        <Button type="button" variant="ghost" onClick={onCancel}>Fechar</Button>
         <Button type="submit" loading={busy} disabled={!title.trim()}>{activity ? 'Salvar' : 'Criar atividade'}</Button>
       </div>
     </form>
