@@ -174,11 +174,12 @@
   }
 
   /* ---------- servidor ---------- */
-  async function api(method, url, body) {
+  async function api(method, url, body, opts) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: JSON.stringify(body).length < 60000 });
         if (r.status >= 500 || r.status === 429) throw new Error('HTTP ' + r.status);
+        if (r.status === 404 && opts && opts.gone) return { gone: true };
         return r.ok ? await r.json().catch(() => ({})) : null;
       } catch (e) { await new Promise((ok) => setTimeout(ok, 600 * (attempt + 1))); }
     }
@@ -193,7 +194,15 @@
         if (r && r.id) { S.rid = r.id; S.token = r.token; persist(); if (!S.fired.start) { S.fired.start = 1; fire('start'); } }
         return r;
       }
-      return api('PATCH', `/api/p/responses/${S.rid}`, Object.assign(body, { token: S.token }));
+      const r = await api('PATCH', `/api/p/responses/${S.rid}`, Object.assign({}, body, { token: S.token }), { gone: true });
+      if (r && r.gone) {
+        // A resposta guardada neste aparelho não existe mais (respostas apagadas): começa uma nova com o que já foi respondido.
+        S.rid = null; S.token = null; persist();
+        const n = await api('POST', `/api/p/${form.id}/responses`, body);
+        if (n && n.id) { S.rid = n.id; S.token = n.token; persist(); }
+        return n;
+      }
+      return r;
     }).catch((e) => { console.warn(e); return null; });
     return chain;
   }

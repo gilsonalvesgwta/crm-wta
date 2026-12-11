@@ -1114,3 +1114,26 @@ describe('formulários do CRM: agenda do CRM e lembrete antes do compromisso', (
     assert.equal(tagged.length, 1, 'a automação agiu para o contato do compromisso');
   });
 });
+
+describe('formulários do CRM: apagar todas as respostas antes da campanha', () => {
+  test('zera respostas, envios e visitas; o formulário e os contatos continuam', async () => {
+    const form = (await admin.get('/api/v1/forms')).body.items.find((x: any) => x.slug === 'rastreio');
+    const q1 = async (sql: string, params: unknown[] = []) => (await f.admin.query<any>(sql, params)).rows;
+    const before = (await q1('select count(*)::int as n from qual_form_responses where form_id = $1', [form.id]))[0].n;
+    assert.ok(before > 0);
+    const contacts = (await q1('select count(*)::int as n from contacts'))[0].n;
+    const one = (await q1('select id from qual_form_responses where form_id = $1 limit 1', [form.id]))[0].id;
+    assert.equal((await sales.post(`/api/v1/forms/${form.id}/responses/reset`, { confirm: 'APAGAR' })).status, 403);
+    assert.equal((await admin.post(`/api/v1/forms/${form.id}/responses/reset`, { confirm: 'sim' })).status, 422, 'precisa digitar APAGAR');
+    const r = await admin.post(`/api/v1/forms/${form.id}/responses/reset`, { confirm: 'apagar' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.deleted, before);
+    assert.equal((await admin.get(`/api/v1/forms/${form.id}/responses`)).body.total, 0);
+    assert.equal((await q1('select count(*)::int as n from qual_form_deliveries where form_id = $1', [form.id]))[0].n, 0);
+    assert.equal((await q1('select count(*)::int as n from qual_form_daily where form_id = $1', [form.id]))[0].n, 0);
+    assert.equal((await admin.get(`/api/v1/forms/${form.id}/analytics`)).body.totals.views, 0);
+    assert.equal((await q1('select count(*)::int as n from contacts'))[0].n, contacts, 'contatos do CRM continuam');
+    assert.equal((await admin.get(`/api/v1/forms/${form.id}`)).body.status, 'published', 'formulário continua no ar');
+    assert.equal((await visitor('PATCH', `/api/p/responses/${one}`, { token: 'x', answers: {} })).status, 404, 'resposta antiga não existe mais');
+  });
+});

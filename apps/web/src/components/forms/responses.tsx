@@ -12,6 +12,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
 import { Confirm } from '@/components/ui/confirm';
+import { Field } from '@/components/ui/field';
 import { LoadError, Loading } from '@/components/ui/states';
 
 const PAGE = 50;
@@ -143,6 +144,37 @@ function ResponseDetail({ formId, id, onClose, onChanged }: { formId: string; id
   );
 }
 
+/** Zerar o formulário antes de uma campanha: apaga todas as respostas e os números (pede APAGAR). */
+function ResetDialog({ formId, open, onClose, onDone }: { formId: string; open: boolean; onClose: () => void; onDone: (n: number) => void }) {
+  const [word, setWord] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function go() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api<{ deleted: number }>('POST', `/api/v1/forms/${formId}/responses/reset`, { confirm: word });
+      setWord('');
+      onDone(r.deleted);
+    } catch (e) { setErr(e instanceof ApiError ? `${e.title} ${e.errors.map((x) => x.message).join(' ')}` : 'Não foi possível apagar.'); } finally { setBusy(false); }
+  }
+  return (
+    <Dialog open={open} title="Apagar todas as respostas deste formulário?" onClose={onClose}
+      footer={<><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button variant="danger" loading={busy} disabled={word.trim().toUpperCase() !== 'APAGAR'} onClick={() => void go()}>Apagar tudo</Button></>}>
+      <div className="flex flex-col gap-3 text-sm">
+        <p>Use antes de começar uma campanha, para os números começarem do zero. <b>Não dá para desfazer.</b></p>
+        <ul className="list-disc pl-5 text-[13px]">
+          <li>Saem: todas as respostas (completas e parciais), a linha do tempo delas, o histórico de envios às integrações e as visitas da Análise.</li>
+          <li>Continuam: o formulário, os links, o destino no CRM e as integrações; os contatos, negócios e compromissos já criados no CRM (apague-os pelo CRM, se forem só testes).</li>
+          <li>Os eventos já enviados ao Meta (pixel e API de Conversões) não são apagados lá.</li>
+        </ul>
+        {err ? <Alert tone="error">{err}</Alert> : null}
+        <Field label="Para confirmar, digite APAGAR" value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" />
+      </div>
+    </Dialog>
+  );
+}
+
 /** Aba "Respostas": filtros, busca, período, anúncio, planilha e o detalhe de cada resposta. */
 export function ResponsesPanel({ formId, utm, onClearUtm }: { formId: string; utm?: string | null; onClearUtm?: () => void }) {
   const [filter, setFilter] = useState('all');
@@ -152,6 +184,8 @@ export function ResponsesPanel({ formId, utm, onClearUtm }: { formId: string; ut
   const [to, setTo] = useState('');
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
+  const [reset, setReset] = useState(false);
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
   useEffect(() => {
     const t = setTimeout(() => { setSearch(q.trim()); setLimit(PAGE); }, 350);
     return () => clearTimeout(t);
@@ -170,7 +204,9 @@ export function ResponsesPanel({ formId, utm, onClearUtm }: { formId: string; ut
         <Button variant="ghost" onClick={() => void list.reload()}><RotateCcw size={16} aria-hidden />Atualizar</Button>
         <a href={`/api/v1/forms/${formId}/export.csv?filter=${filter}${qs ? `&${qs}` : ''}`}
           className="inline-flex h-10 items-center gap-2 rounded-[6px] border border-line bg-surface px-3.5 text-sm font-medium hover:bg-surface-2"><Download size={16} aria-hidden />Exportar planilha</a>
+        <Button variant="danger" onClick={() => { setResetMsg(null); setReset(true); }}><Trash2 size={16} aria-hidden />Apagar todas</Button>
       </div>}>
+      {resetMsg ? <div className="mb-3"><Alert tone="success">{resetMsg}</Alert></div> : null}
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-[13px] font-medium">Buscar
           <input type="search" className={`${inputCls} w-[260px]`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome, WhatsApp ou e-mail" />
@@ -235,6 +271,8 @@ export function ResponsesPanel({ formId, utm, onClearUtm }: { formId: string; ut
         </div>
       )}
       {open ? <ResponseDetail formId={formId} id={open} onClose={() => setOpen(null)} onChanged={() => void list.reload()} /> : null}
+      <ResetDialog formId={formId} open={reset} onClose={() => setReset(false)}
+        onDone={(n) => { setReset(false); setResetMsg(`${n} resposta(s) apagada(s). O formulário começa do zero.`); void list.reload(); }} />
     </Panel>
   );
 }

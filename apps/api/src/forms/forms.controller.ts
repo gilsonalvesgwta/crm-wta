@@ -201,6 +201,13 @@ export class FormsController {
   }
 
   @Require('integrations:admin', 'tenant')
+  @Post(':id/responses/reset')
+  @HttpCode(200)
+  resetResponses(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
+    return this.resp.reset(a, parse(uuid, id), parse(z.object({ confirm: z.string().max(20).default('') }), b ?? {}).confirm);
+  }
+
+  @Require('integrations:admin', 'tenant')
   @Get(':id/responses/:responseId')
   response(@CurrentActor() a: Actor, @Param('id') id: string, @Param('responseId') rid: string) {
     return this.resp.get(a, parse(uuid, id), parse(uuid, rid));

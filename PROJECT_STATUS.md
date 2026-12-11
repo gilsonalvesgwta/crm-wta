@@ -12,6 +12,10 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Formulários: apagar todas as respostas (10 dez 2026)
+
+- Respostas › **Apagar todas** (digitar APAGAR): zera respostas, linha do tempo, envios às integrações, visitas e reuniões ligadas do formulário, para começar uma campanha do zero; formulário, links, destino, integrações e os contatos/negócios/compromissos do CRM continuam. `POST /api/v1/forms/{id}/responses/reset {confirm}`. A página pública recomeça sozinha uma resposta nova se a guardada no aparelho foi apagada.
+
 ### Google Agenda e Google Contatos (10 dez 2026)
 
 - **Credencial do Google por empresa** (Configurações › API e n8n › Google, quem administra as integrações): cada empresa cadastra o ID do cliente e a chave secreta do próprio projeto no Google Cloud (chave cifrada, só da empresa). Sem credencial, a empresa não tem a integração; não há credencial global no servidor. Migração 0049 (só cria `google_settings`).
