@@ -184,10 +184,10 @@ describe('automações', () => {
       name: 'Avisar venda', trigger: { type: 'deal.won' },
       actions: [{
         type: 'notify_team', membershipIds: [seller.membershipId, me.membershipId], phones: ['(11) 98888-1111'], emails: ['financeiro@a.test'],
-        whatsappAccountId: wa, emailAccountId: mail, subject: 'Venda: {{negocio}}', text: 'Negócio {{negocio}} ganho, {{valor}}. Veja: {{link}}', fileIds: [pdf.body.id],
+        whatsappAccountId: wa, emailAccountId: mail, subject: 'Venda: {{negocio}}', text: 'Negócio {{negocio}} ganho, {{valor}}. Veja: {{link}} Fale com {{telefone}}: {{whatsapp_link}}', fileIds: [pdf.body.id],
       }],
     });
-    const c = await admin.post('/api/v1/contacts', { firstName: 'Clara', allowDuplicate: true });
+    const c = await admin.post('/api/v1/contacts', { firstName: 'Clara', phones: [{ number: '+55 41 97777-0298' }], allowDuplicate: true });
     const d = await admin.post('/api/v1/deals', { pipelineId, title: 'Consultoria', contactId: c.body.id, valueCents: 150000 });
     const evoBefore = evo.sent.length;
     const mailsBefore = smtp.mails.length;
@@ -200,6 +200,7 @@ describe('automações', () => {
     assert.deepEqual([...new Set(wa2.map((x) => x.body.number))].sort(), ['5511988881111', '5547999990000']);
     const txt = wa2.find((x) => x.type === 'text')!.body.text as string;
     assert.match(txt, /Negócio Consultoria ganho, R\$\s?1\.500,00\. Veja: http.*\/negocios\//);
+    assert.match(txt, /Fale com \+55 41 97777-0298: https:\/\/wa\.me\/5541977770298/, 'número do lead e link para abrir a conversa');
     assert.equal(wa2.filter((x) => x.type === 'media').length, 2, 'o PDF vai para cada número');
     const mails = smtp.mails.slice(mailsBefore);
     assert.equal(mails.length, 3, 'vendedor, admin e financeiro');

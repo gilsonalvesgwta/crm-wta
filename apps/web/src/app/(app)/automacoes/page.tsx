@@ -131,7 +131,7 @@ function newAction(type: Action['type']): Action {
     case 'wait': return { type, minutes: 60 };
     case 'notify_team': return {
       type, membershipIds: [], phones: [], emails: [], whatsappAccountId: null, emailAccountId: null,
-      subject: 'Aviso: {{negocio}}', text: 'O negócio {{negocio}} ({{valor}}) de {{nome}} está em {{etapa}}.\nAbrir no CRM: {{link}}', fileIds: [],
+      subject: 'Aviso: {{negocio}}', text: 'O negócio {{negocio}} ({{valor}}) de {{nome}} está em {{etapa}}.\nAbrir no CRM: {{link}}\nWhatsApp do contato: {{whatsapp_link}}', fileIds: [],
     };
   }
 }
@@ -570,7 +570,7 @@ function NotifyTeamFields({ a, onChange, accounts }: { a: Extract<Action, { type
         <p className="text-[12px] text-muted">Pela API oficial, o aviso só chega para quem mandou mensagem a esse número nas últimas 24 horas. Para avisos da equipe, prefira um número conectado por QR code.</p>
       ) : null}
       {a.emailAccountId ? <Field label="Assunto do e-mail" value={a.subject} onChange={(e) => onChange({ ...a, subject: e.target.value })} /> : null}
-      <Textarea whatsapp label="Aviso" rows={4} value={a.text} onChange={(e) => onChange({ ...a, text: e.target.value })} hint="Use {{negocio}}, {{valor}}, {{nome}}, {{link}}…" />
+      <Textarea whatsapp label="Aviso" rows={4} value={a.text} onChange={(e) => onChange({ ...a, text: e.target.value })} hint="Use {{negocio}}, {{valor}}, {{nome}}, {{link}}, {{telefone}} e {{whatsapp_link}} (link que abre a conversa no WhatsApp com o contato)…" />
       <div className="flex flex-col gap-1.5">
         <span className="text-[13px] font-medium">Anexos (até 5: PDF, imagem, vídeo, áudio)</span>
         <div className="flex flex-wrap gap-1.5">
