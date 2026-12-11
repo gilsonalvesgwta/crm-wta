@@ -149,14 +149,21 @@ export class GoogleService {
             [actor.membershipId, st.p, email, scopes.slice(0, 2000)])).rows[0]!.id;
         }
         if (st.p === 'contacts') await db.query(`update google_connections set contacts_enabled = false where purpose = 'contacts' and id <> $1`, [id]);
+        // Trocou de conta Google na agenda: os eventos da conta anterior saem do CRM e a agenda volta para a principal da conta nova.
+        const prev = cur ? (await db.query<{ email: string | null }>('select email from google_connections where id = $1', [id])).rows[0] : undefined;
+        const swapped = st.p === 'calendar' && !!cur && (prev?.email ?? '').toLowerCase() !== email.toLowerCase();
+        if (swapped) await this.dropLinks(db, id);
         await db.query(
           `update google_connections set email = $2, scopes = $3, secret = $4, status = 'connected', last_error = null, sync_after = now(),
                   calendar_enabled = case when purpose = 'calendar' then true else false end,
-                  calendar_id = case when purpose = 'calendar' then coalesce(calendar_id, 'primary') else null end,
-                  calendar_name = case when purpose = 'calendar' then coalesce(calendar_name, $2) else null end,
+                  calendar_id = case when purpose <> 'calendar' then null when $5 then 'primary' else coalesce(calendar_id, 'primary') end,
+                  calendar_name = case when purpose <> 'calendar' then null when $5 then $2 else coalesce(calendar_name, $2) end,
+                  calendar_synced_at = case when $5 then null else calendar_synced_at end,
                   contacts_enabled = (purpose = 'contacts'),
                   contacts_backfill_at = case when purpose = 'contacts' and email is distinct from $2 then null else contacts_backfill_at end
-            where id = $1`, [id, email, scopes.slice(0, 2000), this.seal(id, refresh)]);
+            where id = $1`, [id, email, scopes.slice(0, 2000), this.seal(id, refresh), swapped]);
+        // Token antigo guardado na memória pertence à autorização anterior (talvez de outra conta).
+        this.tokens.delete(id);
         await audit(db, actor, 'google.connected', 'google_connection', id, { purpose: st.p });
       });
       return back(st.p, true);
