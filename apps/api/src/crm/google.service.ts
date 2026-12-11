@@ -346,10 +346,10 @@ export class GoogleService {
             and (l.activity_id is null or (l.origin = 'crm' and a.updated_at > coalesce(l.activity_synced, '-infinity')))
             and not (l.activity_id is null and a.status <> 'open')
           order by a.starts_at limit ${PUSH_BATCH}`, [c.id, c.membership_id, PUSH_TYPES])).rows,
-      // Compromissos do CRM que foram apagados: o evento sai do Google.
+      // Compromissos apagados no CRM (os enviados e os que vieram do Google): o evento sai do Google.
       gone: (await q.query<{ activity_id: string; event_id: string }>(
         `select l.activity_id, l.event_id from google_event_links l
-          where l.connection_id = $1 and l.origin = 'crm' and not exists (select 1 from activities a where a.id = l.activity_id) limit ${PUSH_BATCH}`, [c.id])).rows,
+          where l.connection_id = $1 and not exists (select 1 from activities a where a.id = l.activity_id) limit ${PUSH_BATCH}`, [c.id])).rows,
     }));
     const app = this.cfg.APP_URL.replace(/\/+$/, '');
     for (const a of rows) {

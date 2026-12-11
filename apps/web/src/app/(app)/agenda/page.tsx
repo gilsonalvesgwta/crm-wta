@@ -138,7 +138,7 @@ function Agenda() {
           })}
         </div>
       )}
-      <ActivityDialog open={!!dialog} activity={dialog?.activity} defaultStart={dialog?.start} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void list.reload(); }} />
+      <ActivityDialog open={!!dialog} activity={dialog?.activity} defaultStart={dialog?.start} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void list.reload(); }} onDeleted={() => { setDialog(null); void list.reload(); }} />
     </div>
   );
 }

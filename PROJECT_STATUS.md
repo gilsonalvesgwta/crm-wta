@@ -12,6 +12,10 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Agenda: excluir atividade (11 dez 2026)
+
+- Editar atividade › **Excluir** (com confirmação; numa série, "só esta" ou "esta e as seguintes"). Se a atividade estiver no Google Agenda (enviada pelo CRM ou vinda do Google), o evento sai do Google também. O botão "Cancelar" do formulário da atividade passou a se chamar "Fechar".
+
 ### Formulários: apagar todas as respostas (10 dez 2026)
 
 - Respostas › **Apagar todas** (digitar APAGAR): zera respostas, linha do tempo, envios às integrações, visitas e reuniões ligadas do formulário, para começar uma campanha do zero; formulário, links, destino, integrações e os contatos/negócios/compromissos do CRM continuam. `POST /api/v1/forms/{id}/responses/reset {confirm}`. A página pública recomeça sozinha uma resposta nova se a guardada no aparelho foi apagada.
