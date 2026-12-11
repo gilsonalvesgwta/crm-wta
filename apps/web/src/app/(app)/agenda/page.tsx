@@ -58,7 +58,7 @@ function Agenda() {
   const qs = view === 'tarefas'
     ? new URLSearchParams({ status: 'open', due: f.prazo, limit: '300', ...(owner ? { ownerId: owner } : {}) })
     : new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), status: 'all', limit: '1000', ...(owner ? { ownerId: owner } : {}) });
-  const list = useLoad(() => (owner || view === 'tarefas' ? api<Activity[]>('GET', `/api/v1/activities?${qs}`) : Promise.resolve([] as Activity[])), [qs.toString()]);
+  const list = useLoad(() => (owner || view === 'tarefas' ? api<Activity[]>('GET', `/api/v1/activities?${qs}`).then((r) => r.filter((a) => a.status !== 'canceled')) : Promise.resolve([] as Activity[])), [qs.toString()]);
 
   async function toggle(a: Activity, outcome?: CallOutcome) {
     await api('POST', `/api/v1/activities/${a.id}/status`, statusBody(a, outcome)).catch(() => undefined);

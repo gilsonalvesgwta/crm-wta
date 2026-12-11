@@ -12,6 +12,10 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Google Agenda: trocar de conta (11 dez 2026)
+
+- Reconectar a agenda com outra conta Google tira do CRM os eventos importados da conta anterior (viram cancelados) e volta para a agenda principal da conta nova; o token guardado na memória é descartado na reconexão. A Agenda do CRM não mostra mais atividades canceladas.
+
 ### Agenda: excluir atividade (11 dez 2026)
 
 - Editar atividade › **Excluir** (com confirmação; numa série, "só esta" ou "esta e as seguintes"). Se a atividade estiver no Google Agenda (enviada pelo CRM ou vinda do Google), o evento sai do Google também. O botão "Cancelar" do formulário da atividade passou a se chamar "Fechar".

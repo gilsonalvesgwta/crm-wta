@@ -38,16 +38,17 @@ function fake(): Promise<string> {
         if (b.client_id !== '123-abc.apps.googleusercontent.com' || b.client_secret !== 'segredo-do-cliente') return send(401, { error: 'invalid_client' });
         if (b.grant_type === 'authorization_code') {
           if (b.code === 'code-cal') return send(200, { access_token: 'acc-cal', refresh_token: 'ref-cal', expires_in: 3600, scope: CAL_SCOPES });
+          if (b.code === 'code-cal2') return send(200, { access_token: 'acc-cal2', refresh_token: 'ref-cal2', expires_in: 3600, scope: CAL_SCOPES });
           if (b.code === 'code-con') return send(200, { access_token: 'acc-con', refresh_token: 'ref-con', expires_in: 3600, scope: CON_SCOPES });
           if (b.code === 'code-sem-escopo') return send(200, { access_token: 'acc-x', refresh_token: 'ref-x', expires_in: 3600, scope: 'openid email' });
           return send(400, { error: 'invalid_grant' });
         }
         if (g.badRefresh) return send(400, { error: 'invalid_grant', error_description: 'Token has been expired or revoked.' });
-        return send(200, { access_token: b.refresh_token === 'ref-con' ? 'acc-con' : 'acc-cal', expires_in: 3600 });
+        return send(200, { access_token: b.refresh_token === 'ref-con' ? 'acc-con' : b.refresh_token === 'ref-cal2' ? 'acc-cal2' : 'acc-cal', expires_in: 3600 });
       }
       if (p === '/revoke') return send(200, {});
       const auth = req.headers.authorization;
-      if (p === '/userinfo') return send(200, { email: auth === 'Bearer acc-con' ? 'rhus@gmail.test' : 'agenda@servocar.test' });
+      if (p === '/userinfo') return send(200, { email: auth === 'Bearer acc-con' ? 'rhus@gmail.test' : auth === 'Bearer acc-cal2' ? 'pessoal@gmail.test' : 'agenda@servocar.test' });
       if (p === '/calendar/users/me/calendarList') return send(200, { items: [{ id: 'primary-id', summary: 'agenda@servocar.test', primary: true }, { id: 'equipe', summary: 'Equipe' }] });
       let m = /^\/calendar\/calendars\/([^/]+)\/events(?:\/([^/]+))?$/.exec(p);
       if (m) {
@@ -268,6 +269,30 @@ test('Google Contatos: só administrador, liga os que já existem e envia os nov
   const st2 = (await admin.get('/api/v1/google')).body;
   assert.equal(st2.contacts.contactsLinked, 2);
   assert.equal(st2.contacts.pending, 0);
+});
+
+test('trocar a conta Google da agenda tira do CRM os eventos da conta anterior', async () => {
+  const gs = new Date(Date.now() + 3 * 86_400_000);
+  g.events.set('g-troca', touch({ id: 'g-troca', status: 'confirmed', summary: 'Evento da conta anterior', start: { dateTime: gs.toISOString() }, end: { dateTime: new Date(gs.getTime() + 3_600_000).toISOString() } }));
+  await admin.post('/api/v1/google/sync', { purpose: 'calendar' });
+  const act = (await q1(`select activity_id from google_event_links where event_id = 'g-troca'`))[0].activity_id;
+  // Reconectar com a mesma conta não mexe em nada.
+  assert.match(await connect(admin, 'calendar', 'code-cal'), /google=ok/);
+  assert.equal((await q1(`select count(*)::int as n from google_event_links where event_id = 'g-troca'`))[0].n, 1);
+  // Outra conta: os eventos importados da anterior viram cancelados e a agenda volta para a principal da conta nova.
+  assert.match(await connect(admin, 'calendar', 'code-cal2'), /google=ok/);
+  assert.equal((await q1(`select count(*)::int as n from google_event_links l join google_connections c on c.id = l.connection_id where c.purpose = 'calendar'`))[0].n, 0);
+  assert.equal((await q1('select status from activities where id = $1', [act]))[0].status, 'canceled');
+  const st = (await admin.get('/api/v1/google')).body;
+  assert.equal(st.calendar.email, 'pessoal@gmail.test');
+  assert.equal(st.calendar.calendarId, 'primary');
+  assert.equal(st.calendar.calendarName, 'pessoal@gmail.test');
+  // A próxima sincronização já usa a conta nova (não o token guardado da anterior).
+  g.calls.length = 0;
+  await admin.post('/api/v1/google/sync', { purpose: 'calendar' });
+  assert.ok(g.calls.some((c: string) => c.includes('refresh') || c.startsWith('POST /token')), JSON.stringify(g.calls));
+  g.events.delete('g-troca');
+  assert.match(await connect(admin, 'calendar', 'code-cal'), /google=ok/);
 });
 
 test('autorização recusada pelo Google fica registrada; desconectar tira os eventos do Google da agenda', async () => {
