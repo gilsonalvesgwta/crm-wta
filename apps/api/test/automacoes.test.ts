@@ -395,7 +395,7 @@ describe('vendas na Greenn', () => {
 
     const entrega = await rule({
       name: 'Entrega', trigger: { type: 'greenn.paid', productId: '777' },
-      actions: [{ type: 'send_whatsapp', accountId: wa, text: 'Olá, {{primeiro_nome}}! {{produto}} aprovado: {{valor_compra}} no {{forma_pagamento}} (venda {{codigo_venda}}).' }],
+      actions: [{ type: 'send_whatsapp', accountId: wa, text: 'Olá, {{primeiro_nome}}! {{produto}} aprovado: {{valor_compra}} no {{forma_pagamento}} (venda {{codigo_venda}}). Acesso: {{email}}' }],
     });
     const outro = await rule({ name: 'Outro produto', trigger: { type: 'greenn.paid', productId: '999' }, actions: [{ type: 'add_tag', tagId: tagVip }] });
 
@@ -412,7 +412,7 @@ describe('vendas na Greenn', () => {
     assert.equal(runs[0]!.status, 'done', JSON.stringify(runs[0]));
     const sent = evo.sent.at(-1)!;
     assert.equal(sent.body.number, '5521977776666');
-    assert.match(String(sent.body.text), /^Olá, Bruno! Curso Riqueza a Dois aprovado: R\$\s?97,00 no Pix \(venda 5551\)\.$/);
+    assert.match(String(sent.body.text), /^Olá, Bruno! Curso Riqueza a Dois aprovado: R\$\s?97,00 no Pix \(venda 5551\)\. Acesso: bruno@cliente\.test$/);
     assert.equal((await runsOf(outro)).length, 0, 'automação de outro produto não age');
 
     const ev = (await admin.get('/api/v1/greenn-sales/events')).body.items;

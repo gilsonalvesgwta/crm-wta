@@ -24,7 +24,7 @@ type LogEntry = { at: string; step: number; action: string; ok: boolean; detail:
 type Ctx = {
   tenantName: string;
   timezone?: string;
-  contact: { id: string; name: string; first_name: string; owner: string | null; owner_name: string | null; phone?: string | null } | null;
+  contact: { id: string; name: string; first_name: string; owner: string | null; owner_name: string | null; phone?: string | null; email?: string | null } | null;
   deal: { id: string; title: string; pipeline_id: string; stage_id: string; stage: string; value_cents: number; currency: string; owner: string | null; owner_name: string | null } | null;
   lead: { id: string; source: string | null; owner: string | null } | null;
   event: { kind: string; data: Record<string, unknown> } | null;
@@ -232,7 +232,8 @@ export class AutomationsService {
     const contact = contactId ? (await q.query<NonNullable<Ctx['contact']>>(
       `select c.id, c.name, c.first_name, c.owner_membership_id as owner,
               (select u.name from memberships m join users u on u.id = m.user_id where m.id = c.owner_membership_id) as owner_name,
-              (select p.e164 from contact_phones p where p.contact_id = c.id order by p.is_primary desc, p.created_at limit 1) as phone
+              (select p.e164 from contact_phones p where p.contact_id = c.id order by p.is_primary desc, p.created_at limit 1) as phone,
+              (select e.email from contact_emails e where e.contact_id = c.id order by e.is_primary desc, e.created_at limit 1) as email
          from contacts c where c.id = $1 and c.anonymized_at is null`, [contactId])).rows[0] ?? null : null;
     const evId = /^evento:([0-9a-f-]{36})$/.exec(run.source_key)?.[1];
     const event = evId ? (await q.query<{ kind: string; data: Record<string, unknown> }>('select kind, data from timeline_entries where id = $1', [evId])).rows[0] ?? null : null;
@@ -287,6 +288,7 @@ export class AutomationsService {
       etapa: ctx.deal?.stage ?? '',
       valor: ctx.deal ? (ctx.deal.value_cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: ctx.deal.currency || 'BRL' }) : '',
       responsavel: ctx.deal?.owner_name ?? ctx.contact?.owner_name ?? '',
+      email: ctx.contact?.email ?? '',
       telefone: phoneLabel(ctx.contact?.phone ?? null),
       whatsapp_link: ctx.contact?.phone ? `https://wa.me/${ctx.contact.phone.replace(/\D/g, '')}` : '',
       link: ctx.deal ? `${this.cfg.APP_URL}/negocios/${ctx.deal.id}` : ctx.contact ? `${this.cfg.APP_URL}/contatos/${ctx.contact.id}` : '',
