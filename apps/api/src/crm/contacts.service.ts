@@ -3,6 +3,7 @@ import type { Actor } from '../access/actor.js';
 import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { normalizeEmail, normalizePhone, digits } from '../domain/contact-data.js';
+import { phoneVariants } from '../domain/whatsapp.js';
 import { Problem, type FieldError } from '../http/problem.js';
 import { Db, pgCode, type Q } from '../infra/db.js';
 import { checkTags, customFor, memberJson } from './fields.js';
@@ -181,8 +182,10 @@ export class ContactsService {
   // ---- Duplicados ------------------------------------------------------------
 
   /** Contatos com o mesmo e-mail ou telefone normalizado. */
-  async findDuplicates(q: Q, r: Reach, emails: string[], phones: string[], excludeId?: string): Promise<DuplicateCandidate[]> {
-    if (!emails.length && !phones.length) return [];
+  async findDuplicates(q: Q, r: Reach, emails: string[], phonesIn: string[], excludeId?: string): Promise<DuplicateCandidate[]> {
+    if (!emails.length && !phonesIn.length) return [];
+    // Celular do Brasil com e sem o nono dígito é o mesmo número (o WhatsApp às vezes manda sem).
+    const phones = [...new Set(phonesIn.flatMap((x) => phoneVariants(x)))];
     const p = new Params();
     const vis = reachSql(p, 'c', r, contactOwnExtra);
     const rows = await q.query<{ id: string; name: string; by_email: boolean; by_phone: boolean; visible: boolean }>(

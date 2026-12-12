@@ -7,6 +7,7 @@ import { customFor } from '../crm/fields.js';
 import { timeline } from '../crm/sql.js';
 import { actorForMembership } from '../crm/system-actor.js';
 import { normalizeEmail, normalizePhone } from '../domain/contact-data.js';
+import { phoneVariants } from '../domain/whatsapp.js';
 import { Db, type Q } from '../infra/db.js';
 import { readCrm, responseNote, type CrmConfig } from './crm-config.js';
 import * as EngineModule from './engine/engine.js';
@@ -145,7 +146,12 @@ export class FormsCrmService implements OnModuleInit {
     }
     if (!created) {
       if (email) await this.addEmail(q, contactId, email);
-      if (phone) await q.query('insert into contact_phones (tenant_id, contact_id, e164) values (app.tenant_id(), $1, $2) on conflict do nothing', [contactId, phone]);
+      if (phone) {
+          // Mesmo número com ou sem o nono dígito: não repete.
+          await q.query(`insert into contact_phones (tenant_id, contact_id, e164) select app.tenant_id(), $1, $2
+                          where not exists (select 1 from contact_phones where contact_id = $1 and e164 = any($3::text[])) on conflict do nothing`,
+            [contactId, phone, phoneVariants(phone)]);
+        }
       // Nome informado no formulário entra só se o cadastro estiver sem nome de verdade (o nome do WhatsApp não passa por cima dele).
       if (c.name) {
         const cur = (await q.query<{ first_name: string }>('select first_name from contacts where id = $1', [contactId])).rows[0];

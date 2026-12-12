@@ -12,6 +12,10 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Contato repetido pelo nono dígito (12 dez 2026)
+
+- A busca de contato repetido (Greenn, formulários, n8n, cadastro, aviso de duplicado) passou a considerar o celular do Brasil com e sem o nono dígito como o mesmo número; o número sem o 9 não é acrescentado de novo no contato. Os repetidos que já existem aparecem no aviso "possível duplicado" do contato para mesclar.
+
 ### E-mail pela Brevo e variável {{email}} (12 dez 2026)
 
 - Configurações › Canais › Adicionar e-mail: botão **Brevo** (smtp-relay.brevo.com, 587, login e chave SMTP da Brevo, remetente verificado).

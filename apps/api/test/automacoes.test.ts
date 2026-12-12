@@ -428,6 +428,13 @@ describe('vendas na Greenn', () => {
     // Reembolso do mesmo comprador: outro gatilho, mesmo contato.
     const ref = await greenn.req('POST', path, sale({ currentStatus: 'refunded' }));
     assert.equal(ref.body.action, 'greenn.refunded');
+    // Mesmo celular sem o nono dígito (e outro e-mail): é o mesmo contato.
+    const sem9 = await greenn.req('POST', path, sale({ sale: { id: 5552, total: 97, method: 'PIX' }, client: { name: 'Bruno Lima', email: 'bruno.outro@cliente.test', cellphone: '+552177776666' } }));
+    assert.equal(sem9.body.action, 'greenn.paid');
+    const same = await f.admin.query<{ id: string }>(`select contact_id as id from contact_emails where email = 'bruno.outro@cliente.test'`);
+    assert.equal(same.rows[0]!.id, c.rows[0]!.id, 'celular com e sem o nono dígito acha o mesmo contato');
+    const ph = await f.admin.query('select e164 from contact_phones where contact_id = $1', [c.rows[0]!.id]);
+    assert.equal(ph.rowCount, 1, 'não repete o mesmo número sem o nono dígito');
     // Desligado: registra e não aplica.
     await admin.req('PUT', '/api/v1/greenn-sales', { active: false });
     assert.equal((await greenn.req('POST', path, sale({ currentStatus: 'waiting_payment' }))).body.action, 'desligado');
