@@ -10,6 +10,7 @@ import { normalizeEmail, normalizePhone } from '../domain/contact-data.js';
 import { Db, type Q } from '../infra/db.js';
 import { readCrm, responseNote, type CrmConfig } from './crm-config.js';
 import * as EngineModule from './engine/engine.js';
+import { STATES } from './engine/br.js';
 import { FormsCalendlyService, type CalendlyBooking } from './forms-calendly.service.js';
 import { FormsPublicService, type FormEvents } from './forms-public.service.js';
 
@@ -286,7 +287,34 @@ export class FormsCrmService implements OnModuleInit {
   }
 
   private async applyFields(q: Q, cfg: any, crm: CrmConfig, answers: any, contactId: string, dealId: string | null) {
+    // Endereço: as perguntas de estado e de CEP preenchem o endereço do contato sozinhas; as mapeadas valem por cima.
+    const addr: Record<string, string> = {};
+    for (const qq of cfg.questions ?? []) {
+      const raw = answers[qq.id];
+      if (!Engine.isAnswered(raw)) continue;
+      if (qq.type === 'state') { const uf = toUf(raw); if (uf) addr.state = uf; }
+      else if (qq.type === 'cep' && raw && typeof raw === 'object') Object.assign(addr, cepAddress(raw));
+      else if (qq.type === 'contact' && raw && typeof raw === 'object') {
+        for (const f of qq.fields ?? []) if ((f.type || f.key) === 'state') { const uf = toUf(raw[f.key]); if (uf) addr.state = uf; }
+      }
+    }
     for (const m of crm.fields) {
+      if (!m.target.startsWith('contact.address.')) continue;
+      const qq = (cfg.questions ?? []).find((x: any) => x.id === m.questionId);
+      if (!qq) continue;
+      let raw = answers[qq.id];
+      if (m.subField && raw && typeof raw === 'object' && !Array.isArray(raw)) raw = raw[m.subField];
+      if (!Engine.isAnswered(raw)) continue;
+      const key = m.target.slice('contact.address.'.length);
+      if (qq.type === 'cep' && raw && typeof raw === 'object') { const a = cepAddress(raw); if (a[key]) addr[key] = a[key]!; continue; }
+      const text = (m.subField ? String(raw) : Engine.formatAnswer(qq, raw)).trim().slice(0, 200);
+      if (key === 'state') { const uf = toUf(qq.type === 'state' ? raw : text); if (uf) addr.state = uf; }
+      else if (text) addr[key] = text;
+    }
+    if (Object.keys(addr).length) await q.query('update contacts set address = address || $2::jsonb where id = $1', [contactId, JSON.stringify(addr)]);
+
+    for (const m of crm.fields) {
+      if (m.target.startsWith('contact.address.')) continue;
       const qq = (cfg.questions ?? []).find((x: any) => x.id === m.questionId);
       if (!qq) continue;
       let raw = answers[qq.id];
@@ -517,4 +545,25 @@ export class FormsCrmService implements OnModuleInit {
     }
     return due.length;
   }
+}
+
+const plain = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+/** Sigla do estado a partir de "SC", "Santa Catarina" ou "Santa Catarina (SC)". Fora do Brasil ou desconhecido: null. */
+export function toUf(v: unknown): string | null {
+  const t = String(v ?? '').trim();
+  if (!t) return null;
+  const sig = /\(([A-Za-z]{2})\)\s*$/.exec(t)?.[1] ?? (t.length === 2 ? t : null);
+  if (sig) { const s = STATES.find((x: any) => x.uf === sig.toUpperCase()); if (s) return String(s.uf); }
+  const s = STATES.find((x: any) => plain(x.name) === plain(t.replace(/\s*\([^)]*\)\s*$/, '')));
+  return s ? String(s.uf) : null;
+}
+
+/** Resposta da pergunta de CEP ({ cep, street, district, city, state }) no formato do endereço do contato. */
+function cepAddress(v: any): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of ['cep', 'street', 'district', 'city'] as const) if (typeof v[k] === 'string' && v[k].trim()) out[k] = v[k].trim().slice(0, 200);
+  const uf = toUf(v.state);
+  if (uf) out.state = uf;
+  return out;
 }

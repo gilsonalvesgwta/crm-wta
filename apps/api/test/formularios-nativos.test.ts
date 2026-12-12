@@ -13,7 +13,7 @@ import * as E0 from '../src/forms/engine/engine.js';
 import * as T0 from '../src/forms/engine/templates.js';
 import { readImport } from '../src/forms/forms.service.js';
 import { csvSafe } from '../src/forms/forms-responses.service.js';
-import { FormsCrmService } from '../src/forms/forms-crm.service.js';
+import { FormsCrmService, toUf } from '../src/forms/forms-crm.service.js';
 import { FormsHooksService } from '../src/forms/forms-hooks.service.js';
 import { DispatcherService } from '../src/crm/dispatcher.service.js';
 import { AutomationsService, appointmentVars } from '../src/automations/automations.service.js';
@@ -613,6 +613,7 @@ describe('formulários do CRM: destino no CRM', () => {
     assert.equal(await tl('form.completed'), 1);
     assert.equal(await tl('form.not_qualified'), 0);
     assert.match((await q1('select body from notes where deal_id = $1', [dealId]))[0].body, /Lead qualificado: Sim[\s\S]*Concluiu o formulário/);
+    assert.equal((await q1('select address from contacts where id = $1', [contactId]))[0].address.state, 'SC', 'estado respondido vai para o endereço do contato');
 
     // Agendou pelo Calendly: compromisso na Agenda do responsável, ligado ao contato e ao negócio.
     const start = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 16) + ':00.000Z';
@@ -1136,4 +1137,13 @@ describe('formulários do CRM: apagar todas as respostas antes da campanha', () 
     assert.equal((await admin.get(`/api/v1/forms/${form.id}`)).body.status, 'published', 'formulário continua no ar');
     assert.equal((await visitor('PATCH', `/api/p/responses/${one}`, { token: 'x', answers: {} })).status, 404, 'resposta antiga não existe mais');
   });
+});
+
+test('estado do formulário para a sigla do endereço do contato', () => {
+  assert.equal(toUf('sc'), 'SC');
+  assert.equal(toUf('Santa Catarina (SC)'), 'SC');
+  assert.equal(toUf('sao paulo'), 'SP');
+  assert.equal(toUf('Paraná'), 'PR');
+  assert.equal(toUf('EX'), null, 'fora do Brasil não vira estado');
+  assert.equal(toUf('Lisboa'), null);
 });

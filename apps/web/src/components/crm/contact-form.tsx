@@ -6,8 +6,10 @@ import { ApiError, api } from '@/lib/api';
 import { phone, type Contact, type Duplicate, type Ref } from '@/lib/crm';
 import { Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
+import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
+import { UFS, lookupCep, maskCep, type Address } from '@/lib/address';
 import { CustomFieldInputs } from './custom-fields';
 import { useFields } from './data';
 import { EntityPicker, MemberSelect, TagPicker } from './pickers';
@@ -42,8 +44,18 @@ function ContactForm({ contact, organization, onSaved, onCancel }: {
   const [bDay, setBDay] = useState(contact?.birthday ? String(contact.birthday.day) : '');
   const [bMonth, setBMonth] = useState(contact?.birthday ? String(contact.birthday.month) : '');
   const [bYear, setBYear] = useState(contact?.birthday?.year ? String(contact.birthday.year) : '');
-  const [city, setCity] = useState(contact?.address.city ?? '');
-  const [state, setState] = useState(contact?.address.state ?? '');
+  const [addr, setAddr] = useState<Address>({ ...((contact?.address ?? {}) as Address) });
+  const setA = (p: Partial<Address>) => setAddr((a) => ({ ...a, ...p }));
+  const [cepMsg, setCepMsg] = useState<string | null>(null);
+  async function onCep(v: string) {
+    const cep = maskCep(v);
+    setA({ cep });
+    setCepMsg(null);
+    if (cep.length !== 9) return;
+    const r = await lookupCep(cep);
+    if (r) setAddr((a) => ({ ...a, cep, street: r.street || a.street, district: r.district || a.district, city: r.city || a.city, state: r.state || a.state }));
+    else setCepMsg('CEP não encontrado. Preencha o endereço à mão.');
+  }
   const [custom, setCustom] = useState<Record<string, unknown>>(contact?.custom ?? {});
   const [source, setSource] = useState('');
   const [busy, setBusy] = useState(false);
@@ -60,7 +72,7 @@ function ContactForm({ contact, organization, onSaved, onCancel }: {
       phones: phones.filter((x) => x.number.trim()).map((x, i) => ({ ...x, isPrimary: i === 0 })),
       tagIds: tags, custom,
       birthday: bDay && bMonth ? { day: Number(bDay), month: Number(bMonth), year: bYear ? Number(bYear) : null } : null,
-      address: { ...(contact?.address ?? {}), city, state },
+      address: Object.fromEntries(Object.entries({ ...(contact?.address ?? {}), ...addr }).map(([k, v]) => [k, String(v ?? '').trim()])),
     };
     if (owner !== undefined) body.ownerId = owner;
     if (!contact) {
@@ -182,10 +194,26 @@ function ContactForm({ contact, organization, onSaved, onCancel }: {
         </div>
         {err?.fieldError('birthday') ? <p className="mt-1 text-[13px] text-bad">{err.fieldError('birthday')}</p> : null}
       </fieldset>
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px]">
-        <Field label="Cidade" value={city} onChange={(e) => setCity(e.target.value)} />
-        <Field label="UF" value={state} maxLength={2} onChange={(e) => setState(e.target.value.toUpperCase())} />
-      </div>
+      <fieldset className="flex flex-col gap-4">
+        <legend className="mb-1 text-sm font-medium">Endereço</legend>
+        <div className="grid gap-4 sm:grid-cols-[160px_minmax(0,1fr)]">
+          <Field label="CEP" inputMode="numeric" value={addr.cep ?? ''} onChange={(e) => void onCep(e.target.value)} hint={cepMsg ?? 'Preenche rua, bairro e cidade.'} />
+          <Field label="Endereço (rua, avenida)" value={addr.street ?? ''} maxLength={200} onChange={(e) => setA({ street: e.target.value })} />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-[120px_minmax(0,1fr)_minmax(0,1fr)]">
+          <Field label="Número" value={addr.number ?? ''} maxLength={20} onChange={(e) => setA({ number: e.target.value })} />
+          <Field label="Complemento" value={addr.complement ?? ''} maxLength={100} onChange={(e) => setA({ complement: e.target.value })} />
+          <Field label="Bairro" value={addr.district ?? ''} maxLength={100} onChange={(e) => setA({ district: e.target.value })} />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
+          <Field label="Cidade" value={addr.city ?? ''} maxLength={100} onChange={(e) => setA({ city: e.target.value })} />
+          <Select label="Estado (UF)" value={addr.state ?? ''} onChange={(e) => setA({ state: e.target.value })}>
+            <option value="">—</option>
+            {addr.state && !UFS.some(([uf]) => uf === addr.state) ? <option value={addr.state}>{addr.state}</option> : null}
+            {UFS.map(([uf, name]) => <option key={uf} value={uf}>{name} ({uf})</option>)}
+          </Select>
+        </div>
+      </fieldset>
       <TagPicker value={tags} onChange={setTags} />
       <CustomFieldInputs defs={defs ?? []} value={custom} onChange={setCustom} error={err} />
       {!contact ? (

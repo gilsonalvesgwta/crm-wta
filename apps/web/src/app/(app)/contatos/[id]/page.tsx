@@ -1,4 +1,5 @@
 'use client';
+import { addressLine } from '@/lib/address';
 import { use, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -111,7 +112,7 @@ export default function ContactPage({ params }: { params: Promise<{ id: string }
               <Detail label="Equipe">{c.team?.name}</Detail>
               <Detail label="Aniversário">{c.birthday ? `${c.birthday.day} de ${MONTHS[c.birthday.month - 1]}${c.birthday.year ? ` de ${c.birthday.year}` : ''}` : null}</Detail>
               <Detail label="Documento">{c.taxId}</Detail>
-              <Detail label="Cidade">{[c.address.city, c.address.state].filter(Boolean).join(' / ')}</Detail>
+              <Detail label="Endereço">{addressLine(c.address)}</Detail>
               <Detail label="Etiquetas">{c.tags.length ? <div className="flex flex-wrap gap-1">{c.tags.map((t) => <TagChip key={t.id} tag={t} />)}</div> : null}</Detail>
               <Detail label="Criado em">{fmtDate.format(new Date(c.createdAt))}</Detail>
             </dl>

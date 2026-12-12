@@ -44,7 +44,7 @@ export const crmConfig = z.object({
     questionId: z.string().min(1).max(60),
     /** Campo dentro da pergunta de contato (nome, whatsapp, e-mail…). */
     subField: z.string().max(60).nullable().default(null),
-    target: z.string().regex(/^(contact\.email|contact\.custom\.[a-z0-9_]{1,60}|deal\.custom\.[a-z0-9_]{1,60})$/, { message: 'Campo inválido.' }),
+    target: z.string().regex(/^(contact\.email|contact\.address\.(cep|street|number|complement|district|city|state)|contact\.custom\.[a-z0-9_]{1,60}|deal\.custom\.[a-z0-9_]{1,60})$/, { message: 'Campo inválido.' }),
   })).max(60).default([]),
   /** Nota no negócio (ou no contato) com todas as respostas, atualizada a cada resposta. */
   note: z.boolean().default(true),
