@@ -120,3 +120,63 @@ export function secretMatches(received: string, expected: string): boolean {
   const b = createHash('sha256').update(expected).digest();
   return timingSafeEqual(a, b);
 }
+
+// ---- Vendas da empresa (webhook por empresa, gatilhos das automações) ---------
+
+/** Gatilho das automações para o aviso de venda de uma empresa (null: só registra). */
+export function greennSaleKind(e: GreennEvent): string | null {
+  if (e.type === 'lead') return 'greenn.abandoned';
+  if (e.type === 'sale') {
+    switch (e.status) {
+      case 'paid': return 'greenn.paid';
+      case 'waiting_payment': return 'greenn.waiting_payment';
+      case 'refused': return 'greenn.refused';
+      case 'refunded': case 'chargedback': return 'greenn.refunded';
+      case 'abandoned': return 'greenn.abandoned';
+      default: return null;
+    }
+  }
+  if (e.status === 'paid' || e.status === 'trialing') return 'greenn.subscription_active';
+  if (e.status === 'unpaid' || e.status === 'canceled' || e.status === 'ended') return 'greenn.subscription_canceled';
+  return null;
+}
+
+export type GreennExtras = { amountCents: number | null; method: string | null; phone: string | null; name: string | null; email: string | null };
+
+/** Valor, forma de pagamento e o contato (também do carrinho abandonado, que pode vir sem e-mail). */
+export function greennExtras(body: unknown): GreennExtras {
+  const root = obj(body) ?? {};
+  const sale = obj(root.sale) ?? obj(root.currentSale) ?? {};
+  const person = obj(root.client) ?? obj(root.lead) ?? {};
+  let amountCents: number | null = null;
+  for (const k of ['total', 'amount', 'price', 'value']) {
+    const raw = sale[k];
+    const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw.replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) : NaN;
+    if (Number.isFinite(n) && n >= 0 && n < 1e9) { amountCents = Math.round(n * 100); break; }
+  }
+  const email = str(person.email)?.toLowerCase() ?? null;
+  return {
+    amountCents,
+    method: str(sale.method)?.slice(0, 40) ?? null,
+    phone: (str(person.cellphone) ?? str(person.phone))?.slice(0, 40) ?? null,
+    name: str(person.name)?.slice(0, 200) ?? null,
+    email: email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email.slice(0, 254) : null,
+  };
+}
+
+const METHODS: Record<string, string> = {
+  CREDIT_CARD: 'cartão de crédito', TWO_CREDIT_CARDS: 'dois cartões', PIX: 'Pix', BOLETO: 'boleto', PAYPAL: 'PayPal',
+};
+
+/** "PIX" → "Pix", "CREDIT_CARD" → "cartão de crédito". */
+export function greennMethodLabel(m: string | null): string {
+  if (!m) return '';
+  return METHODS[m.toUpperCase()] ?? m.toLowerCase().replace(/_/g, ' ');
+}
+
+/** Impressão digital do aviso de venda (inclui a empresa: o mesmo aviso em duas empresas conta para as duas). */
+export function saleFingerprint(e: GreennEvent, x: GreennExtras): string {
+  return createHash('sha256')
+    .update(['venda', e.type, e.status, e.productId, e.saleId, e.contractId, e.periodEnd, e.customer?.email ?? x.email, x.phone].join('|'))
+    .digest('hex');
+}

@@ -376,3 +376,62 @@ describe('n8n: chave de API e entrada de dados', () => {
     assert.equal((await n8n.req('GET', '/api/v1/contacts', undefined, { authorization: `Bearer ${key}` })).status, 401);
   });
 });
+
+describe('vendas na Greenn', () => {
+  const sale = (over: Record<string, unknown> = {}) => ({
+    type: 'sale', currentStatus: 'paid',
+    product: { id: 777, name: 'Curso Riqueza a Dois', type: 'TRANSACTION' },
+    sale: { id: 5551, total: '97.00', method: 'PIX' },
+    client: { name: 'Bruno Lima', email: 'bruno@cliente.test', cellphone: '+5521977776666' },
+    ...over,
+  });
+
+  test('compra aprovada: comprador vira contato e a automação do produto manda a entrega', async () => {
+    assert.equal((await admin.get('/api/v1/greenn-sales')).body.webhook, null);
+    const on = await admin.req('PUT', '/api/v1/greenn-sales', { active: true, tagIds: [tagVip] });
+    assert.equal(on.status, 200, JSON.stringify(on.body));
+    const path = new URL(on.body.webhook.url).pathname;
+    assert.match(path, /^\/api\/v1\/public\/greenn\/[0-9a-f-]{36}\.[A-Za-z0-9_-]{32}$/);
+
+    const entrega = await rule({
+      name: 'Entrega', trigger: { type: 'greenn.paid', productId: '777' },
+      actions: [{ type: 'send_whatsapp', accountId: wa, text: 'Olá, {{primeiro_nome}}! {{produto}} aprovado: {{valor_compra}} no {{forma_pagamento}} (venda {{codigo_venda}}).' }],
+    });
+    const outro = await rule({ name: 'Outro produto', trigger: { type: 'greenn.paid', productId: '999' }, actions: [{ type: 'add_tag', tagId: tagVip }] });
+
+    const greenn = new Browser(app, '10.80.9.1');
+    const r = await greenn.req('POST', path, sale());
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.action, 'greenn.paid');
+    assert.equal((await greenn.req('POST', path, sale())).body.action, 'repetido', 'o mesmo aviso de novo não repete');
+    assert.equal((await greenn.req('POST', path.slice(0, -3) + 'xyz', sale())).status, 404, 'endereço adulterado');
+
+    await tick();
+    const runs = await runsOf(entrega);
+    assert.equal(runs.length, 1);
+    assert.equal(runs[0]!.status, 'done', JSON.stringify(runs[0]));
+    const sent = evo.sent.at(-1)!;
+    assert.equal(sent.body.number, '5521977776666');
+    assert.match(sent.body.text, /^Olá, Bruno! Curso Riqueza a Dois aprovado: R\$\s?97,00 no Pix \(venda 5551\)\.$/);
+    assert.equal((await runsOf(outro)).length, 0, 'automação de outro produto não age');
+
+    const ev = (await admin.get('/api/v1/greenn-sales/events')).body.items;
+    assert.equal(ev.length, 1);
+    assert.equal(ev[0].label, 'Compra aprovada');
+    assert.equal(ev[0].amountCents, 9700);
+    const c = await f.admin.query<{ id: string }>(`select contact_id as id from contact_emails where email = 'bruno@cliente.test'`);
+    assert.equal(ev[0].contactId, c.rows[0]!.id);
+    assert.equal((await f.admin.query('select 1 from contact_tags where contact_id = $1 and tag_id = $2', [c.rows[0]!.id, tagVip])).rowCount, 1, 'etiqueta de comprador');
+    const tl = await f.admin.query<{ kind: string }>(`select kind from timeline_entries where contact_id = $1 and kind like 'greenn.%'`, [c.rows[0]!.id]);
+    assert.deepEqual(tl.rows.map((x) => x.kind), ['greenn.paid']);
+
+    // Reembolso do mesmo comprador: outro gatilho, mesmo contato.
+    const ref = await greenn.req('POST', path, sale({ currentStatus: 'refunded' }));
+    assert.equal(ref.body.action, 'greenn.refunded');
+    // Desligado: registra e não aplica.
+    await admin.req('PUT', '/api/v1/greenn-sales', { active: false });
+    assert.equal((await greenn.req('POST', path, sale({ currentStatus: 'waiting_payment' }))).body.action, 'desligado');
+    await admin.req('PATCH', `/api/v1/automations/${entrega}`, { active: false });
+    await admin.req('PATCH', `/api/v1/automations/${outro}`, { active: false });
+  });
+});

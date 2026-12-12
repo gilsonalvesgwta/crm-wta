@@ -152,6 +152,9 @@ begin
   -- Pós-venda: configuração e a situação de um negócio.
   insert into aftersale_settings (tenant_id, enabled, alert_text, customer_text, updated_by) values (p_tenant, false, 'Aviso', 'Mensagem', p_member);
   insert into lead_forms (tenant_id, name, created_by) values (p_tenant, 'Formulário do site', p_member);
+  insert into sales_webhooks (id, tenant_id, created_by) values (t.id(p_tenant, 66), p_tenant, p_member);
+  insert into sales_events (tenant_id, webhook_id, fingerprint, kind, status, product_id, product_name, customer_email, contact_id)
+  values (p_tenant, t.id(p_tenant, 66), 'fp-' || p_tenant::text, 'greenn.paid', 'paid', '1234', 'Curso', 'comprador@cliente.test', t.id(p_tenant, 2));
   insert into qual_forms (tenant_id, name, slug, status, config, published, created_by)
   values (p_tenant, 'Consultoria', 'consultoria', 'published', '{"questions": []}', '{"questions": []}', p_member);
   insert into qual_form_responses (tenant_id, form_id, token_hash, is_lead, contact_id)

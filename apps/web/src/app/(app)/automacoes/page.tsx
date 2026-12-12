@@ -22,6 +22,7 @@ import { PageHeader } from '@/components/ui/misc';
 type Trigger =
   | { type: 'contact.created' | 'lead.created' | 'deal.created' | 'deal.won' | 'deal.lost' | 'message.received' }
   | { type: FormTrigger; formId?: string | null }
+  | { type: GreennTrigger; productId?: string | null }
   | { type: 'deal.stage_changed'; stageId?: string | null }
   | { type: 'birthday'; time: string }
   | { type: 'deal.inactive'; days: number }
@@ -52,6 +53,8 @@ type Run = {
 
 type FormTrigger = 'form.lead_created' | 'form.answered' | 'form.qualified' | 'form.not_qualified' | 'form.completed' | 'form.scheduled' | 'form.abandoned';
 const isFormTrigger = (t: string): t is FormTrigger => t.startsWith('form.');
+type GreennTrigger = 'greenn.paid' | 'greenn.waiting_payment' | 'greenn.refused' | 'greenn.refunded' | 'greenn.subscription_active' | 'greenn.subscription_canceled' | 'greenn.abandoned';
+const isGreennTrigger = (t: string): t is GreennTrigger => t.startsWith('greenn.');
 
 const TRIGGERS: { type: Trigger['type']; label: string }[] = [
   { type: 'contact.created', label: 'Contato novo' },
@@ -71,6 +74,13 @@ const TRIGGERS: { type: Trigger['type']; label: string }[] = [
   { type: 'form.completed', label: 'Formulário: concluiu' },
   { type: 'form.scheduled', label: 'Formulário: agendou reunião' },
   { type: 'form.abandoned', label: 'Formulário: parou no meio' },
+  { type: 'greenn.paid', label: 'Greenn: compra aprovada' },
+  { type: 'greenn.waiting_payment', label: 'Greenn: aguardando pagamento (Pix ou boleto gerado)' },
+  { type: 'greenn.refused', label: 'Greenn: pagamento recusado' },
+  { type: 'greenn.refunded', label: 'Greenn: reembolso ou chargeback' },
+  { type: 'greenn.subscription_active', label: 'Greenn: assinatura ativa (paga ou em teste)' },
+  { type: 'greenn.subscription_canceled', label: 'Greenn: assinatura cancelada ou atrasada' },
+  { type: 'greenn.abandoned', label: 'Greenn: carrinho abandonado' },
 ];
 const ACTIONS: { type: Action['type']; label: string }[] = [
   { type: 'send_whatsapp', label: 'Enviar WhatsApp' },
@@ -103,6 +113,14 @@ const TEMPLATES: { title: string; draft: (ids: { wa?: string; mail?: string }) =
     title: 'Lembrete por WhatsApp 1 dia antes da reunião',
     draft: ({ wa }) => ({ name: 'Lembrete da reunião', active: true, trigger: { type: 'activity.before', minutes: 1440, activityType: 'meeting' }, filters: {},
       actions: [{ type: 'send_whatsapp', accountId: wa ?? '', text: '{{saudacao}}, {{primeiro_nome}}! Passando para lembrar da nossa reunião {{compromisso_data}} às {{compromisso_hora}}. {{compromisso_local}}' }] }),
+  },
+  {
+    title: 'Entrega do produto por WhatsApp e e-mail quando a compra na Greenn é aprovada',
+    draft: ({ wa, mail }) => ({ name: 'Entrega do produto (Greenn)', active: true, trigger: { type: 'greenn.paid', productId: null }, filters: {},
+      actions: [
+        { type: 'send_whatsapp', accountId: wa ?? '', text: '{{saudacao}}, {{primeiro_nome}}! Sua compra de *{{produto}}* foi aprovada. Obrigado pela confiança!\n\nPara acessar: (cole aqui o link de acesso ou as instruções)\n\nQualquer dúvida, é só responder esta mensagem.' },
+        { type: 'send_email', accountId: mail ?? '', subject: 'Seu acesso a {{produto}}', text: 'Olá, {{primeiro_nome}}!\n\nSua compra de {{produto}} ({{valor_compra}}) foi aprovada.\n\nComo acessar: (cole aqui o link de acesso ou as instruções)\n\nEquipe {{empresa}}' },
+      ] }),
   },
   {
     title: 'Follow-up de negócio parado',
@@ -286,6 +304,7 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
   const allStages = (pipelines ?? []).flatMap((p) => p.stages.map((s) => ({ ...s, pipeline: p.name, pipelineId: p.id })));
   const isDeal = d.trigger.type.startsWith('deal.') || isFormTrigger(d.trigger.type);
   const forms = useLoad(() => api<{ items: { id: string; name: string }[] }>('GET', '/api/v1/forms').then((r) => r.items).catch(() => []), []);
+  const greennProducts = useLoad(() => api<{ products?: { id: string; name: string | null }[] }>('GET', '/api/v1/greenn-sales').then((r) => r.products ?? []).catch(() => []), []);
 
   const setAction = (i: number, a: Action) => setD({ ...d, actions: d.actions.map((x, j) => (j === i ? a : x)) });
   const move = (i: number, by: number) => {
@@ -324,7 +343,7 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
           <Select label="Acontecimento" value={d.trigger.type}
             onChange={(e) => {
               const t = e.target.value as Trigger['type'];
-              const trigger: Trigger = t === 'activity.before' ? { type: t, minutes: 1440, activityType: 'meeting' } : t === 'birthday' ? { type: t, time: '09:00' } : t === 'deal.inactive' ? { type: t, days: 3 } : t === 'deal.stage_changed' ? { type: t, stageId: null } : isFormTrigger(t) ? { type: t, formId: null } : { type: t } as Trigger;
+              const trigger: Trigger = t === 'activity.before' ? { type: t, minutes: 1440, activityType: 'meeting' } : t === 'birthday' ? { type: t, time: '09:00' } : t === 'deal.inactive' ? { type: t, days: 3 } : t === 'deal.stage_changed' ? { type: t, stageId: null } : isFormTrigger(t) ? { type: t, formId: null } : isGreennTrigger(t) ? { type: t, productId: null } : { type: t } as Trigger;
               setD({ ...d, trigger, actions: t.startsWith('deal.') || isFormTrigger(t) || t === 'activity.before' ? d.actions : d.actions.filter((a) => a.type !== 'move_stage') });
             }}>
             {TRIGGERS.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}
@@ -341,6 +360,17 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
               <option value="">Qualquer formulário</option>
               {(forms.data ?? []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
             </Select>
+          ) : null}
+          {isGreennTrigger(d.trigger.type) ? (
+            <>
+              <Field label="Produto (código na Greenn)" value={(d.trigger as { productId?: string | null }).productId ?? ''} list="greenn-produtos"
+                onChange={(e) => setD({ ...d, trigger: { type: d.trigger.type as GreennTrigger, productId: e.target.value.trim() || null } })}
+                placeholder="Vazio = todos os produtos" error={fieldErr('trigger.productId')}
+                hint="O comprador vira contato do CRM sozinho. Ligue o webhook em Configurações › API e n8n › Greenn (suas vendas)." />
+              <datalist id="greenn-produtos">
+                {(greennProducts.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name ?? p.id}</option>)}
+              </datalist>
+            </>
           ) : null}
           {d.trigger.type === 'birthday' ? (
             <Field label="Horário do envio" type="time" value={d.trigger.time} onChange={(e) => setD({ ...d, trigger: { type: 'birthday', time: e.target.value } })}

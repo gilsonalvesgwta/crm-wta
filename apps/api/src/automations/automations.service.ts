@@ -4,6 +4,7 @@ import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
 import { dealActionsAllowed, greeting, noticePhone, render, type Action, type Filters, type RuleInput, type Trigger } from '../domain/automations.js';
+import { greennMethodLabel } from '../domain/greenn.js';
 import { resolvePublicHost } from '../domain/net-guard.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
@@ -290,6 +291,7 @@ export class AutomationsService {
       whatsapp_link: ctx.contact?.phone ? `https://wa.me/${ctx.contact.phone.replace(/\D/g, '')}` : '',
       link: ctx.deal ? `${this.cfg.APP_URL}/negocios/${ctx.deal.id}` : ctx.contact ? `${this.cfg.APP_URL}/contatos/${ctx.contact.id}` : '',
       ...appointmentVars(ctx.appointment ?? null, ctx.timezone || 'America/Sao_Paulo'),
+      ...saleVars(ctx.event),
     };
   }
 
@@ -474,6 +476,19 @@ export class AutomationsService {
 }
 
 /** Telefone para ler: +55 47 99999-0000 (outros países ficam como estão). */
+/** Variáveis da venda na Greenn (só nos gatilhos "Greenn: …"). */
+export function saleVars(ev: { kind: string; data: Record<string, unknown> } | null): Record<string, string> {
+  if (!ev || !ev.kind.startsWith('greenn.')) return {};
+  const d = ev.data;
+  const cents = typeof d.amountCents === 'number' ? d.amountCents : null;
+  return {
+    produto: typeof d.productName === 'string' ? d.productName : '',
+    valor_compra: cents != null ? (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '',
+    forma_pagamento: greennMethodLabel(typeof d.method === 'string' ? d.method : null),
+    codigo_venda: typeof d.saleId === 'string' ? d.saleId : typeof d.contractId === 'string' ? d.contractId : '',
+  };
+}
+
 export function phoneLabel(e164: string | null): string {
   if (!e164) return '';
   const m = /^\+55(\d{2})(\d{4,5})(\d{4})$/.exec(e164);

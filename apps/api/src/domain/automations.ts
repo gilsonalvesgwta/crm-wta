@@ -5,7 +5,8 @@ import { z } from 'zod';
 const uuid = z.string().uuid({ message: 'Escolha um item da lista.' });
 
 export const FORM_TRIGGERS = ['form.lead_created', 'form.answered', 'form.qualified', 'form.not_qualified', 'form.completed', 'form.scheduled', 'form.abandoned'] as const;
-export const EVENT_TRIGGERS = ['contact.created', 'lead.created', 'deal.created', 'deal.stage_changed', 'deal.won', 'deal.lost', 'message.received', ...FORM_TRIGGERS] as const;
+export const GREENN_TRIGGERS = ['greenn.paid', 'greenn.waiting_payment', 'greenn.refused', 'greenn.refunded', 'greenn.subscription_active', 'greenn.subscription_canceled', 'greenn.abandoned'] as const;
+export const EVENT_TRIGGERS = ['contact.created', 'lead.created', 'deal.created', 'deal.stage_changed', 'deal.won', 'deal.lost', 'message.received', ...FORM_TRIGGERS, ...GREENN_TRIGGERS] as const;
 
 export const trigger = z.discriminatedUnion('type', [
   z.object({ type: z.literal('contact.created') }),
@@ -17,6 +18,12 @@ export const trigger = z.discriminatedUnion('type', [
   z.object({ type: z.literal('message.received') }),
   // Formulários do CRM: de um formulário (formId) ou de todos.
   ...FORM_TRIGGERS.map((t) => z.object({ type: z.literal(t), formId: uuid.nullable().optional() })),
+  // Vendas na Greenn: de um produto (código da Greenn) ou de todos.
+  ...GREENN_TRIGGERS.map((t) => z.object({
+    type: z.literal(t),
+    productId: z.string().trim().regex(/^[0-9A-Za-z_-]{1,40}$/, { message: 'Use o código do produto na Greenn (números).' }).nullable().optional()
+      .or(z.literal('').transform(() => null)),
+  })),
   z.object({ type: z.literal('birthday'), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Use HH:MM.' }).default('09:00') }),
   z.object({ type: z.literal('deal.inactive'), days: z.number().int().min(1, { message: 'Mínimo 1 dia.' }).max(365) }),
   // X minutos antes de um compromisso da Agenda (reunião, ligação, visita ou qualquer um com horário).
@@ -92,6 +99,12 @@ export const VARIABLES: { key: string; label: string }[] = [
   { key: 'compromisso_hora', label: 'Horário do próximo compromisso (ex.: 14:30)' },
   { key: 'compromisso_titulo', label: 'Título do próximo compromisso' },
   { key: 'compromisso_local', label: 'Local ou link do próximo compromisso' },
+  { key: 'telefone', label: 'Telefone do contato' },
+  { key: 'whatsapp_link', label: 'Link que abre a conversa no WhatsApp com o contato' },
+  { key: 'produto', label: 'Greenn: nome do produto comprado' },
+  { key: 'valor_compra', label: 'Greenn: valor da compra' },
+  { key: 'forma_pagamento', label: 'Greenn: forma de pagamento (Pix, boleto, cartão)' },
+  { key: 'codigo_venda', label: 'Greenn: código da venda' },
 ];
 
 /** "Bom dia", "Boa tarde" ou "Boa noite" pela hora no fuso da empresa (5h–12h, 12h–18h, 18h–5h). */

@@ -256,6 +256,13 @@ export function timelineText(e: TimelineEntry): string {
     case 'form.completed': return `Formulário "${d.formName ?? ''}": concluiu${d.score ? ` (${d.score} pontos)` : ''}`;
     case 'form.scheduled': return `Formulário "${d.formName ?? ''}": agendou reunião${d.via === 'calendly' ? ' pelo Calendly' : ''}`;
     case 'form.abandoned': return `Formulário "${d.formName ?? ''}": parou no meio`;
+    case 'greenn.paid': case 'greenn.waiting_payment': case 'greenn.refused': case 'greenn.refunded':
+    case 'greenn.subscription_active': case 'greenn.subscription_canceled': case 'greenn.abandoned': {
+      const what = GREENN_LABEL[e.kind] ?? e.kind;
+      const cents = (e.data as Record<string, unknown>).amountCents;
+      const value = typeof cents === 'number' ? ` — ${(cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : '';
+      return `Greenn: ${what}${d.productName ? ` (${d.productName})` : ''}${value}`;
+    }
     case 'message.failed': return `Mensagem não enviada (${CHANNEL_LABEL[String(d.channel)] ?? d.channel})`;
     default: return e.kind;
   }
@@ -273,3 +280,14 @@ function fieldNames(f: string | string[] | null | undefined): string {
   const list = Array.isArray(f) ? [...new Set(f.map((x) => FIELD_NAMES[x] ?? x))] : [];
   return list.length ? list.join(', ') : 'dados';
 }
+
+/** Avisos de venda da Greenn (linha do tempo, automações e Configurações). */
+export const GREENN_LABEL: Record<string, string> = {
+  'greenn.paid': 'compra aprovada',
+  'greenn.waiting_payment': 'aguardando pagamento',
+  'greenn.refused': 'pagamento recusado',
+  'greenn.refunded': 'reembolso ou chargeback',
+  'greenn.subscription_active': 'assinatura ativa',
+  'greenn.subscription_canceled': 'assinatura cancelada ou atrasada',
+  'greenn.abandoned': 'carrinho abandonado',
+};

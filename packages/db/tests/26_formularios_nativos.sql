@@ -123,3 +123,14 @@ select t.ok((select count(*) from app.google_sync_due(10) where tenant_id = t.a(
 reset role;
 select t.throws($$insert into google_connections (tenant_id, membership_id, purpose, email, secret, contacts_enabled) select tenant_id, id, 'contacts', 'outra@gmail.test', '\x00', true from memberships where tenant_id = t.a() and id <> (select membership_id from google_connections where tenant_id = t.a() limit 1) limit 1$$, '23505', 'uma conta de contatos por empresa');
 select t.throws($$insert into google_connections (tenant_id, membership_id, purpose, email, secret, contacts_enabled) values (t.a(), (select membership_id from google_connections where tenant_id = t.a() limit 1), 'calendar', 'x@gmail.test', '\x00', true)$$, '23514', 'contatos só numa conexão de contatos');
+
+-- Vendas na Greenn (webhook por empresa).
+set role crm_app;
+select t.ctx(t.a(), t.ua());
+select t.ok((select count(*) from sales_webhooks) = 1 and (select count(*) from sales_events) = 1, 'a empresa vê o próprio webhook e as próprias vendas');
+select t.throws($$insert into sales_webhooks (tenant_id) values (t.a())$$, '23505', 'um webhook da Greenn por empresa');
+select t.throws($$insert into sales_events (tenant_id, webhook_id, fingerprint, kind) values (t.b(), t.id(t.b(), 66), 'x', 'greenn.paid')$$, '42501', 'não grava venda de outra empresa');
+select t.throws($$insert into sales_events (tenant_id, webhook_id, fingerprint, kind) values (t.a(), t.id(t.a(), 66), 'fp-' || t.a()::text, 'greenn.paid')$$, '23505', 'aviso repetido fica uma vez só');
+select t.ok((select tenant_id from app.sales_webhook_lookup(t.id(t.a(), 66))) = t.a(), 'endereço assinado acha a empresa do webhook');
+select t.ctx(null, null);
+reset role;

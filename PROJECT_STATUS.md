@@ -12,6 +12,14 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Greenn: vendas da empresa disparam automações (12 dez 2026)
+
+- Configurações › API e n8n › **Greenn (suas vendas)**: endereço de webhook exclusivo de cada empresa (assinado; "Gerar novo endereço" invalida o anterior), ligar/desligar, etiquetas para quem comprou, responsável pelos compradores novos e a lista dos últimos 100 avisos com o resultado.
+- Cada aviso cria ou atualiza o contato do comprador (nome, e-mail, WhatsApp; origem "greenn") e entra na linha do tempo. Aviso repetido é aplicado uma vez só.
+- Gatilhos novos nas automações (de um produto, pelo código da Greenn, ou de todos): compra aprovada, aguardando pagamento, pagamento recusado, reembolso/chargeback, assinatura ativa, assinatura cancelada/atrasada, carrinho abandonado. Variáveis `{{produto}}`, `{{valor_compra}}`, `{{forma_pagamento}}`, `{{codigo_venda}}`. Modelo pronto "Entrega do produto por WhatsApp e e-mail".
+- Migração 0050 (só acrescenta: `sales_webhooks`, `sales_events`, `app.sales_webhook_lookup` e a função de varredura das automações com os gatilhos novos e o filtro por produto). Nada muda na Plataforma › Greenn (cobrança do CRM).
+- Em assinatura, "compra aprovada" vem a cada cobrança paga (a Greenn avisa cada venda): para entregar só uma vez, use a etiqueta de comprador como filtro inverso ou o gatilho "assinatura ativa".
+
 ### Contatos: endereço completo (11 dez 2026)
 
 - Cadastro do contato com CEP (busca rua, bairro e cidade no ViaCEP), endereço, número, complemento, bairro, cidade e estado (lista de UFs), no campo `address` que já existia (sem migração). Detalhe mostra o endereço numa linha.
