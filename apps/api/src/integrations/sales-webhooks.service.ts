@@ -127,7 +127,7 @@ export class SalesWebhooksService {
   async events(actor: Actor) {
     return this.db.app(tenantCtx(actor), async (q) => (await q.query(
       `select e.id, e.kind, e.event_type as "eventType", e.status, e.product_id as "productId", e.product_name as "productName",
-              e.sale_id as "saleId", e.amount_cents as "amountCents", e.method, e.customer_name as "customerName",
+              e.sale_id as "saleId", e.amount_cents::float8 as "amountCents", e.method, e.customer_name as "customerName",
               e.customer_email as "customerEmail", e.contact_id as "contactId", e.result, e.received_at as "receivedAt"
          from sales_events e order by e.received_at desc limit 100`)).rows.map((r: any) => ({ ...r, label: KIND_LABEL[r.kind] ?? 'Só registrado' })));
   }
