@@ -554,9 +554,9 @@ export function toUf(v: unknown): string | null {
   const t = String(v ?? '').trim();
   if (!t) return null;
   const sig = /\(([A-Za-z]{2})\)\s*$/.exec(t)?.[1] ?? (t.length === 2 ? t : null);
-  if (sig) { const s = STATES.find((x: any) => x.uf === sig.toUpperCase()); if (s) return s.uf; }
+  if (sig) { const s = STATES.find((x: any) => x.uf === sig.toUpperCase()); if (s) return String(s.uf); }
   const s = STATES.find((x: any) => plain(x.name) === plain(t.replace(/\s*\([^)]*\)\s*$/, '')));
-  return s ? s.uf : null;
+  return s ? String(s.uf) : null;
 }
 
 /** Resposta da pergunta de CEP ({ cep, street, district, city, state }) no formato do endereço do contato. */
