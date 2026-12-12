@@ -201,6 +201,10 @@ Cobrança das empresas que compram o CRM. Mesma regra da plataforma Português c
 
 **Teste real pendente:** uma compra de teste com o produto ligado a um plano, conferindo a empresa criada, o convite e a vigência.
 
+## Greenn (vendas das empresas clientes)
+
+Diferente da cobrança acima: cada empresa recebe os avisos das vendas dos próprios produtos. Endereço em Configurações › API e n8n › Greenn (suas vendas): `APP_URL/api/v1/public/greenn/<id>.<assinatura>`. O aviso é lido pelo mesmo leitor (`readGreennEvent`); valor em `sale.total`/`amount`, forma em `sale.method`, telefone em `client.cellphone`. Situações: venda `paid`, `waiting_payment`, `refused`, `refunded`/`chargedback`; contrato `paid`/`trialing` e `unpaid`/`canceled`/`ended`; `lead` = carrinho abandonado. **Teste real pendente** com uma compra de teste da empresa.
+
 ## Operadoras de voz (campanhas de ligação)
 
 Campanha "Ligação (torpedo de voz)": o CRM pede a ligação à operadora escolhida, a operadora busca o áudio num endereço público assinado e avisa o resultado num endereço assinado por operadora. Cadastro em Configurações › Canais › Ligações (só administrador). Nada fica validado sem uma ligação de teste atendida com a conta da empresa.
