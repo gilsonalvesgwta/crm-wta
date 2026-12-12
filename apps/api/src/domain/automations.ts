@@ -99,6 +99,7 @@ export const VARIABLES: { key: string; label: string }[] = [
   { key: 'compromisso_hora', label: 'Horário do próximo compromisso (ex.: 14:30)' },
   { key: 'compromisso_titulo', label: 'Título do próximo compromisso' },
   { key: 'compromisso_local', label: 'Local ou link do próximo compromisso' },
+  { key: 'email', label: 'E-mail do contato' },
   { key: 'telefone', label: 'Telefone do contato' },
   { key: 'whatsapp_link', label: 'Link que abre a conversa no WhatsApp com o contato' },
   { key: 'produto', label: 'Greenn: nome do produto comprado' },
