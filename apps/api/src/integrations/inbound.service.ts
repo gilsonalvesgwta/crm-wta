@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Actor } from '../access/actor.js';
 import { tenantCtx } from '../access/decorators.js';
 import { normalizeEmail, normalizePhone } from '../domain/contact-data.js';
+import { phoneVariants } from '../domain/whatsapp.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
 import { ContactsService } from '../crm/contacts.service.js';
@@ -122,7 +123,12 @@ export class InboundService {
       } else {
         // Já existe: completa o que falta, sem apagar nada.
         if (email) await q.query('insert into contact_emails (tenant_id, contact_id, email) values (app.tenant_id(), $1, $2) on conflict do nothing', [contactId, email]);
-        if (phone) await q.query('insert into contact_phones (tenant_id, contact_id, e164) values (app.tenant_id(), $1, $2) on conflict do nothing', [contactId, phone]);
+        if (phone) {
+          // Mesmo número com ou sem o nono dígito: não repete.
+          await q.query(`insert into contact_phones (tenant_id, contact_id, e164) select app.tenant_id(), $1, $2
+                          where not exists (select 1 from contact_phones where contact_id = $1 and e164 = any($3::text[])) on conflict do nothing`,
+            [contactId, phone, phoneVariants(phone)]);
+        }
         if (organizationId) await q.query('update contacts set organization_id = coalesce(organization_id, $2) where id = $1', [contactId, organizationId]);
         if (touch) await this.contacts.recordTouch(q, contactId, touch);
         await timeline(q, actor, 'contact.updated', { contactId }, { via: 'api', fields: ['integração'] });
