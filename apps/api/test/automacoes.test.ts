@@ -412,7 +412,7 @@ describe('vendas na Greenn', () => {
     assert.equal(runs[0]!.status, 'done', JSON.stringify(runs[0]));
     const sent = evo.sent.at(-1)!;
     assert.equal(sent.body.number, '5521977776666');
-    assert.match(sent.body.text, /^Olá, Bruno! Curso Riqueza a Dois aprovado: R\$\s?97,00 no Pix \(venda 5551\)\.$/);
+    assert.match(String(sent.body.text), /^Olá, Bruno! Curso Riqueza a Dois aprovado: R\$\s?97,00 no Pix \(venda 5551\)\.$/);
     assert.equal((await runsOf(outro)).length, 0, 'automação de outro produto não age');
 
     const ev = (await admin.get('/api/v1/greenn-sales/events')).body.items;
