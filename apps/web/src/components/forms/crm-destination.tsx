@@ -53,6 +53,8 @@ export function CrmDestination({ form, onSaved }: { form: QualForm; onSaved: (f:
   const members = (dir?.members ?? []);
   const targets = [
     { value: 'contact.email', label: 'Contato › E-mail' },
+    ...([['cep', 'CEP'], ['street', 'Endereço (rua)'], ['number', 'Número'], ['complement', 'Complemento'], ['district', 'Bairro'], ['city', 'Cidade'], ['state', 'Estado (UF)']] as const)
+      .map(([k, l]) => ({ value: `contact.address.${k}`, label: `Contato › ${l}` })),
     ...(contactFields ?? []).filter((f) => !f.archived).map((f) => ({ value: `contact.custom.${f.key}`, label: `Contato › ${f.label}` })),
     ...(dealFields ?? []).filter((f) => !f.archived).map((f) => ({ value: `deal.custom.${f.key}`, label: `Negócio › ${f.label}` })),
   ];

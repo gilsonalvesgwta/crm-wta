@@ -12,6 +12,11 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Contatos: endereço completo (11 dez 2026)
+
+- Cadastro do contato com CEP (busca rua, bairro e cidade no ViaCEP), endereço, número, complemento, bairro, cidade e estado (lista de UFs), no campo `address` que já existia (sem migração). Detalhe mostra o endereço numa linha.
+- Formulários: a pergunta de estado (e a de CEP) preenche sozinha o endereço do contato (sigla da UF; "Moro fora do Brasil" não preenche). No Destino no CRM, perguntas podem ser ligadas a Contato › CEP, Endereço, Número, Complemento, Bairro, Cidade e Estado.
+
 ### Automações: telefone e link do WhatsApp do contato (11 dez 2026)
 
 - Novas variáveis nas mensagens das automações: `{{telefone}}` (+55 47 99999-0000) e `{{whatsapp_link}}` (https://wa.me/55…, abre a conversa com o contato com um toque). Usa o telefone principal do contato.
