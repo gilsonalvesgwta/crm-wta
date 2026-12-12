@@ -250,6 +250,7 @@ const PRESETS: Record<string, { host: string; port: number; secure: boolean; hin
   hostinger: { host: 'smtp.hostinger.com', port: 465, secure: true, hint: 'Usuário: o e-mail completo. Se a 465 não conectar, use a 587.' },
   gmail: { host: 'smtp.gmail.com', port: 587, secure: false, hint: 'Use uma senha de app do Google (com a verificação em duas etapas ligada na conta).' },
   outlook: { host: 'smtp.office365.com', port: 587, secure: false, hint: 'O administrador do Microsoft 365 precisa permitir SMTP autenticado para a caixa.' },
+  brevo: { host: 'smtp-relay.brevo.com', port: 587, secure: false, hint: 'Na Brevo, abra SMTP e API › SMTP. Usuário: o "Login" mostrado lá (termina em @smtp-brevo.com). Senha: uma "chave SMTP" gerada lá (não é a senha da conta). O e-mail precisa ser um remetente verificado na Brevo.' },
 };
 
 function EmailDialog({ account, onClose, onSaved }: { account: ChannelAccount | null; onClose: () => void; onSaved: (msg: string) => void }) {
@@ -290,7 +291,7 @@ function EmailDialog({ account, onClose, onSaved }: { account: ChannelAccount | 
             <button key={k} type="button" aria-pressed={v.host === p.host}
               onClick={() => setV({ ...v, host: p.host, port: String(p.port) })}
               className={`h-8 rounded-full px-3 text-[13px] font-medium ${v.host === p.host ? 'bg-primary text-primary-fg' : 'border border-line text-muted hover:text-ink'}`}>
-              {k === 'hostinger' ? 'Hostinger' : k === 'gmail' ? 'Gmail' : 'Outlook / Microsoft 365'}
+              {k === 'hostinger' ? 'Hostinger' : k === 'gmail' ? 'Gmail' : k === 'brevo' ? 'Brevo' : 'Outlook / Microsoft 365'}
             </button>
           ))}
         </div>

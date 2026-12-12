@@ -12,6 +12,11 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### E-mail pela Brevo e variável {{email}} (12 dez 2026)
+
+- Configurações › Canais › Adicionar e-mail: botão **Brevo** (smtp-relay.brevo.com, 587, login e chave SMTP da Brevo, remetente verificado).
+- Automações: variável `{{email}}` (e-mail principal do contato).
+
 ### Greenn: vendas da empresa disparam automações (12 dez 2026)
 
 - Configurações › API e n8n › **Greenn (suas vendas)**: endereço de webhook exclusivo de cada empresa (assinado; "Gerar novo endereço" invalida o anterior), ligar/desligar, etiquetas para quem comprou, responsável pelos compradores novos e a lista dos últimos 100 avisos com o resultado.
