@@ -137,6 +137,7 @@ export function TextVars({ label, value, onChange, max, rows = 4, placeholder, h
 // ---- Gatilho -----------------------------------------------------------------------
 
 function TriggerSettings({ d, accountId, upd }: { d: NodeData['trigger']; accountId: string; upd: Upd<NodeData['trigger']> }) {
+  const wa = useContext(ChannelCtx) === 'whatsapp';
   const [kw, setKw] = useState('');
   const isComment = COMMENT_TRIGGERS.includes(d.type);
   const usesKeywords = KEYWORD_TRIGGERS.includes(d.type);
@@ -201,6 +202,11 @@ function TriggerSettings({ d, accountId, upd }: { d: NodeData['trigger']; accoun
           <option value="once_per_contact">Só uma vez por pessoa</option>
           <option value="every">Toda vez</option>
         </Select>
+        {wa ? (
+          <Field label="Esperar antes da primeira mensagem (segundos)" type="number" min={0} max={300} value={d.startDelaySeconds ?? 0}
+            onChange={(e) => upd({ startDelaySeconds: Math.max(0, Math.min(300, Math.round(Number(e.target.value) || 0))) })}
+            hint="Parece mais humano: a resposta não sai na hora. No QR code, a pessoa vê “digitando…”. 0 = responde na hora." />
+        ) : null}
       </Section>
       {d.type === 'story_mention' ? <p className="text-xs text-muted">Dispara quando alguém marca a sua conta no story. A conversa no direct já fica aberta.</p> : null}
       {d.type === 'reaction' ? <p className="text-xs text-muted">Dispara quando alguém reage (❤️, 😂…) a uma mensagem que você mandou no direct.</p> : null}
@@ -555,9 +561,10 @@ function WaitSettings({ d, upd }: { d: NodeData['wait']; upd: Upd<NodeData['wait
         <Field className="w-28" label="Esperar" type="number" min={1} max={10000} value={d.amount}
           onChange={(e) => upd({ amount: Math.max(1, Math.min(10000, Math.round(Number(e.target.value) || 1))) }, 'amount')} />
         <Select className="flex-1" label="Unidade" value={d.unit} onChange={(e) => upd({ unit: e.target.value as NodeData['wait']['unit'] })}>
-          <option value="minutes">minutos</option><option value="hours">horas</option><option value="days">dias</option>
+          <option value="seconds">segundos</option><option value="minutes">minutos</option><option value="hours">horas</option><option value="days">dias</option>
         </Select>
       </div>
+      {wa && d.unit === 'seconds' ? <p className="text-xs text-muted">No WhatsApp por QR code, a pessoa vê &quot;digitando…&quot; nos últimos segundos da espera.</p> : null}
       <p className="text-xs text-muted">{wa
         ? 'O WhatsApp só permite mensagem livre até 24 horas depois da última mensagem da pessoa; depois disso, use um modelo aprovado.'
         : 'O Instagram só permite mensagens até 24 horas depois da última mensagem da pessoa.'}</p>

@@ -136,6 +136,12 @@ export class Evolution {
     await this.call('DELETE', `/instance/delete/${name}`);
   }
 
+  /** Mostra "digitando…" para o número por `ms` milissegundos (até 25 s). */
+  async typing(name: string, number: string, ms: number): Promise<void> {
+    const delay = Math.max(1000, Math.min(25_000, Math.round(ms)));
+    await this.call('POST', `/chat/sendPresence/${name}`, { number, presence: 'composing', delay }, delay + 15_000);
+  }
+
   /** delay: milissegundos com "digitando…" antes de mandar (a Evolution segura o envio). */
   async sendText(name: string, number: string, text: string, delay?: number): Promise<string | null> {
     const r = await this.call<Json>('POST', `/message/sendText/${name}`, { number, text, ...(delay ? { delay } : {}) }, 30_000);

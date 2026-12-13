@@ -11,6 +11,8 @@ export type FlowButton = { id: string; title: string; url?: string | null; keywo
 export type TriggerData = {
   type: TriggerType; posts: 'any' | 'chosen'; postIds: string[]; match: 'any' | 'contains' | 'exact'; keywords: string[];
   frequency: 'every' | 'once_per_contact' | 'once_per_post';
+  /** WhatsApp: segundos antes da primeira mensagem (0: na hora). */
+  startDelaySeconds?: number;
 };
 export type FlowRule =
   | { kind: 'has_tag' | 'not_tag'; tagId: string }
@@ -36,7 +38,7 @@ export type NodeData = {
   /** WhatsApp: modelo aprovado; os botões são as respostas rápidas do modelo (id "q" + posição). */
   template: { templateId: string | null; name: string | null; params: string[]; buttons: FlowButton[] };
   media: { fileId: string | null; name: string | null; kind: 'image' | 'video' | 'audio' | 'file' | null };
-  wait: { amount: number; unit: 'minutes' | 'hours' | 'days' };
+  wait: { amount: number; unit: 'seconds' | 'minutes' | 'hours' | 'days' };
   question: {
     text: string; saveTo: 'var' | 'field' | 'name' | 'email' | 'phone'; key: string; validate: 'text' | 'email' | 'phone' | 'number';
     retryText: string; timeoutHours: number | null;
@@ -173,7 +175,7 @@ export function outputsOf(n: FlowNode, qr = false): { handle: string; label: str
   }
 }
 
-export const UNIT_LABEL = { minutes: 'minutos', hours: 'horas', days: 'dias' } as const;
+export const UNIT_LABEL = { seconds: 'segundos', minutes: 'minutos', hours: 'horas', days: 'dias' } as const;
 
 /** Texto comparável: minúsculo, sem acento e sem espaços sobrando (igual ao da API). */
 export function normalize(s: string): string {

@@ -413,3 +413,34 @@ describe('Buscar nomes no WhatsApp (uma vez, devagar)', () => {
     assert.equal((await admin.post('/api/v1/whatsapp-names/pause')).status, 409);
   });
 });
+
+describe('Fluxo com espera em segundos e "digitando…"', () => {
+  test('espera antes da primeira mensagem e entre mensagens, com "digitando…" no QR code', async () => {
+    const c = await admin.post('/api/v1/whatsapp/flows', { accountId: account, name: 'Humano', triggerType: 'wa_keyword' });
+    const draft = {
+      nodes: [
+        { id: 'trigger', type: 'trigger', position: { x: 0, y: 0 }, data: { type: 'wa_keyword', posts: 'any', postIds: [], match: 'exact', keywords: ['#humano'], frequency: 'every', startDelaySeconds: 1 } },
+        text('h1', 300, 'Oi! Tudo bem?'),
+        { id: 'w1', type: 'wait', position: { x: 600, y: 0 }, data: { amount: 1, unit: 'seconds' } },
+        text('h2', 900, 'Já te explico tudo.'),
+      ],
+      edges: [
+        { id: 'h-e1', source: 'trigger', sourceHandle: 'next', target: 'h1' },
+        { id: 'h-e2', source: 'h1', sourceHandle: 'next', target: 'w1' },
+        { id: 'h-e3', source: 'w1', sourceHandle: 'next', target: 'h2' },
+      ],
+    };
+    const s = await admin.patch(`/api/v1/whatsapp/flows/${c.body.id}`, { draft });
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+    assert.equal((await admin.post(`/api/v1/whatsapp/flows/${c.body.id}/publish`)).status, 200);
+
+    await inbound('5521933334444', '#humano', false, 'Lia');
+    assert.equal(sentTo('5521933334444').length, 0, 'não responde na hora');
+    await new Promise((r) => setTimeout(r, 1600));
+    assert.deepEqual(texts('5521933334444'), ['Oi! Tudo bem?'], 'primeira mensagem depois da espera do gatilho');
+    await new Promise((r) => setTimeout(r, 1600));
+    assert.deepEqual(texts('5521933334444'), ['Oi! Tudo bem?', 'Já te explico tudo.'], 'espera de 1 segundo entre as mensagens');
+    const typing = evo.presence.filter((p) => p.number === '5521933334444');
+    assert.ok(typing.length >= 2 && typing.every((p) => p.presence === 'composing' && p.delay >= 1000), JSON.stringify(typing));
+  });
+});

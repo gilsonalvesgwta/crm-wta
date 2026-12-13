@@ -55,6 +55,8 @@ const triggerData = z.object({
   keywords: z.array(text(60)).max(30).default([]),
   // every: sempre; once_per_contact: uma vez por pessoa; once_per_post: uma vez por pessoa em cada publicação.
   frequency: z.enum(['every', 'once_per_contact', 'once_per_post']).default('once_per_post'),
+  // Segundos antes da primeira mensagem (parece menos automático). 0: na hora.
+  startDelaySeconds: z.number().int().min(0).max(300).default(0),
 });
 export type TriggerData = z.infer<typeof triggerData>;
 
@@ -121,7 +123,7 @@ const nodeSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     id, type: z.literal('wait'), position,
-    data: z.object({ amount: z.number().int().min(1).max(10_000).default(5), unit: z.enum(['minutes', 'hours', 'days']).default('minutes') }),
+    data: z.object({ amount: z.number().int().min(1).max(10_000).default(5), unit: z.enum(['seconds', 'minutes', 'hours', 'days']).default('minutes') }),
   }),
   z.object({
     id, type: z.literal('question'), position,
@@ -255,7 +257,7 @@ export function flowIssues(g: FlowGraph, opts: { qr?: boolean } = {}): FlowIssue
         if (!n.data.fileId) add(n.id, 'warning', 'Escolha o arquivo na biblioteca de mídia.');
         break;
       case 'wait': {
-        const minutes = n.data.amount * (n.data.unit === 'days' ? 1440 : n.data.unit === 'hours' ? 60 : 1);
+        const minutes = waitSeconds(n.data) / 60;
         if (minutes > 23 * 60 && !qr) {
           add(n.id, 'warning', wa
             ? 'O WhatsApp só deixa mandar mensagem livre até 24 h depois da última mensagem da pessoa: depois disso, use um bloco "Modelo aprovado".'
@@ -374,9 +376,14 @@ export function checkAnswer(kind: 'text' | 'email' | 'phone' | 'number', raw: st
   return d.length >= 10 && d.length <= 13 ? d : null;
 }
 
+/** Segundos de um passo "Esperar". */
+export function waitSeconds(d: { amount: number; unit: 'seconds' | 'minutes' | 'hours' | 'days' }): number {
+  return d.amount * (d.unit === 'days' ? 86_400 : d.unit === 'hours' ? 3600 : d.unit === 'minutes' ? 60 : 1);
+}
+
 /** Minutos de um passo "Esperar". */
-export function waitMinutes(d: { amount: number; unit: 'minutes' | 'hours' | 'days' }): number {
-  return d.amount * (d.unit === 'days' ? 1440 : d.unit === 'hours' ? 60 : 1);
+export function waitMinutes(d: { amount: number; unit: 'seconds' | 'minutes' | 'hours' | 'days' }): number {
+  return waitSeconds(d) / 60;
 }
 
 /** Botões que continuam o fluxo (sem link). */

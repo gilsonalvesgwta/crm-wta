@@ -2,10 +2,11 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { enrichContact } from './contact-enrich.js';
 import {
   checkAnswer, COMMENT_TRIGGERS, graphSchema, keywordScore, nextNode, normalize, parsePayload, payloadFor, pickOption, pickWeighted, postbackButtons, qrMessage, renderText,
-  TEMPLATE_BUTTON_RE, triggerOf, waitMinutes, type FlowButton, type FlowGraph, type FlowNode, type FlowOp, type FlowRule, type TriggerType,
+  TEMPLATE_BUTTON_RE, triggerOf, waitSeconds, type FlowButton, type FlowGraph, type FlowNode, type FlowOp, type FlowRule, type TriggerType,
 } from '../domain/flows.js';
 import { readInstagramActivity, readInstagramWebhook } from '../domain/meta.js';
-import { phoneVariants } from '../domain/whatsapp.js';
+import { phoneVariants, toEvolutionNumber } from '../domain/whatsapp.js';
+import { Evolution } from '../infra/evolution.js';
 import { cleanName, nameProblem } from '../domain/names.js';
 import { greeting } from '../domain/automations.js';
 import { Problem } from '../http/problem.js';
@@ -61,6 +62,7 @@ export class IgFlowEngine {
     @Inject(Meta) private readonly meta: Meta,
     @Inject(MessagesService) private readonly messages: MessagesService,
     @Inject(FilesService) private readonly files: FilesService,
+    @Inject(Evolution) private readonly evo: Evolution,
   ) {}
 
   // ---- Avisos -------------------------------------------------------------------------
@@ -581,6 +583,15 @@ export class IgFlowEngine {
       if (!loaded || loaded.status !== 'running') return;
       const graph = graphSchema.safeParse(loaded.published);
       if (!graph.success) return this.finish(tenantId, loaded, 'failed', 'O fluxo publicado está inválido.');
+      // Começo no WhatsApp: espera os segundos do gatilho antes da primeira mensagem (com "digitando…" no QR code).
+      const trig = graph.data.nodes.find((n) => n.type === 'trigger');
+      if (i === 0 && !fromTimeout && h === 'next' && trig && loaded.node_id === trig.id && loaded.channel === 'whatsapp' && !loaded.campaign_id
+        && trig.type === 'trigger' && trig.data.startDelaySeconds > 0) {
+        const step = this.shortWait(tenantId, acc, loaded, trig.data.startDelaySeconds) as { wait: 'delay'; wakeAt: Date };
+        await this.db.app(ctx, (q) => q.query(
+          `update ig_flow_runs set status = 'waiting', wait_kind = 'delay', wake_at = $2, attempts = 0 where id = $1`, [runId, step.wakeAt]));
+        return;
+      }
       const node = loaded.node_id ? nextNode(graph.data, loaded.node_id, h) : null;
       if (!node) {
         // Espera expirada sem seta "se não responder": encerra sem erro.
@@ -700,7 +711,7 @@ export class IgFlowEngine {
         return { go: 'next' };
       }
       case 'wait':
-        return { wait: 'delay', wakeAt: new Date(Date.now() + waitMinutes(node.data) * 60_000) };
+        return this.shortWait(tenantId, acc, run, waitSeconds(node.data));
       case 'question': {
         this.requireWindow(run);
         const text = await this.render(tenantId, run, node.data.text);
@@ -738,6 +749,27 @@ export class IgFlowEngine {
 
   private creds(acc: IgAccount): { token: string; host: MetaHost } {
     return { token: this.messages.metaCreds(acc.id, acc.secret).token, host: (acc.config.host as MetaHost) ?? 'instagram' };
+  }
+
+  /**
+   * Espera de segundos ou mais. Fica gravada (o despachante acorda se o servidor reiniciar);
+   * esperas de até 5 minutos também acordam na hora certa por aqui. No QR code, mostra "digitando…"
+   * nos últimos segundos da espera.
+   */
+  private shortWait(tenantId: string, acc: IgAccount, run: RunRow, secs: number): Step {
+    const ms = secs * 1000;
+    if (ms <= 300_000) {
+      const t = setTimeout(() => { void this.wake(tenantId, run.id).catch((err) => this.log.error(`espera ${run.id}: ${String(err)}`)); }, ms + 50);
+      t.unref();
+      if (run.channel === 'whatsapp' && isQr(acc) && run.ig_user_id && acc.external_id) {
+        const typing = Math.min(ms, 25_000);
+        const start = setTimeout(() => {
+          void this.evo.typing(acc.external_id, toEvolutionNumber(`+${run.ig_user_id}`), typing).catch(() => undefined);
+        }, Math.max(0, ms - typing));
+        start.unref();
+      }
+    }
+    return { wait: 'delay', wakeAt: new Date(Date.now() + ms) };
   }
 
   /** Manda no direct (para a pessoa). No WhatsApp, mensagem com botões de resposta. */

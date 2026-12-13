@@ -12,6 +12,10 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Fluxos do WhatsApp mais humanos (13 dez 2026)
+
+- Bloco Esperar com **segundos**; gatilho com "Esperar antes da primeira mensagem (segundos)" (0 a 300; padrão 0, fluxos existentes sem mudança). Esperas de até 5 minutos acordam na hora certa (temporizador) e continuam gravadas para o despachante. No QR code, "digitando…" (chat/sendPresence da Evolution) nos últimos segundos da espera (até 25 s), e o "digitando…" antes de cada mensagem passou de 1–4 s para 2–7 s conforme o tamanho do texto.
+
 ### Contato repetido pelo nono dígito (12 dez 2026)
 
 - A busca de contato repetido (Greenn, formulários, n8n, cadastro, aviso de duplicado) passou a considerar o celular do Brasil com e sem o nono dígito como o mesmo número; o número sem o 9 não é acrescentado de novo no contato. Os repetidos que já existem aparecem no aviso "possível duplicado" do contato para mesclar.
