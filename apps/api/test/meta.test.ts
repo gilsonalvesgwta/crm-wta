@@ -454,7 +454,7 @@ describe('WhatsApp oficial pelo QR code da Meta (coexistência)', () => {
     await createUser(f, 'dono@plataforma.test', [{ tenant: f.tenantA, role: 'viewer' }], { platformAdmin: true });
     const dono = await login('dono@plataforma.test');
     const appBody = { appId: '777000222', configId: '888000333', appSecret: meta.signupSecret };
-    assert.equal((await adminB.req('PUT', '/api/v1/platform/meta-app', appBody)).status, 403, 'empresa não mexe no app da plataforma');
+    assert.equal((await adminB.req('PUT', '/api/v1/platform/meta-app', appBody)).status, 404, 'empresa não mexe no app da plataforma');
     const saved = await dono.req('PUT', '/api/v1/platform/meta-app', appBody);
     assert.equal(saved.status, 200, JSON.stringify(saved.body));
     assert.equal(saved.body.hasSecret, true);
