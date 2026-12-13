@@ -434,13 +434,13 @@ describe('Fluxo com espera em segundos e "digitando…"', () => {
     assert.equal(s.status, 200, JSON.stringify(s.body));
     assert.equal((await admin.post(`/api/v1/whatsapp/flows/${c.body.id}/publish`)).status, 200);
 
-    await inbound('5521933334444', '#humano', false, 'Lia');
-    assert.equal(sentTo('5521933334444').length, 0, 'não responde na hora');
+    await inbound('5521966660001', '#humano', false, 'Lia');
+    assert.equal(sentTo('5521966660001').length, 0, 'não responde na hora');
     await new Promise((r) => setTimeout(r, 1600));
-    assert.deepEqual(texts('5521933334444'), ['Oi! Tudo bem?'], 'primeira mensagem depois da espera do gatilho');
+    assert.deepEqual(texts('5521966660001'), ['Oi! Tudo bem?'], 'primeira mensagem depois da espera do gatilho');
     await new Promise((r) => setTimeout(r, 1600));
-    assert.deepEqual(texts('5521933334444'), ['Oi! Tudo bem?', 'Já te explico tudo.'], 'espera de 1 segundo entre as mensagens');
-    const typing = evo.presence.filter((p) => p.number === '5521933334444');
+    assert.deepEqual(texts('5521966660001'), ['Oi! Tudo bem?', 'Já te explico tudo.'], 'espera de 1 segundo entre as mensagens');
+    const typing = evo.presence.filter((p) => p.number === '5521966660001');
     assert.ok(typing.length >= 2 && typing.every((p) => p.presence === 'composing' && p.delay >= 1000), JSON.stringify(typing));
   });
 });
