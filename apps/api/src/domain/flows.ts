@@ -523,7 +523,7 @@ export function starterGraph(type: TriggerType, opts: { qr?: boolean } = {}): Fl
     : type === 'story_reply' ? 'Oi, {{nome}}! Que bom que você respondeu nosso story 😊'
       : type === 'reaction' ? 'Oi, {{nome}}! Vi sua reação por aqui 😊' : 'Oi, {{nome}}! Que bom falar com você 😊';
   return {
-    nodes: [trigger, { id: 'n1', type: 'text', position: { x: 380, y: 120 }, data: { text: greet, buttons: [], retryText: 'Não entendi 😅 Responda com o número de uma das opções:', timeoutHours: null } }],
+    nodes: [trigger, { id: 'n1', type: 'text', position: { x: 380, y: 120 }, data: { text: greet, buttons: [], retryText: 'Não entendi 😅 Responda com o número de uma das opções:', timeoutHours: null, ai: true } }],
     edges: [{ id: 'e1', source: 'trigger', sourceHandle: 'next', target: 'n1' }],
   };
 }
@@ -543,18 +543,18 @@ function qrStarter(trigger: FlowNode): FlowGraph {
         data: {
           text: 'Oi, {{primeiro_nome}}! Tudo bem? 😊\nEstamos com uma condição especial de *Black Friday* só para clientes. Quer saber mais?',
           buttons: [btn('b1', 'Quero saber mais', ['sim', 'quero', 'claro', 'pode']), btn('b2', 'Agora não', ['nao', 'depois']), btn('b3', 'Não quero receber', ['sair', 'parar', 'pare'])],
-          retryText: 'Não entendi 😅 Responda com o número de uma das opções:', timeoutHours: 24,
+          retryText: 'Não entendi 😅 Responda com o número de uma das opções:', timeoutHours: 24, ai: true,
         },
       },
       {
         id: 'n2', type: 'text', position: { x: 820, y: -120 },
-        data: { text: 'Que bom! 🎉 Vou te passar os detalhes. Qual é o melhor horário para falarmos?', buttons: [btn('c1', 'Manhã', []), btn('c2', 'Tarde', []), btn('c3', 'Noite', [])], retryText: 'Responda com o número do horário:', timeoutHours: null },
+        data: { text: 'Que bom! 🎉 Vou te passar os detalhes. Qual é o melhor horário para falarmos?', buttons: [btn('c1', 'Manhã', []), btn('c2', 'Tarde', []), btn('c3', 'Noite', [])], retryText: 'Responda com o número do horário:', timeoutHours: null, ai: true },
       },
       { id: 'n3', type: 'action', position: { x: 1260, y: -120 }, data: { ops: [{ kind: 'notify', membershipId: null, text: '{{nome}} quer saber da promoção de Black Friday.' }] } },
-      { id: 'n4', type: 'text', position: { x: 1640, y: -120 }, data: { text: 'Perfeito! Alguém da equipe vai te chamar em instantes. 🙌', buttons: [], retryText: '', timeoutHours: null } },
-      { id: 'n5', type: 'text', position: { x: 820, y: 160 }, data: { text: 'Tudo bem! Se mudar de ideia, é só responder *QUERO* aqui. 😉', buttons: [], retryText: '', timeoutHours: null } },
+      { id: 'n4', type: 'text', position: { x: 1640, y: -120 }, data: { text: 'Perfeito! Alguém da equipe vai te chamar em instantes. 🙌', buttons: [], retryText: '', timeoutHours: null, ai: true } },
+      { id: 'n5', type: 'text', position: { x: 820, y: 160 }, data: { text: 'Tudo bem! Se mudar de ideia, é só responder *QUERO* aqui. 😉', buttons: [], retryText: '', timeoutHours: null, ai: true } },
       { id: 'n6', type: 'action', position: { x: 1260, y: 340 }, data: { ops: [{ kind: 'opt_out' }] } },
-      { id: 'n7', type: 'text', position: { x: 820, y: 340 }, data: { text: 'Pronto, você não vai mais receber nossas campanhas. Obrigado! 🙏', buttons: [], retryText: '', timeoutHours: null } },
+      { id: 'n7', type: 'text', position: { x: 820, y: 340 }, data: { text: 'Pronto, você não vai mais receber nossas campanhas. Obrigado! 🙏', buttons: [], retryText: '', timeoutHours: null, ai: true } },
     ],
     edges: [
       { id: 'e1', source: 'trigger', sourceHandle: 'next', target: 'n1' },
