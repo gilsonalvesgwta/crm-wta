@@ -1,0 +1,9 @@
+
+> @crm/api@ test /home/runner/work/crm-wta/crm-wta/apps/api
+> rm -rf .test-out && tsc -p tsconfig.json --outDir .test-out && node --test --test-concurrency=1 --test-reporter=spec ".test-out/test/**/*.test.js"
+
+src/domain/flows.ts(461,5): error TS2322: Type '{ type: "reaction" | "comment" | "story_mention" | "live_comment" | "dm_keyword" | "story_reply" | "wa_broadcast" | "wa_keyword"; posts: "any"; postIds: never[]; match: "any" | "contains"; keywords: never[]; frequency: "every" | "once_per_post"; }' is not assignable to type '{ type: "reaction" | "comment" | "story_mention" | "live_comment" | "dm_keyword" | "story_reply" | "wa_broadcast" | "wa_keyword"; posts: "any" | "chosen"; postIds: string[]; match: "any" | ... 1 more ... | "contains"; keywords: string[]; frequency: "every" | ... 1 more ... | "once_per_post"; startDelaySeconds: numbe...'.
+  Property 'startDelaySeconds' is missing in type '{ type: "reaction" | "comment" | "story_mention" | "live_comment" | "dm_keyword" | "story_reply" | "wa_broadcast" | "wa_keyword"; posts: "any"; postIds: never[]; match: "any" | "contains"; keywords: never[]; frequency: "every" | "once_per_post"; }' but required in type '{ type: "reaction" | "comment" | "story_mention" | "live_comment" | "dm_keyword" | "story_reply" | "wa_broadcast" | "wa_keyword"; posts: "any" | "chosen"; postIds: string[]; match: "any" | ... 1 more ... | "contains"; keywords: string[]; frequency: "every" | ... 1 more ... | "once_per_post"; startDelaySeconds: numbe...'.
+/home/runner/work/crm-wta/crm-wta/apps/api:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @crm/api@ test: `rm -rf .test-out && tsc -p tsconfig.json --outDir .test-out && node --test --test-concurrency=1 --test-reporter=spec ".test-out/test/**/*.test.js"`
+Exit status 2
