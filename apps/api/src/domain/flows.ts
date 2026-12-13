@@ -105,6 +105,8 @@ const nodeSchema = z.discriminatedUnion('type', [
       retryText: text(300).default('Não entendi 😅 Responda com o número de uma das opções:'),
       // Quanto esperar a escolha antes de seguir pela seta "Se não responder" (vazio: 7 dias).
       timeoutHours: z.number().int().min(1).max(168).nullable().default(null),
+      // WhatsApp por QR code: a IA da empresa entende a resposta livre e escreve o "não entendi" de um jeito natural.
+      ai: z.boolean().default(true),
     }),
   }),
   // WhatsApp oficial: modelo aprovado pela Meta (chega mesmo fora das 24 h). Os botões são as respostas rápidas do modelo ("q" + posição).
@@ -430,7 +432,44 @@ export function pickOption(buttons: FlowButton[], raw: string | null | undefined
   // A resposta começa com o nome da opção ou com uma palavra dela ("sim, quero saber").
   const hits = opts.filter((b) => [b.title, ...(b.keywords ?? [])].map(normalize).filter((w) => w.length >= 2)
     .some((w) => new RegExp(`^${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`).test(s)));
-  return hits.length === 1 ? hits[0]! : null;
+  if (hits.length === 1) return hits[0]!;
+  // Sim ou não do jeito que as pessoas escrevem ("ss", "pode", "👍", "nn", "agora não"): vale para a única opção de sim (ou de não).
+  const intent = replyIntent(raw);
+  if (intent) {
+    const same = opts.filter((b) => optionIntent(b.title) === intent);
+    if (same.length === 1) return same[0]!;
+  }
+  return null;
+}
+
+const YES = new Set(['s', 'ss', 'sss', 'si', 'sim', 'simm', 'simmm', 'sim sim', 'claro', 'claro que sim', 'pode', 'pode sim', 'pode ser', 'pode mandar', 'manda', 'manda ai',
+  'bora', 'vamos', 'vamo', 'quero', 'quero sim', 'ok', 'okay', 'okk', 'blz', 'beleza', 'certo', 'isso', 'isso mesmo', 'com certeza', 'aham', 'uhum', 'positivo', 'yes', 'top', 'show',
+  'opa', 'opa sim', 'tenho', 'tenho sim', 'quero ver', 'quero conhecer', 'por favor', 'sim por favor', 'sim pode', 'pode falar', 'fala', 'diga']);
+const NO = new Set(['n', 'nn', 'nao', 'naoo', 'nao nao', 'nop', 'nope', 'negativo', 'agora nao', 'nao agora', 'depois', 'mais tarde', 'outra hora', 'nao quero', 'nao obrigado',
+  'nao obrigada', 'obrigado nao', 'nunca', 'nem', 'no', 'nao tenho', 'nao posso', 'sem tempo', 'agora nao da', 'hoje nao']);
+
+/** "sim" ou "não" na resposta da pessoa (gírias, abreviações e emojis); nulo se não for claro. */
+export function replyIntent(raw: string | null | undefined): 'yes' | 'no' | null {
+  if (!raw) return null;
+  if (/^\s*(👍|✅|👌|🙌|🙏|😍|🥰|❤️|♥️)+\s*$/u.test(raw)) return 'yes';
+  if (/^\s*(👎|❌|🚫)+\s*$/u.test(raw)) return 'no';
+  const s = normalize(raw).replace(/[!?.,;:*_~()"'“”…]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s) return null;
+  if (YES.has(s)) return 'yes';
+  if (NO.has(s)) return 'no';
+  // "sim, pode mandar", "não, valeu": a primeira palavra decide.
+  const first = s.split(' ')[0]!;
+  if (['sim', 'ss', 's', 'claro', 'pode', 'bora', 'quero', 'ok', 'blz', 'beleza', 'opa'].includes(first) && !/\bnao\b/.test(s)) return 'yes';
+  if (['nao', 'n', 'nn', 'nop', 'negativo'].includes(first)) return 'no';
+  return null;
+}
+
+/** A opção é de sim ou de não? ("SIM, pode.", "1.1 - Sim, quero", "Não, mais tarde", "Agora não"). */
+export function optionIntent(title: string): 'yes' | 'no' | null {
+  const s = normalize(title).replace(/^[\d.\s)\-–:]+/, '').replace(/[!?.,;:*_~()"'“”…]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/^(nao|agora nao|depois|mais tarde|outra hora)\b/.test(s) || /\bnao (quero|obrigad|agora)/.test(s)) return 'no';
+  if (/^(sim|claro|pode|quero|bora|ok|vamos|com certeza)\b/.test(s)) return 'yes';
+  return null;
 }
 
 /** Sorteio: índice do caminho escolhido pelos pesos (r é um número de 0 a 1). */

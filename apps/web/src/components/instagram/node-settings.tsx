@@ -414,6 +414,13 @@ function QrMessageSettings({ d, upd }: { d: NodeData['text']; upd: Upd<NodeData[
       </section>
       {opts.length ? (
         <>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-primary)]" checked={d.ai !== false} onChange={(e) => upd({ ai: e.target.checked })} />
+            <span>
+              <span className="font-medium">Entender a resposta com IA</span>
+              <span className="block text-xs text-muted">&quot;ss&quot;, &quot;pode&quot;, &quot;👍&quot;, &quot;nn&quot; já são entendidos sem IA. Com a chave da OpenAI em Configurações › Integrações, a IA entende o resto (&quot;manda aí&quot;, &quot;tô sem tempo hoje&quot;) e, se não der para saber, pergunta de volta de um jeito natural no lugar do texto abaixo.</span>
+            </span>
+          </label>
           <Field label="Se a resposta não for nenhuma opção, dizer" value={d.retryText ?? ''} maxLength={300} onChange={(e) => upd({ retryText: e.target.value }, 'retry')}
             hint="Manda de novo com as opções (até 2 vezes). Se ligar a saída “Outra resposta”, segue por ela em vez disso." />
           <Field label="Esperar a resposta por (horas)" type="number" min={1} max={168} value={d.timeoutHours ?? ''} placeholder="168 (7 dias)"

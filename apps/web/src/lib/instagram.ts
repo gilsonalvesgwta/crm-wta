@@ -34,7 +34,7 @@ export type NodeData = {
   trigger: TriggerData;
   comment_reply: { variants: string[] };
   private_reply: { text: string; buttons: FlowButton[] };
-  text: { text: string; buttons: FlowButton[]; retryText?: string; timeoutHours?: number | null };
+  text: { text: string; buttons: FlowButton[]; retryText?: string; timeoutHours?: number | null; ai?: boolean };
   /** WhatsApp: modelo aprovado; os botões são as respostas rápidas do modelo (id "q" + posição). */
   template: { templateId: string | null; name: string | null; params: string[]; buttons: FlowButton[] };
   media: { fileId: string | null; name: string | null; kind: 'image' | 'video' | 'audio' | 'file' | null };
@@ -138,7 +138,7 @@ export function newNode(type: Exclude<NodeType, 'trigger'>, position: { x: numbe
   switch (type) {
     case 'comment_reply': return { id, type, position, data: { variants: [''] } };
     case 'private_reply': return { id, type, position, data: { text: '', buttons: [{ id: newId('b'), title: 'Quero', url: null }] } };
-    case 'text': return { id, type, position, data: { text: '', buttons: [], retryText: 'Não entendi 😅 Responda com o número de uma das opções:', timeoutHours: null } };
+    case 'text': return { id, type, position, data: { text: '', buttons: [], retryText: 'Não entendi 😅 Responda com o número de uma das opções:', timeoutHours: null, ai: true } };
     case 'random': return { id, type, position, data: { weights: [50, 50] } };
     case 'template': return { id, type, position, data: { templateId: null, name: null, params: [], buttons: [] } };
     case 'media': return { id, type, position, data: { fileId: null, name: null, kind: null } };

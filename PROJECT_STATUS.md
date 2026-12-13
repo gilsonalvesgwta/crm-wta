@@ -12,6 +12,12 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Fluxos: entender a resposta (13 dez 2026)
+
+- Opções numeradas no QR code: "ss", "s", "pode", "claro", "bora", "👍" valem pela única opção de sim; "n", "nn", "agora não", "depois", "👎" pela única opção de não (sem IA, sem custo).
+- "Entender a resposta com IA" (ligado por padrão em cada bloco com opções): com a chave da OpenAI da empresa, a resposta que não bate com nenhuma opção vai para a IA (gpt-4o-mini), que diz a opção, "outra resposta" ou que não deu para saber; nesse caso a pergunta de volta é escrita por ela, curta e natural, no lugar do texto fixo. Sem chave ou com a IA fora do ar, segue como antes.
+- Próximo: bloco "Conversa com IA" e opção da Claude (Anthropic) além da OpenAI.
+
 ### Fluxos do WhatsApp mais humanos (13 dez 2026)
 
 - Bloco Esperar com **segundos**; gatilho com "Esperar antes da primeira mensagem (segundos)" (0 a 300; padrão 0, fluxos existentes sem mudança). Esperas de até 5 minutos acordam na hora certa (temporizador) e continuam gravadas para o despachante. No QR code, "digitando…" (chat/sendPresence da Evolution) nos últimos segundos da espera (até 25 s), e o "digitando…" antes de cada mensagem passou de 1–4 s para 2–7 s conforme o tamanho do texto.
