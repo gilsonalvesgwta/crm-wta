@@ -627,7 +627,8 @@ export class MessagesService {
           `insert into attribution_touches (tenant_id, contact_id, recorded_via, source, medium) values (app.tenant_id(), $1, 'channel', 'whatsapp', 'chat')`, [contactId]);
         await q.query(
           `insert into timeline_entries (tenant_id, kind, contact_id, data) values (app.tenant_id(), 'contact.created', $1, $2)`,
-          [contactId, JSON.stringify({ via: 'whatsapp' })]);
+          // Contato que veio do histórico do celular: não dispara as automações de "contato criado".
+          [contactId, JSON.stringify({ via: 'whatsapp', ...(ev.history ? { history: true, silent: true } : {}) })]);
         created = true;
       } else if (profile && ev.pushName) {
         // Contato salvo com o número (ou "sem nome"): o nome do WhatsApp completa.
@@ -651,6 +652,7 @@ export class MessagesService {
         await this.attachMedia(q, tenantId, contactId, messageId, Buffer.from(ev.media.base64, 'base64'), ev.media.mimetype, ev.media.fileName,
           `whatsapp-${ev.kind}`);
       }
+      if (ev.history) return 'stored';
       await q.query(
         `insert into timeline_entries (tenant_id, kind, contact_id, data) values (app.tenant_id(), $1, $2, $3)`,
         [ev.fromMe ? 'message.sent' : 'message.received', contactId, JSON.stringify({ messageId, channel: 'whatsapp', newContact: created })]);

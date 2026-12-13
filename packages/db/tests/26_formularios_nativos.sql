@@ -134,3 +134,29 @@ select t.throws($$insert into sales_events (tenant_id, webhook_id, fingerprint, 
 select t.ok((select tenant_id from app.sales_webhook_lookup(t.id(t.a(), 66))) = t.a(), 'endereço assinado acha a empresa do webhook');
 select t.ctx(null, null);
 reset role;
+
+-- WhatsApp oficial por QR code: app da Meta da WTA, cliques em anúncio e compras devolvidas.
+set role crm_app;
+select t.ctx(t.a(), t.ua());
+select t.ok((select count(*) from whatsapp_ad_clicks where tenant_id <> t.a()) = 0 and (select count(*) from meta_conversions where tenant_id <> t.a()) = 0, 'a empresa não vê cliques e compras de outra');
+insert into contacts (id, tenant_id, first_name) values (t.id(t.a(), 68), t.a(), 'Clique');
+insert into channel_accounts (id, tenant_id, kind, name, status, external_id) values (t.id(t.a(), 70), t.a(), 'whatsapp_cloud', 'Anúncios', 'pending', '109876543210');
+insert into whatsapp_ad_clicks (id, tenant_id, channel_account_id, contact_id, ctwa_clid) values (t.id(t.a(), 69), t.a(), t.id(t.a(), 70), t.id(t.a(), 68), 'clid-teste');
+insert into meta_conversions (tenant_id, click_id, event_name, source, source_id) values (t.a(), t.id(t.a(), 69), 'Purchase', 'greenn', 'venda-teste');
+select t.throws($$insert into meta_conversions (tenant_id, click_id, event_name, source, source_id) values (t.a(), t.id(t.a(), 69), 'Purchase', 'greenn', 'venda-teste')$$, '23505', 'a mesma venda vai uma vez só');
+select t.throws($$insert into whatsapp_ad_clicks (tenant_id, channel_account_id, contact_id, ctwa_clid) values (t.a(), t.id(t.a(), 70), t.id(t.a(), 68), 'clid-teste')$$, '23505', 'o mesmo clique fica uma vez só');
+select t.throws($$insert into meta_platform_app (app_id) values ('123456')$$, '42501', 'empresa não muda o app da Meta da plataforma');
+select t.ctx(null, null);
+reset role;
+set role crm_dispatch;
+select t.ok((select count(*) from app.meta_conversions_due(50)) >= 1, 'o despachante vê as compras pendentes');
+reset role;
+
+-- Compra de quem chegou por anúncio entra na fila (uma vez só).
+insert into timeline_entries (tenant_id, kind, contact_id, data)
+values (t.a(), 'greenn.paid', t.id(t.a(), 68), '{"saleEventId": "venda-fila", "amountCents": 9700}');
+set role crm_dispatch;
+select t.ok(app.meta_conversions_scan() = 1, 'venda aprovada de quem clicou no anúncio entra na fila');
+select t.ok(app.meta_conversions_scan() = 0, 'e só uma vez');
+reset role;
+select t.ok((select value_cents from meta_conversions where source_id = 'venda-fila') = 9700, 'com o valor da venda');

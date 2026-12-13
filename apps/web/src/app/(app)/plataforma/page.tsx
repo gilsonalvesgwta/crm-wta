@@ -6,12 +6,14 @@ import { LoadError } from '@/components/ui/states';
 import { TenantsTab } from './_parts/tenants';
 import { PlansTab } from './_parts/plans';
 import { GreennTab } from './_parts/greenn';
+import { MetaTab } from './_parts/meta';
 import { BackupsTab } from './_parts/backups';
 
 const TABS = [
   { key: 'empresas', label: 'Empresas' },
   { key: 'planos', label: 'Planos' },
   { key: 'greenn', label: 'Greenn' },
+  { key: 'meta', label: 'Meta' },
   { key: 'copias', label: 'Backups' },
 ] as const;
 type Tab = (typeof TABS)[number]['key'];
@@ -35,7 +37,7 @@ export default function PlatformPage() {
         ))}
       </div>
       <div role="tabpanel">
-        {tab === 'empresas' ? <TenantsTab /> : tab === 'planos' ? <PlansTab /> : tab === 'greenn' ? <GreennTab /> : <BackupsTab />}
+        {tab === 'empresas' ? <TenantsTab /> : tab === 'planos' ? <PlansTab /> : tab === 'greenn' ? <GreennTab /> : tab === 'meta' ? <MetaTab /> : <BackupsTab />}
       </div>
     </div>
   );
