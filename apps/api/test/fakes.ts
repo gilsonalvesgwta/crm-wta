@@ -10,6 +10,8 @@ export type FakeSend = { instance: string; type: 'text' | 'media' | 'audio'; bod
 export class FakeEvolution {
   readonly instances = new Map<string, FakeInstance>();
   readonly sent: FakeSend[] = [];
+  /** "digitando…" pedidos (chat/sendPresence). */
+  readonly presence: { instance: string; number: string; presence: string; delay: number }[] = [];
   failNext: { status: number; body: unknown } | null = null;
   private server!: Server;
   private n = 0;
@@ -100,6 +102,9 @@ export class FakeEvolution {
             return send(200, p ? [{ remoteJid: jid, pushName: p }] : []);
           }
           case 'POST /chat/fetchProfile': return send(200, { wuid: `${String(body.number)}@s.whatsapp.net`, name: null, numberExists: true });
+          case 'POST /chat/sendPresence':
+            this.presence.push({ instance: name, number: String(body.number), presence: String(body.presence), delay: Number(body.delay) });
+            return send(201, { presence: body.presence });
           case 'POST /webhook/set': inst.webhook = (body.webhook as { url: string }).url; return send(201, { webhook: body.webhook });
           case 'POST /message/sendText':
           case 'POST /message/sendMedia':

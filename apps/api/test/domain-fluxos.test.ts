@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { judgeReply } from '../src/crm/flow-ai.js';
 import {
-  channelOfTrigger, checkAnswer, flowIssues, graphSchema, keywordScore, nextNode, normalize, parsePayload, payloadFor, pickOption, pickWeighted, qrMessage, renderText, starterGraph, waitMinutes,
+  channelOfTrigger, checkAnswer, flowIssues, graphSchema, keywordScore, nextNode, normalize, parsePayload, payloadFor, optionIntent, pickOption, pickWeighted, qrMessage, renderText, replyIntent, starterGraph, waitMinutes,
   type FlowGraph,
 } from '../src/domain/flows.js';
 
@@ -164,4 +167,42 @@ test('QR code: campanha começa por mensagem (sem modelo), até 10 opções e ex
   assert.ok(flowIssues(many).some((i) => i.nodeId === 'm' && i.level === 'error'), 'fora do QR code, até 3 botões');
   const withTemplate = graphSchema.parse({ ...many, nodes: [...many.nodes, { id: 'tp', type: 'template', data: {} }] });
   assert.ok(flowIssues(withTemplate, { qr: true }).some((i) => i.nodeId === 'tp' && i.level === 'error'));
+});
+
+test('opções: sim e não do jeito que as pessoas escrevem; a IA decide o resto', async () => {
+  const opts = [
+    { id: 'y', title: 'SIM, pode.', url: null, keywords: [] },
+    { id: 'n', title: 'Não, mais tarde', url: null, keywords: [] },
+  ];
+  for (const r of ['Ss', 'ss', 's', 'pode', 'Claro!', 'bora', '👍', 'sim, manda', 'Quero sim', 'blz']) assert.equal(pickOption(opts, r)?.id, 'y', r);
+  for (const r of ['nn', 'n', 'Agora não', 'depois', 'não, valeu', '👎']) assert.equal(pickOption(opts, r)?.id, 'n', r);
+  for (const r of ['quanto custa?', 'talvez', 'quem é?']) assert.equal(pickOption(opts, r), null, r);
+  assert.equal(optionIntent('1.1 - SIM, pode falar'), 'yes');
+  assert.equal(optionIntent('2 - Tenho uma dúvida'), null);
+  assert.equal(replyIntent('sim mas não agora'), null, 'sim com não junto fica para a IA');
+  // Duas opções de sim: não adivinha.
+  assert.equal(pickOption([{ id: 'a', title: 'Sim, pelo WhatsApp', url: null, keywords: [] }, { id: 'b', title: 'Sim, por e-mail', url: null, keywords: [] }], 'ss'), null);
+
+  // A IA: resposta da OpenAI (fake) no formato pedido.
+  let answer: unknown = { tipo: 'opcao', opcao: 2, resposta: null };
+  const server = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; });
+    req.on('end', () => {
+      const body = JSON.parse(raw) as { messages: { content: string }[] };
+      assert.match(body.messages[1]!.content, /Resposta da pessoa:\ntô sem tempo hoje/);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(answer) } }] }));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const input = { message: 'Posso te apresentar?', options: ['SIM, pode.', 'Não, mais tarde'], reply: 'tô sem tempo hoje' };
+  assert.deepEqual(await judgeReply(input, { baseUrl: base, key: 'sk-x' }), { option: 1, other: false, reply: null });
+  answer = { tipo: 'outra', opcao: null, resposta: 'Claro! Me conta sua dúvida 😊' };
+  assert.deepEqual(await judgeReply(input, { baseUrl: base, key: 'sk-x' }), { option: null, other: true, reply: 'Claro! Me conta sua dúvida 😊' });
+  answer = { tipo: 'opcao', opcao: 9 };
+  assert.deepEqual(await judgeReply(input, { baseUrl: base, key: 'sk-x' }), { option: null, other: false, reply: null }, 'opção que não existe');
+  server.close();
+  assert.equal(await judgeReply(input, { baseUrl: 'http://127.0.0.1:1', key: 'sk-x' }), null, 'IA fora do ar: segue sem ela');
 });

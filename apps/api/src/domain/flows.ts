@@ -55,6 +55,8 @@ const triggerData = z.object({
   keywords: z.array(text(60)).max(30).default([]),
   // every: sempre; once_per_contact: uma vez por pessoa; once_per_post: uma vez por pessoa em cada publicação.
   frequency: z.enum(['every', 'once_per_contact', 'once_per_post']).default('once_per_post'),
+  // Segundos antes da primeira mensagem (parece menos automático). 0: na hora.
+  startDelaySeconds: z.number().int().min(0).max(300).default(0),
 });
 export type TriggerData = z.infer<typeof triggerData>;
 
@@ -103,6 +105,8 @@ const nodeSchema = z.discriminatedUnion('type', [
       retryText: text(300).default('Não entendi 😅 Responda com o número de uma das opções:'),
       // Quanto esperar a escolha antes de seguir pela seta "Se não responder" (vazio: 7 dias).
       timeoutHours: z.number().int().min(1).max(168).nullable().default(null),
+      // WhatsApp por QR code: a IA da empresa entende a resposta livre e escreve o "não entendi" de um jeito natural.
+      ai: z.boolean().default(true),
     }),
   }),
   // WhatsApp oficial: modelo aprovado pela Meta (chega mesmo fora das 24 h). Os botões são as respostas rápidas do modelo ("q" + posição).
@@ -121,7 +125,7 @@ const nodeSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     id, type: z.literal('wait'), position,
-    data: z.object({ amount: z.number().int().min(1).max(10_000).default(5), unit: z.enum(['minutes', 'hours', 'days']).default('minutes') }),
+    data: z.object({ amount: z.number().int().min(1).max(10_000).default(5), unit: z.enum(['seconds', 'minutes', 'hours', 'days']).default('minutes') }),
   }),
   z.object({
     id, type: z.literal('question'), position,
@@ -255,7 +259,7 @@ export function flowIssues(g: FlowGraph, opts: { qr?: boolean } = {}): FlowIssue
         if (!n.data.fileId) add(n.id, 'warning', 'Escolha o arquivo na biblioteca de mídia.');
         break;
       case 'wait': {
-        const minutes = n.data.amount * (n.data.unit === 'days' ? 1440 : n.data.unit === 'hours' ? 60 : 1);
+        const minutes = waitSeconds(n.data) / 60;
         if (minutes > 23 * 60 && !qr) {
           add(n.id, 'warning', wa
             ? 'O WhatsApp só deixa mandar mensagem livre até 24 h depois da última mensagem da pessoa: depois disso, use um bloco "Modelo aprovado".'
@@ -374,9 +378,14 @@ export function checkAnswer(kind: 'text' | 'email' | 'phone' | 'number', raw: st
   return d.length >= 10 && d.length <= 13 ? d : null;
 }
 
+/** Segundos de um passo "Esperar". */
+export function waitSeconds(d: { amount: number; unit: 'seconds' | 'minutes' | 'hours' | 'days' }): number {
+  return d.amount * (d.unit === 'days' ? 86_400 : d.unit === 'hours' ? 3600 : d.unit === 'minutes' ? 60 : 1);
+}
+
 /** Minutos de um passo "Esperar". */
-export function waitMinutes(d: { amount: number; unit: 'minutes' | 'hours' | 'days' }): number {
-  return d.amount * (d.unit === 'days' ? 1440 : d.unit === 'hours' ? 60 : 1);
+export function waitMinutes(d: { amount: number; unit: 'seconds' | 'minutes' | 'hours' | 'days' }): number {
+  return waitSeconds(d) / 60;
 }
 
 /** Botões que continuam o fluxo (sem link). */
@@ -423,7 +432,44 @@ export function pickOption(buttons: FlowButton[], raw: string | null | undefined
   // A resposta começa com o nome da opção ou com uma palavra dela ("sim, quero saber").
   const hits = opts.filter((b) => [b.title, ...(b.keywords ?? [])].map(normalize).filter((w) => w.length >= 2)
     .some((w) => new RegExp(`^${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`).test(s)));
-  return hits.length === 1 ? hits[0]! : null;
+  if (hits.length === 1) return hits[0]!;
+  // Sim ou não do jeito que as pessoas escrevem ("ss", "pode", "👍", "nn", "agora não"): vale para a única opção de sim (ou de não).
+  const intent = replyIntent(raw);
+  if (intent) {
+    const same = opts.filter((b) => optionIntent(b.title) === intent);
+    if (same.length === 1) return same[0]!;
+  }
+  return null;
+}
+
+const YES = new Set(['s', 'ss', 'sss', 'si', 'sim', 'simm', 'simmm', 'sim sim', 'claro', 'claro que sim', 'pode', 'pode sim', 'pode ser', 'pode mandar', 'manda', 'manda ai',
+  'bora', 'vamos', 'vamo', 'quero', 'quero sim', 'ok', 'okay', 'okk', 'blz', 'beleza', 'certo', 'isso', 'isso mesmo', 'com certeza', 'aham', 'uhum', 'positivo', 'yes', 'top', 'show',
+  'opa', 'opa sim', 'tenho', 'tenho sim', 'quero ver', 'quero conhecer', 'por favor', 'sim por favor', 'sim pode', 'pode falar', 'fala', 'diga']);
+const NO = new Set(['n', 'nn', 'nao', 'naoo', 'nao nao', 'nop', 'nope', 'negativo', 'agora nao', 'nao agora', 'depois', 'mais tarde', 'outra hora', 'nao quero', 'nao obrigado',
+  'nao obrigada', 'obrigado nao', 'nunca', 'nem', 'no', 'nao tenho', 'nao posso', 'sem tempo', 'agora nao da', 'hoje nao']);
+
+/** "sim" ou "não" na resposta da pessoa (gírias, abreviações e emojis); nulo se não for claro. */
+export function replyIntent(raw: string | null | undefined): 'yes' | 'no' | null {
+  if (!raw) return null;
+  if (/^\s*(👍|✅|👌|🙌|🙏|😍|🥰|❤️|♥️)+\s*$/u.test(raw)) return 'yes';
+  if (/^\s*(👎|❌|🚫)+\s*$/u.test(raw)) return 'no';
+  const s = normalize(raw).replace(/[!?.,;:*_~()"'“”…]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s) return null;
+  if (YES.has(s)) return 'yes';
+  if (NO.has(s)) return 'no';
+  // "sim, pode mandar", "não, valeu": a primeira palavra decide.
+  const first = s.split(' ')[0]!;
+  if (['sim', 'ss', 's', 'claro', 'pode', 'bora', 'quero', 'ok', 'blz', 'beleza', 'opa'].includes(first) && !/\bnao\b/.test(s)) return 'yes';
+  if (['nao', 'n', 'nn', 'nop', 'negativo'].includes(first)) return 'no';
+  return null;
+}
+
+/** A opção é de sim ou de não? ("SIM, pode.", "1.1 - Sim, quero", "Não, mais tarde", "Agora não"). */
+export function optionIntent(title: string): 'yes' | 'no' | null {
+  const s = normalize(title).replace(/^[\d.\s)\-–:]+/, '').replace(/[!?.,;:*_~()"'“”…]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/^(nao|agora nao|depois|mais tarde|outra hora)\b/.test(s) || /\bnao (quero|obrigad|agora)/.test(s)) return 'no';
+  if (/^(sim|claro|pode|quero|bora|ok|vamos|com certeza)\b/.test(s)) return 'yes';
+  return null;
 }
 
 /** Sorteio: índice do caminho escolhido pelos pesos (r é um número de 0 a 1). */
@@ -453,7 +499,7 @@ export function starterGraph(type: TriggerType, opts: { qr?: boolean } = {}): Fl
     id: 'trigger', type: 'trigger', position: { x: 0, y: 0 },
     data: {
       type, posts: 'any', postIds: [], match: type === 'story_mention' || type === 'reaction' || type === 'wa_broadcast' ? 'any' : 'contains', keywords: [],
-      frequency: COMMENT_TRIGGERS.includes(type) ? 'once_per_post' : 'every',
+      frequency: COMMENT_TRIGGERS.includes(type) ? 'once_per_post' : 'every', startDelaySeconds: 0,
     },
   };
   if (opts.qr && (type === 'wa_broadcast' || type === 'wa_keyword')) return qrStarter(trigger);
@@ -477,7 +523,7 @@ export function starterGraph(type: TriggerType, opts: { qr?: boolean } = {}): Fl
     : type === 'story_reply' ? 'Oi, {{nome}}! Que bom que você respondeu nosso story 😊'
       : type === 'reaction' ? 'Oi, {{nome}}! Vi sua reação por aqui 😊' : 'Oi, {{nome}}! Que bom falar com você 😊';
   return {
-    nodes: [trigger, { id: 'n1', type: 'text', position: { x: 380, y: 120 }, data: { text: greet, buttons: [], retryText: 'Não entendi 😅 Responda com o número de uma das opções:', timeoutHours: null } }],
+    nodes: [trigger, { id: 'n1', type: 'text', position: { x: 380, y: 120 }, data: { text: greet, buttons: [], retryText: 'Não entendi 😅 Responda com o número de uma das opções:', timeoutHours: null, ai: true } }],
     edges: [{ id: 'e1', source: 'trigger', sourceHandle: 'next', target: 'n1' }],
   };
 }
@@ -497,18 +543,18 @@ function qrStarter(trigger: FlowNode): FlowGraph {
         data: {
           text: 'Oi, {{primeiro_nome}}! Tudo bem? 😊\nEstamos com uma condição especial de *Black Friday* só para clientes. Quer saber mais?',
           buttons: [btn('b1', 'Quero saber mais', ['sim', 'quero', 'claro', 'pode']), btn('b2', 'Agora não', ['nao', 'depois']), btn('b3', 'Não quero receber', ['sair', 'parar', 'pare'])],
-          retryText: 'Não entendi 😅 Responda com o número de uma das opções:', timeoutHours: 24,
+          retryText: 'Não entendi 😅 Responda com o número de uma das opções:', timeoutHours: 24, ai: true,
         },
       },
       {
         id: 'n2', type: 'text', position: { x: 820, y: -120 },
-        data: { text: 'Que bom! 🎉 Vou te passar os detalhes. Qual é o melhor horário para falarmos?', buttons: [btn('c1', 'Manhã', []), btn('c2', 'Tarde', []), btn('c3', 'Noite', [])], retryText: 'Responda com o número do horário:', timeoutHours: null },
+        data: { text: 'Que bom! 🎉 Vou te passar os detalhes. Qual é o melhor horário para falarmos?', buttons: [btn('c1', 'Manhã', []), btn('c2', 'Tarde', []), btn('c3', 'Noite', [])], retryText: 'Responda com o número do horário:', timeoutHours: null, ai: true },
       },
       { id: 'n3', type: 'action', position: { x: 1260, y: -120 }, data: { ops: [{ kind: 'notify', membershipId: null, text: '{{nome}} quer saber da promoção de Black Friday.' }] } },
-      { id: 'n4', type: 'text', position: { x: 1640, y: -120 }, data: { text: 'Perfeito! Alguém da equipe vai te chamar em instantes. 🙌', buttons: [], retryText: '', timeoutHours: null } },
-      { id: 'n5', type: 'text', position: { x: 820, y: 160 }, data: { text: 'Tudo bem! Se mudar de ideia, é só responder *QUERO* aqui. 😉', buttons: [], retryText: '', timeoutHours: null } },
+      { id: 'n4', type: 'text', position: { x: 1640, y: -120 }, data: { text: 'Perfeito! Alguém da equipe vai te chamar em instantes. 🙌', buttons: [], retryText: '', timeoutHours: null, ai: true } },
+      { id: 'n5', type: 'text', position: { x: 820, y: 160 }, data: { text: 'Tudo bem! Se mudar de ideia, é só responder *QUERO* aqui. 😉', buttons: [], retryText: '', timeoutHours: null, ai: true } },
       { id: 'n6', type: 'action', position: { x: 1260, y: 340 }, data: { ops: [{ kind: 'opt_out' }] } },
-      { id: 'n7', type: 'text', position: { x: 820, y: 340 }, data: { text: 'Pronto, você não vai mais receber nossas campanhas. Obrigado! 🙏', buttons: [], retryText: '', timeoutHours: null } },
+      { id: 'n7', type: 'text', position: { x: 820, y: 340 }, data: { text: 'Pronto, você não vai mais receber nossas campanhas. Obrigado! 🙏', buttons: [], retryText: '', timeoutHours: null, ai: true } },
     ],
     edges: [
       { id: 'e1', source: 'trigger', sourceHandle: 'next', target: 'n1' },

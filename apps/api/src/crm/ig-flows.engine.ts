@@ -2,16 +2,19 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { enrichContact } from './contact-enrich.js';
 import {
   checkAnswer, COMMENT_TRIGGERS, graphSchema, keywordScore, nextNode, normalize, parsePayload, payloadFor, pickOption, pickWeighted, postbackButtons, qrMessage, renderText,
-  TEMPLATE_BUTTON_RE, triggerOf, waitMinutes, type FlowButton, type FlowGraph, type FlowNode, type FlowOp, type FlowRule, type TriggerType,
+  TEMPLATE_BUTTON_RE, triggerOf, waitSeconds, type FlowButton, type FlowGraph, type FlowNode, type FlowOp, type FlowRule, type TriggerType,
 } from '../domain/flows.js';
 import { readInstagramActivity, readInstagramWebhook } from '../domain/meta.js';
-import { phoneVariants } from '../domain/whatsapp.js';
+import { phoneVariants, toEvolutionNumber } from '../domain/whatsapp.js';
+import { Evolution } from '../infra/evolution.js';
 import { cleanName, nameProblem } from '../domain/names.js';
 import { greeting } from '../domain/automations.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
 import { Meta, MetaError, type MetaHost } from '../infra/meta.js';
 import { FilesService } from './files.service.js';
+import { judgeReply, type ReplyVerdict } from './flow-ai.js';
+import { TranscriptionService } from './transcription.service.js';
 import { MessagesService, type FlowSendExtras, type SendInput } from './messages.service.js';
 
 /** Conta do Instagram (ou do WhatsApp oficial) como o motor precisa (vinda do aviso). */
@@ -61,6 +64,8 @@ export class IgFlowEngine {
     @Inject(Meta) private readonly meta: Meta,
     @Inject(MessagesService) private readonly messages: MessagesService,
     @Inject(FilesService) private readonly files: FilesService,
+    @Inject(Evolution) private readonly evo: Evolution,
+    @Inject(TranscriptionService) private readonly ai: TranscriptionService,
   ) {}
 
   // ---- Avisos -------------------------------------------------------------------------
@@ -165,6 +170,27 @@ export class IgFlowEngine {
    */
   async choose(tenantId: string, acc: IgAccount, ids: string[], text: string): Promise<string | null> {
     const ctx = { tenantId, userId: null };
+    // Resposta que não bate com as opções: a IA da empresa diz o que a pessoa quis dizer (fora da transação: a IA demora).
+    let verdict: (ReplyVerdict & { runId: string; nodeId: string }) | null = null;
+    const pre = await this.db.app(ctx, async (q) => (await q.query<RunRow & { published: unknown }>(
+      `select r.*, f.published, f.channel from ig_flow_runs r join ig_flows f on f.id = r.flow_id
+        where r.channel_account_id = $1 and r.ig_user_id = any($2::text[]) and r.status = 'waiting' and r.wait_kind = 'click'
+        order by r.updated_at desc limit 1`, [acc.id, ids])).rows[0] ?? null);
+    if (pre && text.trim()) {
+      const pg = graphSchema.safeParse(pre.published);
+      const pn = pg.success ? pg.data.nodes.find((n) => n.id === pre.node_id) : null;
+      if (pn && pn.type === 'text' && pn.data.ai && !pickOption(pn.data.buttons, text)) {
+        const key = await this.ai.openaiKey(tenantId).catch(() => null);
+        if (key) {
+          const v = await judgeReply({
+            message: await this.render(tenantId, pre, pn.data.text),
+            options: postbackButtons(pn.data.buttons).slice(0, 10).map((b) => b.title),
+            reply: text,
+          }, { baseUrl: this.ai.openaiBase, key });
+          if (v) verdict = { ...v, runId: pre.id, nodeId: pn.id };
+        }
+      }
+    }
     const r = await this.db.app(ctx, async (q) => {
       const run = (await q.query<RunRow & { published: unknown }>(
         `select r.*, f.published, f.channel from ig_flow_runs r join ig_flows f on f.id = r.flow_id
@@ -176,11 +202,13 @@ export class IgFlowEngine {
       if (!node || node.type !== 'text') return null;
       const context = { ...run.context, lastInboundAt: new Date().toISOString(), text: text.slice(0, 1000) };
       const vars = { ...run.vars, resposta: text.slice(0, 500) };
-      const btn = pickOption(node.data.buttons, text);
+      const mine = verdict && verdict.runId === run.id && verdict.nodeId === node.id ? verdict : null;
+      const aiBtn = mine && mine.option != null ? postbackButtons(node.data.buttons).slice(0, 10)[mine.option] ?? null : null;
+      const btn = pickOption(node.data.buttons, text) ?? aiBtn;
       const other = !btn && g.success && g.data.edges.some((e) => e.source === node.id && e.sourceHandle === 'other');
       if (!btn && !other && run.attempts < 2) {
         await q.query('update ig_flow_runs set attempts = attempts + 1, context = $2 where id = $1', [run.id, JSON.stringify(context)]);
-        return { run: { ...run, context, vars }, node, retry: true as const };
+        return { run: { ...run, context, vars }, node, retry: true as const, aiReply: mine?.reply ?? null };
       }
       if (!btn && !other) {
         // Errou de novo: segue esperando, sem insistir (a equipe vê a conversa).
@@ -191,13 +219,15 @@ export class IgFlowEngine {
       await q.query(
         `update ig_flow_runs set status = 'running', wait_kind = null, wake_at = null, attempts = 0, vars = $2, context = $3 where id = $1`,
         [run.id, JSON.stringify(vars), JSON.stringify(context)]);
-      await this.event(q, run.flow_id, run.id, node.id, btn ? 'clicked' : 'answered', btn ? { button: btn.title } : { value: text.slice(0, 200) });
+      await this.event(q, run.flow_id, run.id, node.id, btn ? 'clicked' : 'answered',
+        btn ? { button: btn.title, ...(btn === aiBtn ? { ai: true, text: text.slice(0, 200) } : {}) } : { value: text.slice(0, 200) });
       return { run, node, handle: btn ? `btn:${btn.id}` : 'other', label: btn ? `opção "${btn.title}"` : 'outra resposta' };
     });
     if (!r) return null;
     if ('ignore' in r) return 'resposta fora das opções (já pedimos de novo 2 vezes)';
     if ('retry' in r) {
-      const intro = await this.render(tenantId, r.run, r.node.data.retryText || 'Não entendi 😅 Responda com o número de uma das opções:');
+      // Com a IA: a pergunta de volta é escrita por ela, no tom da conversa (a lista de opções vai junto).
+      const intro = r.aiReply ?? await this.render(tenantId, r.run, r.node.data.retryText || 'Não entendi 😅 Responda com o número de uma das opções:');
       await this.waSend(tenantId, r.run, { text: qrMessage(intro, postbackButtons(r.node.data.buttons)) }, { typing: true })
         .catch((err) => this.log.warn(`opções: não reenviadas (${String(err)})`));
       return 'resposta fora das opções: pedimos de novo';
@@ -581,6 +611,15 @@ export class IgFlowEngine {
       if (!loaded || loaded.status !== 'running') return;
       const graph = graphSchema.safeParse(loaded.published);
       if (!graph.success) return this.finish(tenantId, loaded, 'failed', 'O fluxo publicado está inválido.');
+      // Começo no WhatsApp: espera os segundos do gatilho antes da primeira mensagem (com "digitando…" no QR code).
+      const trig = graph.data.nodes.find((n) => n.type === 'trigger');
+      if (i === 0 && !fromTimeout && h === 'next' && trig && loaded.node_id === trig.id && loaded.channel === 'whatsapp' && !loaded.campaign_id
+        && trig.type === 'trigger' && trig.data.startDelaySeconds > 0) {
+        const step = this.shortWait(tenantId, acc, loaded, trig.data.startDelaySeconds) as { wait: 'delay'; wakeAt: Date };
+        await this.db.app(ctx, (q) => q.query(
+          `update ig_flow_runs set status = 'waiting', wait_kind = 'delay', wake_at = $2, attempts = 0 where id = $1`, [runId, step.wakeAt]));
+        return;
+      }
       const node = loaded.node_id ? nextNode(graph.data, loaded.node_id, h) : null;
       if (!node) {
         // Espera expirada sem seta "se não responder": encerra sem erro.
@@ -700,7 +739,7 @@ export class IgFlowEngine {
         return { go: 'next' };
       }
       case 'wait':
-        return { wait: 'delay', wakeAt: new Date(Date.now() + waitMinutes(node.data) * 60_000) };
+        return this.shortWait(tenantId, acc, run, waitSeconds(node.data));
       case 'question': {
         this.requireWindow(run);
         const text = await this.render(tenantId, run, node.data.text);
@@ -738,6 +777,27 @@ export class IgFlowEngine {
 
   private creds(acc: IgAccount): { token: string; host: MetaHost } {
     return { token: this.messages.metaCreds(acc.id, acc.secret).token, host: (acc.config.host as MetaHost) ?? 'instagram' };
+  }
+
+  /**
+   * Espera de segundos ou mais. Fica gravada (o despachante acorda se o servidor reiniciar);
+   * esperas de até 5 minutos também acordam na hora certa por aqui. No QR code, mostra "digitando…"
+   * nos últimos segundos da espera.
+   */
+  private shortWait(tenantId: string, acc: IgAccount, run: RunRow, secs: number): Step {
+    const ms = secs * 1000;
+    if (ms <= 300_000) {
+      const t = setTimeout(() => { void this.wake(tenantId, run.id).catch((err) => this.log.error(`espera ${run.id}: ${String(err)}`)); }, ms + 50);
+      t.unref();
+      if (run.channel === 'whatsapp' && isQr(acc) && run.ig_user_id && acc.external_id) {
+        const typing = Math.min(ms, 25_000);
+        const start = setTimeout(() => {
+          void this.evo.typing(acc.external_id, toEvolutionNumber(`+${run.ig_user_id}`), typing).catch(() => undefined);
+        }, Math.max(0, ms - typing));
+        start.unref();
+      }
+    }
+    return { wait: 'delay', wakeAt: new Date(Date.now() + ms) };
   }
 
   /** Manda no direct (para a pessoa). No WhatsApp, mensagem com botões de resposta. */

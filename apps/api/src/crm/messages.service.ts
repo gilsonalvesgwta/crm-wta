@@ -458,8 +458,8 @@ export class MessagesService {
         }
       } else if (prep.channel === 'whatsapp') {
         const number = toEvolutionNumber(prep.to);
-        // Fluxo no QR code: "digitando…" por um tempo proporcional ao texto (de 1 a 4 s).
-        const delay = extras.typing ? Math.min(4000, 1000 + (text?.length ?? 0) * 25) : undefined;
+        // Fluxo no QR code: "digitando…" por um tempo proporcional ao texto (de 2 a 7 s), como uma pessoa.
+        const delay = extras.typing ? Math.min(7000, 2000 + (text?.length ?? 0) * 30) : undefined;
         if (extras.mediaFileId && prep.library) {
           const fid = extras.mediaFileId;
           const data = await this.db.app({ tenantId: by.tenantId, userId: null }, (q) => this.files.readIn(q, fid));

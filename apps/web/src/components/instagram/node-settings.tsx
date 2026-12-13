@@ -137,6 +137,7 @@ export function TextVars({ label, value, onChange, max, rows = 4, placeholder, h
 // ---- Gatilho -----------------------------------------------------------------------
 
 function TriggerSettings({ d, accountId, upd }: { d: NodeData['trigger']; accountId: string; upd: Upd<NodeData['trigger']> }) {
+  const wa = useContext(ChannelCtx) === 'whatsapp';
   const [kw, setKw] = useState('');
   const isComment = COMMENT_TRIGGERS.includes(d.type);
   const usesKeywords = KEYWORD_TRIGGERS.includes(d.type);
@@ -201,6 +202,11 @@ function TriggerSettings({ d, accountId, upd }: { d: NodeData['trigger']; accoun
           <option value="once_per_contact">Só uma vez por pessoa</option>
           <option value="every">Toda vez</option>
         </Select>
+        {wa ? (
+          <Field label="Esperar antes da primeira mensagem (segundos)" type="number" min={0} max={300} value={d.startDelaySeconds ?? 0}
+            onChange={(e) => upd({ startDelaySeconds: Math.max(0, Math.min(300, Math.round(Number(e.target.value) || 0))) })}
+            hint="Parece mais humano: a resposta não sai na hora. No QR code, a pessoa vê “digitando…”. 0 = responde na hora." />
+        ) : null}
       </Section>
       {d.type === 'story_mention' ? <p className="text-xs text-muted">Dispara quando alguém marca a sua conta no story. A conversa no direct já fica aberta.</p> : null}
       {d.type === 'reaction' ? <p className="text-xs text-muted">Dispara quando alguém reage (❤️, 😂…) a uma mensagem que você mandou no direct.</p> : null}
@@ -408,6 +414,13 @@ function QrMessageSettings({ d, upd }: { d: NodeData['text']; upd: Upd<NodeData[
       </section>
       {opts.length ? (
         <>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-primary)]" checked={d.ai !== false} onChange={(e) => upd({ ai: e.target.checked })} />
+            <span>
+              <span className="font-medium">Entender a resposta com IA</span>
+              <span className="block text-xs text-muted">&quot;ss&quot;, &quot;pode&quot;, &quot;👍&quot;, &quot;nn&quot; já são entendidos sem IA. Com a chave da OpenAI em Configurações › Integrações, a IA entende o resto (&quot;manda aí&quot;, &quot;tô sem tempo hoje&quot;) e, se não der para saber, pergunta de volta de um jeito natural no lugar do texto abaixo.</span>
+            </span>
+          </label>
           <Field label="Se a resposta não for nenhuma opção, dizer" value={d.retryText ?? ''} maxLength={300} onChange={(e) => upd({ retryText: e.target.value }, 'retry')}
             hint="Manda de novo com as opções (até 2 vezes). Se ligar a saída “Outra resposta”, segue por ela em vez disso." />
           <Field label="Esperar a resposta por (horas)" type="number" min={1} max={168} value={d.timeoutHours ?? ''} placeholder="168 (7 dias)"
@@ -555,9 +568,10 @@ function WaitSettings({ d, upd }: { d: NodeData['wait']; upd: Upd<NodeData['wait
         <Field className="w-28" label="Esperar" type="number" min={1} max={10000} value={d.amount}
           onChange={(e) => upd({ amount: Math.max(1, Math.min(10000, Math.round(Number(e.target.value) || 1))) }, 'amount')} />
         <Select className="flex-1" label="Unidade" value={d.unit} onChange={(e) => upd({ unit: e.target.value as NodeData['wait']['unit'] })}>
-          <option value="minutes">minutos</option><option value="hours">horas</option><option value="days">dias</option>
+          <option value="seconds">segundos</option><option value="minutes">minutos</option><option value="hours">horas</option><option value="days">dias</option>
         </Select>
       </div>
+      {wa && d.unit === 'seconds' ? <p className="text-xs text-muted">No WhatsApp por QR code, a pessoa vê &quot;digitando…&quot; nos últimos segundos da espera.</p> : null}
       <p className="text-xs text-muted">{wa
         ? 'O WhatsApp só permite mensagem livre até 24 horas depois da última mensagem da pessoa; depois disso, use um modelo aprovado.'
         : 'O Instagram só permite mensagens até 24 horas depois da última mensagem da pessoa.'}</p>
