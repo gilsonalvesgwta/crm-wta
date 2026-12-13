@@ -1,0 +1,14 @@
+
+> crm-wta@ typecheck /home/runner/work/crm-wta/crm-wta
+> pnpm -r --if-present typecheck
+
+Scope: 2 of 3 workspace projects
+apps/api typecheck$ tsc -p tsconfig.json --noEmit
+apps/web typecheck$ tsc --noEmit
+apps/api typecheck: src/domain/flows.ts(461,5): error TS2322: Type '{ type: "reaction" | "comment" | "story_mention" | "live_comment" | "dm_keyword" | "story_reply" | "wa_broadcast" | "wa_keyword"; posts: "any"; postIds: never[]; match: "any" | "contains"; keywords: never[]; frequency: "every" | "once_per_post"; }' is not assignable to type '{ type: "reaction" | "comment" | "story_mention" | "live_comment" | "dm_keyword" | "story_reply" | "wa_broadcast" | "wa_keyword"; posts: "any" | "chosen"; postIds: string[]; match: "any" | ... 1 more ... | "contains"; keywords: string[]; frequency: "every" | ... 1 more ... | "once_per_post"; startDelaySeconds: numbe...'.
+apps/api typecheck:   Property 'startDelaySeconds' is missing in type '{ type: "reaction" | "comment" | "story_mention" | "live_comment" | "dm_keyword" | "story_reply" | "wa_broadcast" | "wa_keyword"; posts: "any"; postIds: never[]; match: "any" | "contains"; keywords: never[]; frequency: "every" | "once_per_post"; }' but required in type '{ type: "reaction" | "comment" | "story_mention" | "live_comment" | "dm_keyword" | "story_reply" | "wa_broadcast" | "wa_keyword"; posts: "any" | "chosen"; postIds: string[]; match: "any" | ... 1 more ... | "contains"; keywords: string[]; frequency: "every" | ... 1 more ... | "once_per_post"; startDelaySeconds: numbe...'.
+apps/api typecheck: Failed
+/home/runner/work/crm-wta/crm-wta/apps/api:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @crm/api@ typecheck: `tsc -p tsconfig.json --noEmit`
+Exit status 2
+ ELIFECYCLE  Command failed with exit code 2.
