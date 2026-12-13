@@ -5,7 +5,7 @@ import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
 import { readCloudWebhook, readInstagramWebhook, templateRequest, validSignature, waToE164, type TemplateInput } from '../domain/meta.js';
-import { tokenHash } from '../domain/secrets.js';
+import { SecretBox, tokenHash } from '../domain/secrets.js';
 import { Problem } from '../http/problem.js';
 import { Db, pgCode, type Q } from '../infra/db.js';
 import { Meta, MetaError, type MetaHost } from '../infra/meta.js';
@@ -58,6 +58,113 @@ export class MetaService {
     @Inject(IgFlowEngine) private readonly flows: IgFlowEngine,
     @Inject(FilesService) private readonly files: FilesService,
   ) {}
+
+  private get box(): SecretBox {
+    return new SecretBox(this.cfg.masterKeys, this.cfg.currentKey);
+  }
+
+  // ---- App da Meta da plataforma (conexão pelo QR code da Meta) -------------------------
+
+  /** Plataforma › Meta: o app da WTA (sem a chave secreta). */
+  async platformApp(actor: Actor) {
+    return this.db.platform(actor.userId, async (q) => {
+      const r = (await q.query<{ app_id: string | null; config_id: string | null; has_secret: boolean; updated_at: Date }>(
+        'select app_id, config_id, app_secret is not null as has_secret, updated_at from meta_platform_app')).rows[0];
+      return { appId: r?.app_id ?? null, configId: r?.config_id ?? null, hasSecret: !!r?.has_secret, updatedAt: r?.updated_at ?? null,
+        webhook: this.platformWebhook() };
+    });
+  }
+
+  async savePlatformApp(actor: Actor, b: { appId: string; configId: string; appSecret?: string | null }) {
+    await this.db.platform(actor.userId, async (q) => {
+      const cur = (await q.query<{ app_secret: Buffer | null }>('select app_secret from meta_platform_app')).rows[0];
+      const sealed = b.appSecret ? this.box.seal(Buffer.from(b.appSecret, 'utf8'), 'meta-platform-app') : cur?.app_secret ?? null;
+      if (!sealed) throw Problem.badRequest('Falta a chave secreta do app.', [{ field: 'appSecret', message: 'Cole a chave secreta (Configurações do app › Básico).' }]);
+      await q.query(
+        `insert into meta_platform_app (id, app_id, config_id, app_secret, updated_by) values (true, $1, $2, $3, $4)
+         on conflict (id) do update set app_id = excluded.app_id, config_id = excluded.config_id, app_secret = excluded.app_secret,
+                                        updated_by = excluded.updated_by, updated_at = now()`,
+        [b.appId, b.configId, sealed, actor.userId]);
+    });
+    return this.platformApp(actor);
+  }
+
+  /** Endereço de avisos do app da WTA (o app exige um; cada conta conectada usa o próprio, por cima deste). */
+  platformWebhook() {
+    const base = this.cfg.APP_URL.replace(/\/+$/, '');
+    return { url: `${base}/api/v1/webhooks/meta-plataforma/${this.derive('meta-hook', 'plataforma')}`, verifyToken: this.derive('meta-verify', 'plataforma', 32) };
+  }
+
+  /** Verificação do endereço de avisos do app da WTA. */
+  verifyPlatform(token: string, mode: string | undefined, verifyToken: string | undefined, challenge: string | undefined): string {
+    const w = this.platformWebhook();
+    if (token !== this.derive('meta-hook', 'plataforma') || mode !== 'subscribe' || verifyToken !== w.verifyToken || !challenge || challenge.length > 200) {
+      throw Problem.forbidden('Token de verificação não confere.');
+    }
+    return challenge;
+  }
+
+  /** Aviso que chegou no endereço do app (conta sem endereço próprio): só registra. */
+  platformNotice(token: string, body: unknown): { handled: number } {
+    if (token !== this.derive('meta-hook', 'plataforma')) throw Problem.notFound();
+    const ids = readCloudWebhook(body).map((e) => ('phoneNumberId' in e ? e.phoneNumberId : null)).filter(Boolean);
+    if (ids.length) this.log.warn(`aviso da Meta no endereço do app (números ${[...new Set(ids)].join(', ')}): reconecte a conta para ligar o endereço próprio`);
+    return { handled: 0 };
+  }
+
+  /** Para o botão "Conectar pelo QR code da Meta": ID do app e da configuração (dados públicos). */
+  async signupInfo(actor: Actor) {
+    return this.db.app(tenantCtx(actor), async (q) => {
+      const r = (await q.query<{ app_id: string | null; config_id: string | null; ok: boolean }>(
+        'select app_id, config_id, app_secret is not null as ok from meta_platform_app')).rows[0];
+      const ready = !!(r?.app_id && r.config_id && r.ok);
+      return { ready, appId: ready ? r!.app_id : null, configId: ready ? r!.config_id : null, graphVersion: this.cfg.META_GRAPH_VERSION };
+    });
+  }
+
+  /**
+   * Fim da conexão pelo QR code da Meta (Embedded Signup com coexistência): troca o
+   * código, cria a conta do WhatsApp oficial (sem registrar o número: ele continua no
+   * app do celular), liga os avisos ao endereço desta conta e pede à Meta os contatos
+   * e o histórico do app.
+   */
+  async completeSignup(actor: Actor, b: { code: string; wabaId: string; phoneNumberId: string; name: string }) {
+    const app = await this.db.app(tenantCtx(actor), async (q) =>
+      (await q.query<{ app_id: string | null; app_secret: Buffer | null }>('select app_id, app_secret from meta_platform_app')).rows[0]);
+    if (!app?.app_id || !app.app_secret) throw Problem.badRequest('A conexão pelo QR code ainda não foi configurada na Plataforma.');
+    const appSecret = this.box.open(app.app_secret, 'meta-platform-app').toString('utf8');
+    let token: string;
+    try {
+      token = await this.meta.exchangeCode(app.app_id, appSecret, b.code);
+    } catch (err) {
+      throw Problem.badRequest(err instanceof MetaError ? err.message : 'Não foi possível concluir a conexão com a Meta. Tente de novo.');
+    }
+    const existing = await this.db.app(tenantCtx(actor), async (q) =>
+      (await q.query<{ id: string }>(`select id from channel_accounts where kind = 'whatsapp_cloud' and external_id = $1`, [b.phoneNumberId])).rows[0]?.id ?? null);
+    const res = await this.saveCloud(actor, existing, { name: b.name, phoneNumberId: b.phoneNumberId, wabaId: b.wabaId, token, appSecret });
+    const warnings = [...res.warnings];
+    const hook = this.webhook(res.id);
+    try {
+      await this.meta.subscribeWabaOverride(b.wabaId, token, hook.url, hook.verifyToken);
+    } catch (err) {
+      warnings.push(`Os avisos de mensagens não foram ligados a esta conta: ${(err as Error).message}`);
+    }
+    const synced: string[] = [];
+    for (const kind of ['smb_app_state_sync', 'history'] as const) {
+      try {
+        await this.meta.smbSync(b.phoneNumberId, token, kind);
+        synced.push(kind);
+      } catch (err) {
+        // A Meta responde 135000 quando o pedido já foi feito: conta como feito.
+        if (err instanceof MetaError && err.code === 135000) synced.push(kind);
+        else warnings.push(`${kind === 'history' ? 'Histórico' : 'Contatos'} do app não pedidos à Meta: ${(err as Error).message}`);
+      }
+    }
+    await this.db.app(tenantCtx(actor), (q) => q.query(
+      `update channel_accounts set config = config || $2::jsonb where id = $1`,
+      [res.id, JSON.stringify({ coexistence: true, viaSignup: true, syncRequestedAt: new Date().toISOString(), synced })]));
+    return { ...res, warnings };
+  }
 
   private derive(purpose: string, accountId: string, len = 43): string {
     return derive(this.cfg, purpose, accountId, len);
@@ -261,9 +368,21 @@ export class MetaService {
             if (got) media = { base64: got.data.toString('base64'), mimetype: got.mimetype ?? ev.media.mimetype, fileName: ev.media.fileName };
           }
           const r = await this.messages.receiveWhatsapp(acc.tenant_id, a.id, {
-            type: 'message', id: ev.id, fromMe: false, e164, pushName: ev.name, kind: ev.kind as never, text: ev.text, at: ev.at, media,
+            type: 'message', id: ev.id, fromMe: !!ev.fromMe, history: !!ev.history, e164, pushName: ev.fromMe ? null : ev.name,
+            kind: ev.kind as never, text: ev.text, at: ev.at, media,
           });
-          if (r !== 'duplicate') {
+          // Clique em anúncio que leva ao WhatsApp: guarda o código do clique (para devolver a compra à Meta).
+          if (ev.referral && r !== 'duplicate') {
+            await this.db.app(ctx, (q) => q.query(
+              `insert into whatsapp_ad_clicks (tenant_id, channel_account_id, contact_id, ctwa_clid, source_id, source_type, source_url, headline, message_external_id, clicked_at)
+               select app.tenant_id(), $1, m.contact_id, $3, $4, $5, $6, $7, $2, $8 from messages m
+                where m.channel_account_id = $1 and m.external_id = $2 and m.contact_id is not null
+               on conflict (channel_account_id, ctwa_clid) do nothing`,
+              [a.id, ev.id, ev.referral!.ctwaClid, ev.referral!.sourceId, ev.referral!.sourceType, ev.referral!.sourceUrl, ev.referral!.headline, ev.at]))
+              .catch((err: unknown) => this.log.error(`clique do anúncio não guardado: ${String(err)}`));
+          }
+          if (r !== 'duplicate' && (ev.fromMe || ev.history)) handled++;
+          if (r !== 'duplicate' && !ev.fromMe && !ev.history) {
             handled++;
             // Fluxos do WhatsApp: clique em botão, resposta de pergunta ou palavra-chave (depois de a mensagem estar no histórico).
             await this.flows.onWhatsapp(acc.tenant_id, { id: a.id, external_id: a.external_id!, secret: a.secret!, config: a.config },

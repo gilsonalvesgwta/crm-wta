@@ -246,6 +246,9 @@ export class FakeMeta {
     { id: '17900000000000002', caption: 'Post do catálogo', media_type: 'IMAGE', media_product_type: 'FEED', media_url: 'https://cdn.exemplo/2.jpg', permalink: 'https://instagram.com/p/2', timestamp: '2026-10-28T12:00:00+0000' },
   ];
   failNext: { status: number; body: unknown } | null = null;
+  /** Conexão pelo QR code: chave secreta do app da plataforma e conjunto de dados da conta. */
+  signupSecret = '0123456789abcdef0123456789abcdef';
+  dataset: string | null = null;
   private server!: Server;
   private n = 0;
   url = '';
@@ -287,6 +290,15 @@ export class FakeMeta {
           this.tokens.add(next);
           this.refreshed.push(t);
           return send(200, { access_token: next, token_type: 'bearer', expires_in: 5183944 });
+        }
+        // Conexão pelo QR code da Meta: troca do código pelo token da empresa.
+        if (/^\/v\d+\.\d+\/oauth\/access_token$/.test(u.pathname)) {
+          if (u.searchParams.get('client_id') !== '777000222' || u.searchParams.get('client_secret') !== this.signupSecret) {
+            return send(400, { error: { message: 'Error validating client secret.', code: 1 } });
+          }
+          if (u.searchParams.get('code') !== 'codigo-da-meta-ok') return send(400, { error: { message: 'This authorization code has expired.', code: 100 } });
+          this.tokens.add('TOKEN-DA-CONEXAO');
+          return send(200, { access_token: 'TOKEN-DA-CONEXAO', token_type: 'bearer' });
         }
         const token = (req.headers.authorization ?? '').replace(/^(Bearer|OAuth) /, '');
         if (!this.tokens.has(token)) return send(401, { error: { message: 'Invalid OAuth access token.', type: 'OAuthException', code: 190 } });
@@ -363,6 +375,20 @@ export class FakeMeta {
           }
           this.sent.push({ path, body });
           return send(200, { messaging_product: 'whatsapp', contacts: [{ input: body.to, wa_id: body.to }], messages: [{ id: `wamid.${++this.n}` }] });
+        }
+        if (req.method === 'POST' && edge === 'smb_app_data') {
+          this.calls.push({ path, body: json() });
+          return send(200, { success: true });
+        }
+        if (edge === 'dataset') {
+          if (req.method === 'GET') return send(200, { data: this.dataset ? [{ id: this.dataset }] : [] });
+          this.dataset = '5550001';
+          this.calls.push({ path, body: json() });
+          return send(200, { id: this.dataset });
+        }
+        if (req.method === 'POST' && edge === 'events') {
+          this.calls.push({ path, body: json() });
+          return send(200, { events_received: 1 });
         }
         if (req.method === 'POST' && (edge === 'subscribed_apps' || edge === 'register')) {
           this.calls.push({ path, body: json() });

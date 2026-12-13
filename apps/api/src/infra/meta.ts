@@ -253,6 +253,39 @@ export class Meta {
     await this.call('POST', 'facebook', `${wabaId}/subscribed_apps`, token, {});
   }
 
+  /** Liga o app à conta com o endereço de avisos desta conta do CRM (app da WTA usado por várias empresas). */
+  async subscribeWabaOverride(wabaId: string, token: string, uri: string, verifyToken: string): Promise<void> {
+    await this.call('POST', 'facebook', `${wabaId}/subscribed_apps`, token, { override_callback_uri: uri, verify_token: verifyToken });
+  }
+
+  /** Conexão pelo QR code da Meta (Embedded Signup): troca o código por um token da empresa. */
+  async exchangeCode(appId: string, appSecret: string, code: string): Promise<string> {
+    const q = `client_id=${encodeURIComponent(appId)}&client_secret=${encodeURIComponent(appSecret)}&code=${encodeURIComponent(code)}`;
+    const r = await this.call<{ access_token?: string }>('GET', 'facebook', `oauth/access_token?${q}`, `${appId}|${appSecret}`);
+    if (!r.access_token) throw new MetaError('A Meta não devolveu o token da conexão.');
+    return r.access_token;
+  }
+
+  /** Coexistência: pede à Meta os contatos (smb_app_state_sync) ou o histórico (history) do app WhatsApp Business. */
+  async smbSync(phoneNumberId: string, token: string, kind: 'smb_app_state_sync' | 'history'): Promise<void> {
+    await this.call('POST', 'facebook', `${phoneNumberId}/smb_app_data`, token, { messaging_product: 'whatsapp', sync_type: kind });
+  }
+
+  /** Conjunto de dados (dataset) da conta do WhatsApp Business para a API de Conversões (cria se não houver). */
+  async wabaDataset(wabaId: string, token: string): Promise<string> {
+    const got = await this.call<{ data?: { id?: string }[] }>('GET', 'facebook', `${wabaId}/dataset`, token);
+    const id = got.data?.[0]?.id;
+    if (id) return id;
+    const made = await this.call<{ id?: string }>('POST', 'facebook', `${wabaId}/dataset`, token, {});
+    if (!made.id) throw new MetaError('A Meta não criou o conjunto de dados da conta.');
+    return made.id;
+  }
+
+  /** Evento da API de Conversões para mensagens (compra feita pela conversa do WhatsApp). */
+  async sendMessagingEvent(datasetId: string, token: string, event: Json): Promise<void> {
+    await this.call('POST', 'facebook', `${datasetId}/events`, token, { data: [event] });
+  }
+
   /** Registra o número na Cloud API com o PIN da verificação em duas etapas (6 dígitos). */
   async registerPhone(phoneNumberId: string, token: string, pin: string): Promise<void> {
     await this.call('POST', 'facebook', `${phoneNumberId}/register`, token, { messaging_product: 'whatsapp', pin });

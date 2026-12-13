@@ -12,6 +12,14 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### WhatsApp oficial pelo QR code da Meta e compras de volta para a Meta (13 dez 2026)
+
+- Plataforma › **Meta**: app da Meta da WTA (ID do app, ID da configuração do Login do Facebook para Empresas do tipo cadastro incorporado do WhatsApp, chave secreta cifrada) e o endereço/token de avisos do app. Decisão do responsável (13/12): um app da WTA para todas as empresas, aprovado como Tech Provider.
+- Configurações › Canais › WhatsApp oficial › **Conectar pelo QR code da Meta**: cadastro incorporado (SDK da Meta, `featureType: whatsapp_business_app_onboarding`, coexistência). O CRM troca o código pelo token da empresa, cria a conta (sem registrar o número: ele continua no app WhatsApp Business), liga os avisos ao endereço próprio da conta (`override_callback_uri`) e pede à Meta os contatos e o histórico do app (`smb_app_data`).
+- Avisos novos: `smb_message_echoes` (o que a empresa manda pelo app do celular entra na conversa como enviado), `history` (histórico do app: só guarda, sem automações nem fluxos; contato criado pelo histórico não dispara "contato criado"). Clique em anúncio que leva ao WhatsApp (`referral.ctwa_clid`) fica guardado por contato.
+- **Compras devolvidas à Meta** (API de Conversões para mensagens, `action_source: business_messaging`): venda aprovada na Greenn ou negócio ganho de quem clicou no anúncio até 28 dias antes vira Compra (com valor) no conjunto de dados da conta do WhatsApp Business (criado se não houver). A mesma venda vai uma vez; negócio ganho no mesmo dia de uma venda da Greenn do mesmo contato não conta de novo. Novas tentativas (1, 5, 30, 120, 360 min). Painel "Compras devolvidas à Meta" em Canais.
+- Migração 0051 (só cria: `meta_platform_app`, `whatsapp_ad_clicks`, `meta_conversions`, `app.meta_conversions_due`, `app.meta_conversions_scan`). **Teste real pendente**: depende do app da WTA aprovado pela Meta.
+
 ### Fluxos: entender a resposta (13 dez 2026)
 
 - Opções numeradas no QR code: "ss", "s", "pode", "claro", "bora", "👍" valem pela única opção de sim; "n", "nn", "agora não", "depois", "👎" pela única opção de não (sem IA, sem custo).

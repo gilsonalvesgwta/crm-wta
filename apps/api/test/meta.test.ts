@@ -440,3 +440,85 @@ describe('Instagram', () => {
     assert.equal(meta.refreshed.length, 1, 'não renova de novo logo em seguida');
   });
 });
+
+describe('WhatsApp oficial pelo QR code da Meta (coexistência)', () => {
+  const PN = '100000000777';
+  const WABA = '200000000777';
+  const cloud = (field: string, value: Record<string, unknown>) => ({
+    object: 'whatsapp_business_account',
+    entry: [{ id: WABA, changes: [{ field, value: { messaging_product: 'whatsapp', metadata: { display_phone_number: '551133334444', phone_number_id: PN }, ...value } }] }],
+  });
+
+  test('a plataforma configura o app da Meta; a empresa conecta pelo QR code; ecos, histórico e clique do anúncio; a compra volta para a Meta', async () => {
+    assert.equal((await adminB.get('/api/v1/meta/signup')).body.ready, false, 'sem o app da plataforma, não aparece');
+    await createUser(f, 'dono@plataforma.test', [{ tenant: f.tenantA, role: 'viewer' }], { platformAdmin: true });
+    const dono = await login('dono@plataforma.test');
+    const appBody = { appId: '777000222', configId: '888000333', appSecret: meta.signupSecret };
+    assert.equal((await adminB.req('PUT', '/api/v1/platform/meta-app', appBody)).status, 403, 'empresa não mexe no app da plataforma');
+    const saved = await dono.req('PUT', '/api/v1/platform/meta-app', appBody);
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.equal(saved.body.hasSecret, true);
+    assert.match(saved.body.webhook.url, /\/api\/v1\/webhooks\/meta-plataforma\/[A-Za-z0-9_-]{43}$/);
+    const pv = await app.inject({ method: 'GET', url: `${new URL(saved.body.webhook.url).pathname}?hub.mode=subscribe&hub.verify_token=${saved.body.webhook.verifyToken}&hub.challenge=plat1` });
+    assert.equal(pv.body, 'plat1', 'a Meta confere o endereço do app');
+
+    const info = (await adminB.get('/api/v1/meta/signup')).body;
+    assert.deepEqual([info.ready, info.appId, info.configId], [true, '777000222', '888000333']);
+
+    const bad = await adminB.post('/api/v1/meta/signup', { code: 'codigo-vencido-xyz', wabaId: WABA, phoneNumberId: PN, name: 'Anúncios' });
+    assert.equal(bad.status, 422, JSON.stringify(bad.body));
+    const ok = await adminB.post('/api/v1/meta/signup', { code: 'codigo-da-meta-ok', wabaId: WABA, phoneNumberId: PN, name: 'Anúncios' });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal(ok.body.status, 'connected', JSON.stringify(ok.body));
+    const sub = meta.calls.find((c) => c.path === `${WABA}/subscribed_apps` && typeof (c.body as Record<string, unknown>).override_callback_uri === 'string');
+    assert.ok(sub, 'os avisos vão para o endereço desta conta');
+    const sb = sub.body as { override_callback_uri: string; verify_token: string };
+    assert.ok(meta.calls.some((c) => c.path === `${PN}/smb_app_data` && (c.body as Record<string, unknown>).sync_type === 'history'), 'pede o histórico do app');
+    assert.ok(meta.calls.some((c) => c.path === `${PN}/smb_app_data` && (c.body as Record<string, unknown>).sync_type === 'smb_app_state_sync'), 'pede os contatos do app');
+    assert.ok(!meta.calls.some((c) => c.path === `${PN}/register`), 'coexistência: o número não é registrado (continua no app)');
+    const hookPath = new URL(sb.override_callback_uri).pathname;
+    const v = await app.inject({ method: 'GET', url: `${hookPath}?hub.mode=subscribe&hub.verify_token=${sb.verify_token}&hub.challenge=conta1` });
+    assert.equal(v.body, 'conta1');
+
+    // Primeira mensagem depois do clique no anúncio.
+    const now = String(Math.floor(Date.now() / 1000));
+    const r1 = await hook(hookPath, cloud('messages', {
+      contacts: [{ profile: { name: 'Lia Anúncio' }, wa_id: '5531988887777' }],
+      messages: [{ from: '5531988887777', id: 'wamid.ad1', timestamp: now, type: 'text', text: { body: 'Quero saber mais' },
+        referral: { source_url: 'https://fb.me/abc', source_id: '120000000099', source_type: 'ad', headline: 'Louvor Fácil', ctwa_clid: 'ARAkclid123' } }],
+    }), meta.signupSecret);
+    assert.equal(r1.status, 200, JSON.stringify(r1.body));
+    const click = await f.admin.query<{ contact_id: string; source_id: string }>(`select contact_id, source_id from whatsapp_ad_clicks where ctwa_clid = 'ARAkclid123'`);
+    assert.equal(click.rows[0]?.source_id, '120000000099');
+    const contactId = click.rows[0]!.contact_id;
+
+    // Eco do que a empresa mandou pelo app do celular e histórico do app.
+    await hook(hookPath, cloud('smb_message_echoes', { message_echoes: [{ from: '551133334444', to: '5531988887777', id: 'wamid.echo1', timestamp: now, type: 'text', text: { body: 'Oi, Lia! Já te explico.' } }] }), meta.signupSecret);
+    await hook(hookPath, cloud('history', { history: [{ metadata: { phase: 0 }, threads: [{ id: '5531977776666', messages: [
+      { from: '5531977776666', id: 'wamid.h1', timestamp: '1760000000', type: 'text', text: { body: 'mensagem antiga' } },
+      { from: '551133334444', id: 'wamid.h2', timestamp: '1760000100', type: 'text', text: { body: 'resposta antiga' } },
+    ] }] }] }), meta.signupSecret);
+    const msgs = await f.admin.query<{ external_id: string; direction: string; contact_id: string }>(
+      `select external_id, direction, contact_id from messages where external_id in ('wamid.echo1', 'wamid.h1', 'wamid.h2') order by external_id`);
+    assert.deepEqual(msgs.rows.map((m) => [m.external_id, m.direction]), [['wamid.echo1', 'out'], ['wamid.h1', 'in'], ['wamid.h2', 'out']]);
+    assert.equal(msgs.rows[0]!.contact_id, contactId, 'o eco vai para a conversa do cliente');
+    const tl = await f.admin.query(`select 1 from timeline_entries where contact_id = $1 and kind like 'message.%'`, [msgs.rows[1]!.contact_id]);
+    assert.equal(tl.rowCount, 0, 'histórico não dispara automações');
+
+    // Compra aprovada na Greenn do contato que veio do anúncio: volta para a Meta como Compra.
+    await f.admin.query(`insert into timeline_entries (tenant_id, kind, contact_id, data) values ($1, 'greenn.paid', $2, '{"saleEventId": "venda-anuncio", "amountCents": 4790}')`,
+      [f.tenantB, contactId]);
+    await app.get(DispatcherService).runOnce();
+    const ev = meta.calls.find((c) => c.path === '5550001/events');
+    assert.ok(ev, JSON.stringify(meta.calls.map((c) => c.path)));
+    const e0 = (ev.body as { data: { event_name: string; action_source: string; messaging_channel: string; user_data: unknown; custom_data: unknown }[] }).data[0]!;
+    assert.equal(e0.event_name, 'Purchase');
+    assert.equal(e0.action_source, 'business_messaging');
+    assert.equal(e0.messaging_channel, 'whatsapp');
+    assert.deepEqual(e0.user_data, { whatsapp_business_account_id: WABA, ctwa_clid: 'ARAkclid123' });
+    assert.deepEqual(e0.custom_data, { currency: 'BRL', value: 47.9 });
+    const list = (await adminB.get('/api/v1/meta/conversions')).body.items;
+    assert.equal(list[0].status, 'sent');
+    assert.equal((await admin.get('/api/v1/meta/conversions')).body.items.length, 0, 'outra empresa não vê');
+  });
+});

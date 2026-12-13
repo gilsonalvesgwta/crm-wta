@@ -9,6 +9,8 @@ export type EvoMessage = {
   type: 'message';
   id: string;
   fromMe: boolean;
+  /** Mensagem antiga trazida do histórico do celular: só guarda (sem linha do tempo, automações nem "SAIR"). */
+  history?: boolean;
   /** Tipo original no WhatsApp (para explicar quando não dá para mostrar). */
   msgType?: string | null;
   /** Número em E.164. Vazio quando o WhatsApp mandou só o identificador privado (@lid) e o número ainda não é conhecido. */

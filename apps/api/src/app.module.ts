@@ -61,7 +61,8 @@ import { CampaignsService } from './crm/campaigns.service.js';
 import { QuickRepliesService } from './crm/quick-replies.service.js';
 import { Evolution } from './infra/evolution.js';
 import { Meta } from './infra/meta.js';
-import { MetaController, MetaWebhookController } from './crm/meta.controller.js';
+import { MetaConversionsService } from './crm/meta-conversions.service.js';
+import { MetaController, MetaPlatformWebhookController, MetaConversionsController, MetaSignupController, MetaWebhookController, PlatformMetaAppController } from './crm/meta.controller.js';
 import { MetaService } from './crm/meta.service.js';
 import { BackupsService } from './backup/backups.service.js';
 import { BackupsController, TenantBackupsController } from './backup/backups.controller.js';
@@ -95,7 +96,7 @@ export class AppModule {
       controllers: [
         HealthController, AuthController, AdminController, PlatformController, WebhooksController, TenantFeaturesController, ContactsController, OrganizationsController,
         CatalogController, PipelinesController, DealsController, LeadsController, ActivitiesController, RecordsController,
-        ImportsController, PrivacyController, DashboardController, KpisController, IgFlowsController, WaFlowsController, ChannelsController, MessagesController, ConversationsController, QuickRepliesController, CampaignsController, UnsubscribeController, VoiceController, VoiceWebhookController, AftersaleController, ContactTrashController, WhatsappNamesController, ScheduledController, EvolutionWebhookController, MetaController, MetaWebhookController, BackupsController, TenantBackupsController, AutomationsController, IntegrationsController, LeadFormsController, LeadFormsPublicController, SalesWebhooksController, SalesWebhooksPublicController, FormsController, FormsPublicController, GoogleController,
+        ImportsController, PrivacyController, DashboardController, KpisController, IgFlowsController, WaFlowsController, ChannelsController, MessagesController, ConversationsController, QuickRepliesController, CampaignsController, UnsubscribeController, VoiceController, VoiceWebhookController, AftersaleController, ContactTrashController, WhatsappNamesController, ScheduledController, EvolutionWebhookController, MetaController, MetaWebhookController, MetaPlatformWebhookController, MetaSignupController, PlatformMetaAppController, MetaConversionsController, BackupsController, TenantBackupsController, AutomationsController, IntegrationsController, LeadFormsController, LeadFormsPublicController, SalesWebhooksController, SalesWebhooksPublicController, FormsController, FormsPublicController, GoogleController,
       ],
       providers: [
         { provide: CONFIG, useValue: cfg },
@@ -135,7 +136,7 @@ export class AppModule {
         FormsResponsesService,
         FormsAgendaService,
         GoogleApi,
-        GoogleService,
+        GoogleService, MetaConversionsService,
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: APP_FILTER, useClass: ProblemFilter },
       ],

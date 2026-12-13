@@ -3,7 +3,9 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { AtSign, BadgeCheck, BookOpen, Copy, FileText, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { GuideSheet, MetaGuide, type GuideKind } from './meta-guide';
+import { MetaSignupButton } from './meta-signup';
 import { ApiError, api } from '@/lib/api';
+import { useLoad } from '@/lib/use-load';
 import { phone } from '@/lib/crm';
 import { ACCOUNT_STATUS, type ChannelAccount } from '@/lib/messages';
 import { Panel } from '@/components/ui/panel';
@@ -13,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
+import { LoadError, Loading } from '@/components/ui/states';
 
 type Kind = 'whatsapp_cloud' | 'instagram';
 
@@ -47,6 +50,37 @@ function WebhookBox({ kind, webhook }: { kind: Kind; webhook: { url: string; ver
         <CopyLine label="Token de verificação" value={webhook.verifyToken} />
       </div>
     </details>
+  );
+}
+
+type Conversion = {
+  id: string; eventName: string; source: 'greenn' | 'deal'; valueCents: number | null; status: 'pending' | 'sent' | 'failed';
+  lastError: string | null; sentAt: string | null; createdAt: string; contactId: string; contactName: string | null; headline: string | null; adId: string | null;
+};
+
+/** Compras de quem chegou por anúncio que leva ao WhatsApp oficial, devolvidas à Meta. */
+function MetaConversionsPanel() {
+  const { data, error, reload } = useLoad(() => api<{ items: Conversion[] }>('GET', '/api/v1/meta/conversions').then((r) => r.items));
+  const label = { pending: 'Na fila', sent: 'Enviada', failed: 'Falhou' } as const;
+  const tone = { pending: 'neutral', sent: 'ok', failed: 'bad' } as const;
+  return (
+    <Panel title="Compras devolvidas à Meta" description="Quem chegou por anúncio que leva ao WhatsApp oficial e comprou (venda aprovada na Greenn ou negócio ganho, até 28 dias depois do clique) volta para a Meta como Compra. Assim a campanha pode otimizar por compras."
+      actions={<Button variant="secondary" onClick={() => void reload()}><RefreshCw size={16} aria-hidden />Atualizar</Button>}>
+      {error ? <LoadError error={error} retry={reload} /> : !data ? <Loading /> : data.length === 0 ? (
+        <p className="text-[13px] text-muted">Nenhuma compra ainda. Só contam os contatos que mandaram a primeira mensagem pelo anúncio depois de o número estar no CRM.</p>
+      ) : (
+        <ul className="flex flex-col">
+          {data.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-2 text-[13px] first:border-t-0">
+              <span><Link className="underline" href={`/contatos/${c.contactId}`}>{c.contactName || 'Contato'}</Link>
+                {' · '}{c.source === 'greenn' ? 'Greenn' : 'Negócio ganho'}{c.valueCents != null ? ` · ${(c.valueCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : ''}
+                {c.headline ? ` · anúncio “${c.headline}”` : ''}</span>
+              <span className="flex items-center gap-2">{c.lastError && c.status !== 'sent' ? <span className="text-bad">{c.lastError}</span> : null}<Badge tone={tone[c.status]}>{label[c.status]}</Badge></span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }
 
@@ -103,13 +137,16 @@ export function MetaPanels({ accounts, whatsappFull, onChanged, onMessage, onRem
       <Panel title="WhatsApp oficial (API da Meta)" description="Número da sua conta do WhatsApp Business na Meta, com modelos de mensagem aprovados. Não precisa de QR code."
         actions={<div className="flex flex-wrap gap-2">
           <Button variant="secondary" aria-expanded={guide === 'whatsapp'} onClick={() => setGuide(guide === 'whatsapp' ? null : 'whatsapp')}><BookOpen size={16} aria-hidden />Passo a passo</Button>
-          <Button onClick={() => setEditing({ kind: 'whatsapp_cloud', account: null })} disabled={whatsappFull}><Plus size={16} aria-hidden />Adicionar número oficial</Button>
+          <MetaSignupButton disabled={whatsappFull} onDone={(m, e) => { onMessage(m, e); onChanged(); }} />
+          <Button variant="secondary" onClick={() => setEditing({ kind: 'whatsapp_cloud', account: null })} disabled={whatsappFull}><Plus size={16} aria-hidden />Adicionar número oficial</Button>
         </div>}>
         {cloud.length === 0 ? (
           <p className="text-[13px] text-muted">Nenhum número oficial. Comece pelo <button type="button" onClick={() => setGuide('whatsapp')} className="font-medium text-accent underline underline-offset-2">passo a passo</button>: ele mostra onde pegar cada dado na Meta.</p>
         ) : <ul className="flex flex-col">{cloud.map((a) => row(a, <BadgeCheck size={20} aria-hidden className="mt-0.5 shrink-0 text-muted" />,
           `${a.address ? phone(a.address) : 'Número não conferido'}${a.cloud?.verifiedName ? ` · ${a.cloud.verifiedName}` : ''}${a.cloud?.quality ? ` · qualidade ${a.cloud.quality}` : ''}`))}</ul>}
       </Panel>
+
+      {cloud.length ? <MetaConversionsPanel /> : null}
 
       <Panel title="Instagram" description="Mensagens diretas da conta profissional do Instagram nas Conversas."
         actions={<div className="flex flex-wrap gap-2">

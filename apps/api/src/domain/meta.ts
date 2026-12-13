@@ -13,7 +13,14 @@ export type CloudMessage = {
   at: Date; media: { id: string; mimetype: string | null; fileName: string | null } | null;
   /** Clique num botão: o dado do botão (resposta rápida do modelo ou botão da mensagem interativa). */
   payload?: string | null;
+  /** Mandada pela empresa pelo app WhatsApp Business do celular (coexistência); `from` é então o cliente. */
+  fromMe?: boolean;
+  /** Veio do histórico do app (coexistência): só guarda, não dispara fluxos nem automações. */
+  history?: boolean;
+  /** Primeira mensagem depois de um clique em anúncio que leva ao WhatsApp. */
+  referral?: AdReferral | null;
 };
+export type AdReferral = { ctwaClid: string; sourceId: string | null; sourceType: string | null; sourceUrl: string | null; headline: string | null };
 export type CloudStatus = { type: 'status'; phoneNumberId: string; id: string; status: 'sent' | 'delivered' | 'read' | 'failed'; error: string | null };
 export type TemplateStatus = { type: 'template'; metaId: string | null; name: string | null; language: string | null; status: string; reason: string | null };
 export type CloudEvent = CloudMessage | CloudStatus | TemplateStatus;
@@ -44,48 +51,43 @@ export function readCloudWebhook(body: unknown): CloudEvent[] {
           language: str(value.message_template_language), status: str(value.event) ?? 'PENDING', reason: str(value.reason) === 'NONE' ? null : str(value.reason) });
         continue;
       }
+      // Coexistência: o que a empresa mandou pelo app do celular (eco) e o histórico do app.
+      if (change?.field === 'smb_message_echoes') {
+        const pn = str(obj(value.metadata)?.phone_number_id);
+        if (!pn) continue;
+        for (const m of arr(value.message_echoes)) {
+          const msg = obj(m);
+          const to = str(msg?.to);
+          const ev = to ? parseCloudMessage(msg, pn, new Map()) : null;
+          if (ev) out.push({ ...ev, from: to!, fromMe: true, referral: null });
+        }
+        continue;
+      }
+      if (change?.field === 'history') {
+        const pn = str(obj(value.metadata)?.phone_number_id);
+        if (!pn) continue;
+        for (const h of arr(value.history)) {
+          for (const th of arr(obj(h)?.threads)) {
+            const peer = str(obj(th)?.id);
+            if (!peer) continue;
+            for (const m of arr(obj(th)?.messages)) {
+              const msg = obj(m);
+              const ev = parseCloudMessage(msg, pn, new Map());
+              if (!ev) continue;
+              const mine = ev.from.replace(/\D/g, '') !== peer.replace(/\D/g, '');
+              out.push({ ...ev, from: peer, fromMe: mine, history: true, referral: null });
+            }
+          }
+        }
+        continue;
+      }
       if (change?.field !== 'messages') continue;
       const phoneNumberId = str(obj(value.metadata)?.phone_number_id);
       if (!phoneNumberId) continue;
       const names = new Map(arr(value.contacts).map((c) => [str(obj(c)?.wa_id) ?? '', str(obj(obj(c)?.profile)?.name)]));
       for (const m of arr(value.messages)) {
-        const msg = obj(m);
-        const id = str(msg?.id);
-        const from = str(msg?.from);
-        if (!msg || !id || !from) continue;
-        const t = str(msg.type) ?? 'other';
-        const part = obj(msg[t]);
-        let text: string | null = null;
-        if (t === 'text') text = str(obj(msg.text)?.body);
-        else if (t === 'button') text = str(obj(msg.button)?.text);
-        else if (t === 'interactive') text = str(obj(obj(msg.interactive)?.button_reply)?.title) ?? str(obj(obj(msg.interactive)?.list_reply)?.title);
-        else if (part) text = str(part.caption);
-        const payload = t === 'button' ? str(obj(msg.button)?.payload)
-          : t === 'interactive' ? (str(obj(obj(msg.interactive)?.button_reply)?.id) ?? str(obj(obj(msg.interactive)?.list_reply)?.id)) : null;
-        if (t === 'location' && part) {
-          const lat = part.latitude, lng = part.longitude;
-          text = `Localização: https://maps.google.com/?q=${String(lat)},${String(lng)}${str(part.name) ? ` (${str(part.name)})` : ''}`;
-        }
-        if (t === 'contacts') {
-          const c = obj(arr(msg.contacts)[0]);
-          const nm = str(obj(c?.name)?.formatted_name);
-          const ph = str(obj(arr(c?.phones)[0])?.phone);
-          text = `Contato: ${[nm, ph].filter(Boolean).join(' ') || 'compartilhado'}`;
-        }
-        if (t === 'interactive' && !text) text = str(obj(obj(msg.interactive)?.nfm_reply)?.body) ?? 'Resposta de formulário';
-        if (t === 'order') text = `Pedido${str(obj(msg.order)?.text) ? `: ${str(obj(msg.order)?.text)}` : ''}`;
-        if (t === 'system') text = str(obj(msg.system)?.body);
-        if (t === 'request_welcome') continue;
-        if (t === 'unsupported' || (!text && !part)) {
-          const why = str(obj(arr(msg.errors)[0])?.title) ?? str(obj(obj(arr(msg.errors)[0])?.error_data)?.details);
-          text = `Mensagem que o WhatsApp oficial não entrega pela API${why ? ` (${why})` : ''}. Veja no celular.`;
-        }
-        if (t === 'reaction') continue;
-        const media = part && str(part.id) && ['image', 'audio', 'voice', 'video', 'document', 'sticker'].includes(t)
-          ? { id: str(part.id)!, mimetype: str(part.mime_type), fileName: str(part.filename) } : null;
-        const ts = Number(str(msg.timestamp));
-        out.push({ type: 'message', phoneNumberId, id, from, name: names.get(from) ?? null, kind: KINDS[t] ?? 'other', text,
-          at: Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000) : new Date(), media, payload });
+        const ev = parseCloudMessage(obj(m), phoneNumberId, names);
+        if (ev) out.push(ev);
       }
       for (const s of arr(value.statuses)) {
         const st = obj(s);
@@ -99,6 +101,50 @@ export function readCloudWebhook(body: unknown): CloudEvent[] {
     }
   }
   return out;
+}
+
+/** Uma mensagem da Cloud API (recebida, eco do app ou do histórico). */
+function parseCloudMessage(msg: Obj | null, phoneNumberId: string, names: Map<string, string | null>): CloudMessage | null {
+  const id = str(msg?.id);
+  const from = str(msg?.from);
+  if (!msg || !id || !from) return null;
+  const t = str(msg.type) ?? 'other';
+  const part = obj(msg[t]);
+  let text: string | null = null;
+  if (t === 'text') text = str(obj(msg.text)?.body);
+  else if (t === 'button') text = str(obj(msg.button)?.text);
+  else if (t === 'interactive') text = str(obj(obj(msg.interactive)?.button_reply)?.title) ?? str(obj(obj(msg.interactive)?.list_reply)?.title);
+  else if (part) text = str(part.caption);
+  const payload = t === 'button' ? str(obj(msg.button)?.payload)
+    : t === 'interactive' ? (str(obj(obj(msg.interactive)?.button_reply)?.id) ?? str(obj(obj(msg.interactive)?.list_reply)?.id)) : null;
+  if (t === 'location' && part) {
+    const lat = part.latitude, lng = part.longitude;
+    text = `Localização: https://maps.google.com/?q=${String(lat)},${String(lng)}${str(part.name) ? ` (${str(part.name)})` : ''}`;
+  }
+  if (t === 'contacts') {
+    const c = obj(arr(msg.contacts)[0]);
+    const nm = str(obj(c?.name)?.formatted_name);
+    const ph = str(obj(arr(c?.phones)[0])?.phone);
+    text = `Contato: ${[nm, ph].filter(Boolean).join(' ') || 'compartilhado'}`;
+  }
+  if (t === 'interactive' && !text) text = str(obj(obj(msg.interactive)?.nfm_reply)?.body) ?? 'Resposta de formulário';
+  if (t === 'order') text = `Pedido${str(obj(msg.order)?.text) ? `: ${str(obj(msg.order)?.text)}` : ''}`;
+  if (t === 'system') text = str(obj(msg.system)?.body);
+  if (t === 'request_welcome') return null;
+  if (t === 'unsupported' || (!text && !part)) {
+    const why = str(obj(arr(msg.errors)[0])?.title) ?? str(obj(obj(arr(msg.errors)[0])?.error_data)?.details);
+    text = `Mensagem que o WhatsApp oficial não entrega pela API${why ? ` (${why})` : ''}. Veja no celular.`;
+  }
+  if (t === 'reaction') return null;
+  const media = part && str(part.id) && ['image', 'audio', 'voice', 'video', 'document', 'sticker'].includes(t)
+    ? { id: str(part.id)!, mimetype: str(part.mime_type), fileName: str(part.filename) } : null;
+  const ts = Number(str(msg.timestamp));
+  const ref = obj(msg.referral);
+  const clid = str(ref?.ctwa_clid);
+  return { type: 'message', phoneNumberId, id, from, name: names.get(from) ?? null, kind: KINDS[t] ?? 'other', text,
+    at: Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000) : new Date(), media, payload,
+    referral: clid ? { ctwaClid: clid.slice(0, 500), sourceId: str(ref?.source_id)?.slice(0, 100) ?? null, sourceType: str(ref?.source_type)?.slice(0, 40) ?? null,
+      sourceUrl: str(ref?.source_url)?.slice(0, 2000) ?? null, headline: str(ref?.headline)?.slice(0, 500) ?? null } : null };
 }
 
 export type IgMessage = {
