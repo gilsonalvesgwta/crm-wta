@@ -460,7 +460,7 @@ export function starterGraph(type: TriggerType, opts: { qr?: boolean } = {}): Fl
     id: 'trigger', type: 'trigger', position: { x: 0, y: 0 },
     data: {
       type, posts: 'any', postIds: [], match: type === 'story_mention' || type === 'reaction' || type === 'wa_broadcast' ? 'any' : 'contains', keywords: [],
-      frequency: COMMENT_TRIGGERS.includes(type) ? 'once_per_post' : 'every',
+      frequency: COMMENT_TRIGGERS.includes(type) ? 'once_per_post' : 'every', startDelaySeconds: 0,
     },
   };
   if (opts.qr && (type === 'wa_broadcast' || type === 'wa_keyword')) return qrStarter(trigger);
