@@ -110,7 +110,7 @@ export class FormsCalendlyService {
   }
 
   /** Tipos de evento ativos do dono do token (para escolher qual a IA oferece). */
-  async eventTypes(token: string): Promise<{ uri: string; name: string; duration: number | null; url: string | null }[]> {
+  async listEventTypes(token: string): Promise<{ uri: string; name: string; duration: number | null; url: string | null }[]> {
     const u = await this.userUri(token);
     const r = await this.get(token, `${CANON}/event_types?user=${encodeURIComponent(u.uri)}&active=true&count=100`);
     return (r?.collection ?? []).filter((e: any) => FormsCalendlyService.isApiUri(e?.uri)).map((e: any) => ({

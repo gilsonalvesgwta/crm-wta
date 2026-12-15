@@ -96,7 +96,7 @@ export class CompanyAiService {
     }
     const t = token.trim();
     try {
-      await this.calendly.eventTypes(t);
+      await this.calendly.listEventTypes(t);
     } catch {
       throw Problem.badRequest('O Calendly recusou o token.', [{
         field: 'calendlyToken',
@@ -116,7 +116,7 @@ export class CompanyAiService {
     const token = await this.calendlyToken(actor.tenantId!);
     if (!token) throw Problem.badRequest('Conecte o Calendly em Configurações › Integrações › IA dos fluxos.');
     try {
-      return { items: await this.calendly.eventTypes(token) };
+      return { items: await this.calendly.listEventTypes(token) };
     } catch {
       throw new Problem(502, 'O Calendly não respondeu. Confira o token em Configurações › Integrações.');
     }

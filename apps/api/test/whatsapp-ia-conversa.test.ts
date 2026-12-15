@@ -303,7 +303,7 @@ describe('Conversa com IA nos fluxos (Claude)', () => {
     g.nodes[0] = { ...g.nodes[0]!, data: { ...g.nodes[0]!.data, keywords: ['agenda'] } } as typeof g.nodes[0];
     g.nodes[1] = { ...g.nodes[1]!, data: { ...g.nodes[1]!.data, scheduling: {
       provider: 'crm', memberIds: [member], duration: 30, days: 3, notice: 60, weekdays: [1, 2, 3, 4, 5, 6, 7], from: '00:00', to: '23:59', title: 'Consórcio – {{nome}}', location: 'Google Meet',
-    } } } as typeof g.nodes[1];
+    } } } as unknown as typeof g.nodes[1];
     (g.nodes as unknown[]).push({ id: 'ag', type: 'text', position: { x: 600, y: 600 }, data: { text: 'Marcado: {{compromisso_data}} às {{compromisso_hora}}', buttons: [] } });
     (g.edges as unknown[]).push({ id: 'e5', source: 'ia', sourceHandle: 'scheduled', target: 'ag' });
     const c = await admin.post('/api/v1/whatsapp/flows', { accountId: account, name: 'Agenda', triggerType: 'wa_keyword' });
@@ -338,7 +338,7 @@ describe('Conversa com IA nos fluxos (Claude)', () => {
 
     const g = graph(5, 'Oi! Quer marcar pelo Calendly?');
     g.nodes[0] = { ...g.nodes[0]!, data: { ...g.nodes[0]!.data, keywords: ['calendly'] } } as typeof g.nodes[0];
-    g.nodes[1] = { ...g.nodes[1]!, data: { ...g.nodes[1]!.data, scheduling: { provider: 'calendly', eventType: `${CAL}/event_types/E1`, eventName: 'Reunião de consórcio', notice: 60 } } } as typeof g.nodes[1];
+    g.nodes[1] = { ...g.nodes[1]!, data: { ...g.nodes[1]!.data, scheduling: { provider: 'calendly', eventType: `${CAL}/event_types/E1`, eventName: 'Reunião de consórcio', notice: 60 } } } as unknown as typeof g.nodes[1];
     (g.edges as unknown[]).push({ id: 'e5', source: 'ia', sourceHandle: 'scheduled', target: 'ok' });
     const c = await admin.post('/api/v1/whatsapp/flows', { accountId: account, name: 'Calendly', triggerType: 'wa_keyword' });
     await admin.patch(`/api/v1/whatsapp/flows/${c.body.id}`, { draft: g });
