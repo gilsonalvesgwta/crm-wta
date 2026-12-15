@@ -17,6 +17,7 @@ type Settings = {
   openai: { configured: boolean };
   anthropic: { configured: boolean; hint: string | null; model: string };
   models: string[];
+  calendly: { configured: boolean; hint: string | null };
 };
 
 const MODEL_LABEL: Record<string, string> = {
@@ -32,6 +33,7 @@ export function AiSettings() {
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [calToken, setCalToken] = useState('');
 
   useEffect(() => {
     if (s.data) { setProvider(s.data.provider); setModel(s.data.anthropic.model); }
@@ -53,6 +55,21 @@ export function AiSettings() {
       s.setData(r);
       setKey('');
       setMsg({ tone: 'success', text: removeKey ? 'Chave do Claude removida. Os fluxos usam a OpenAI.' : 'IA dos fluxos salva.' });
+    } catch (e2) {
+      setMsg({ tone: 'error', text: e2 instanceof ApiError ? [e2.title, e2.errors[0]?.message].filter(Boolean).join(' ') : 'Não foi possível salvar.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveCalendly(remove = false) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api<Settings>('PUT', '/api/v1/integrations/calendly', { token: remove ? null : calToken.trim() });
+      s.setData(r);
+      setCalToken('');
+      setMsg({ tone: 'success', text: remove ? 'Calendly desconectado da Conversa com IA.' : 'Calendly conectado.' });
     } catch (e2) {
       setMsg({ tone: 'error', text: e2 instanceof ApiError ? [e2.title, e2.errors[0]?.message].filter(Boolean).join(' ') : 'Não foi possível salvar.' });
     } finally {
@@ -104,6 +121,22 @@ export function AiSettings() {
           {d.anthropic.configured ? <Button type="button" variant="ghost" disabled={busy} onClick={(e) => save(e, true)}>Remover a chave do Claude</Button> : null}
         </div>
       </form>
+      <div className="mt-5 flex flex-col gap-3 border-t border-line pt-4 text-sm">
+        <div>
+          <h3 className="flex flex-wrap items-center gap-2 text-[14px] font-semibold">Calendly para marcar horário
+            {d.calendly.configured ? <Badge tone="ok">Conectado …{d.calendly.hint}</Badge> : null}</h3>
+          <p className="text-[13px] text-muted">
+            Usado na Conversa com IA quando o bloco marca pelo Calendly. Crie um token pessoal em calendly.com › Integrações › API e webhooks,
+            com permissão para ler usuários, tipos de evento, disponibilidade e eventos agendados.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field className="min-w-[260px] flex-1" label={d.calendly.configured ? 'Trocar o token (opcional)' : 'Token pessoal do Calendly'} type="password" autoComplete="off"
+            value={calToken} onChange={(e) => setCalToken(e.target.value)} />
+          <Button type="button" variant="secondary" loading={busy} disabled={!calToken.trim()} onClick={() => void saveCalendly()}>Salvar Calendly</Button>
+          {d.calendly.configured ? <Button type="button" variant="ghost" disabled={busy} onClick={() => void saveCalendly(true)}>Desconectar</Button> : null}
+        </div>
+      </div>
     </Panel>
   );
 }

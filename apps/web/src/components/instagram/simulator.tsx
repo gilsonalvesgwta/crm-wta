@@ -224,6 +224,8 @@ export function Simulator({ open, graph, onClose, channel = 'instagram' }: { ope
           ) : null}
           {wait?.kind === 'ai' ? (
             <div className="flex flex-wrap justify-center gap-2">
+              {(() => { const n = graph.nodes.find((x) => x.id === wait?.nodeId); return n?.type === 'ai_chat' && (n.data.scheduling?.provider ?? 'none') !== 'none'; })()
+                ? <Button variant="secondary" onClick={() => aiEnd('scheduled', 'Marcou horário')}>Marcou horário</Button> : null}
               <Button variant="secondary" onClick={() => aiEnd('goal', 'Objetivo atingido')}>Objetivo atingido</Button>
               <Button variant="secondary" onClick={() => aiEnd('human', 'Pediu alguém da equipe')}>Pediu a equipe</Button>
               <Button variant="secondary" onClick={() => aiEnd('limit', 'Limite de respostas')}>Limite</Button>

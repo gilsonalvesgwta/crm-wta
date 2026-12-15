@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { chatOpening, chatTurn, judgeReply } from '../src/crm/flow-ai.js';
 import { extractJson } from '../src/infra/ai.js';
+import { keywordClash } from '../src/domain/flows.js';
 import {
   channelOfTrigger, checkAnswer, flowIssues, graphSchema, keywordScore, nextNode, normalize, parsePayload, payloadFor, optionIntent, pickOption, pickWeighted, qrMessage, renderText, replyIntent, starterGraph, waitMinutes,
   type FlowGraph,
@@ -222,7 +223,16 @@ test('Conversa com IA: bloco, saídas e avisos', () => {
   });
   const ia = g.nodes.find((n) => n.id === 'ia')!;
   assert.equal(ia.type, 'ai_chat');
-  if (ia.type === 'ai_chat') assert.deepEqual(ia.data, { firstMessage: '', instructions: '', goal: '', maxReplies: 8, timeoutHours: null });
+  if (ia.type === 'ai_chat') {
+    assert.deepEqual({ ...ia.data, scheduling: undefined }, { firstMessage: '', instructions: '', goal: '', maxReplies: 8, timeoutHours: null, scheduling: undefined });
+    assert.equal(ia.data.scheduling.provider, 'none', 'sem agenda por padrão');
+    assert.deepEqual(ia.data.scheduling.weekdays, [1, 2, 3, 4, 5]);
+  }
+  // Com agenda: Calendly precisa do tipo de evento; a saída "Marcou horário" existe.
+  const withCal = graphSchema.parse({ ...g, nodes: g.nodes.map((n) => n.id === 'ia' ? { ...n, data: { ...n.data, scheduling: { provider: 'calendly' } } } : n) });
+  assert.ok(flowIssues(withCal).some((i) => i.nodeId === 'ia' && i.level === 'error' && /tipo de evento/.test(i.message)));
+  assert.ok(flowIssues(withCal).some((i) => i.nodeId === 'ia' && /Marcou horário/.test(i.message)));
+  assert.ok(graphSchema.safeParse({ ...g, edges: [...g.edges, { id: 'xs', source: 'ia', sourceHandle: 'scheduled', target: 'ok' }] }).success);
   assert.equal(nextNode(g, 'ia', 'goal')?.id, 'ok');
   const msgs = flowIssues(g, { qr: true }).filter((i) => i.nodeId === 'ia').map((i) => i.message);
   assert.ok(msgs.some((m) => /instruções/.test(m)));
@@ -300,4 +310,44 @@ test('IA da empresa: o mesmo pedido pela OpenAI ou pelo Claude', async () => {
   assert.deepEqual(await judgeReply({ message: 'Quer?', options: ['Sim', 'Não'], reply: 'ss' }, claude), { option: 0, other: false, reply: null });
   server.close();
   assert.equal(await chatTurn(setup, turns, { ...claude, baseUrl: 'http://127.0.0.1:1' }), null, 'IA fora do ar');
+});
+
+test('palavra-chave repetida entre fluxos', () => {
+  const t = (match: 'any' | 'contains' | 'exact', keywords: string[], type: 'wa_keyword' | 'dm_keyword' | 'comment' = 'wa_keyword') => ({ type, match, keywords });
+  assert.deepEqual(keywordClash(t('contains', ['#001', 'Preço']), t('exact', ['preco', 'oi'])), ['Preço'], 'sem acento e maiúscula');
+  assert.deepEqual(keywordClash(t('contains', ['#001']), t('contains', ['#002'])), []);
+  assert.deepEqual(keywordClash(t('any', []), t('any', [])), ['qualquer texto']);
+  assert.deepEqual(keywordClash(t('any', []), t('contains', ['oi'])), [], 'a palavra ganha do "qualquer texto"');
+  assert.deepEqual(keywordClash(t('contains', ['oi']), t('contains', ['oi'], 'dm_keyword')), [], 'outro tipo de gatilho');
+  assert.deepEqual(keywordClash(t('contains', ['eu quero'], 'comment'), t('contains', ['eu quero'], 'comment')), [], 'comentários podem repetir (publicações diferentes)');
+});
+
+test('Conversa com IA: oferece só os horários livres e marca o escolhido', async () => {
+  let reply: unknown = { status: 'agendar', horario: 2, resposta: 'Fechado: quarta às 15h!', resumo: 'Marcou.' };
+  const seen: string[] = [];
+  const server = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; });
+    req.on('end', () => {
+      seen.push(raw);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(reply) } }] }));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const o = { baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, key: 'sk-x' };
+  const setup = { instructions: 'x', goal: 'marcar reunião', name: 'Ana', slots: ['terça-feira, 16/12 às 10:00', 'quarta-feira, 17/12 às 15:00'] };
+  const turns = [{ from: 'pessoa' as const, text: 'quarta à tarde' }];
+  assert.deepEqual(await chatTurn(setup, turns, o), { status: 'schedule', reply: 'Fechado: quarta às 15h!', summary: 'Marcou.', slot: 1 });
+  assert.match(seen.at(-1)!, /\[1\] terça-feira, 16\/12 às 10:00/);
+  assert.match(seen.at(-1)!, /agendar/);
+  reply = { status: 'agendar', horario: 7, resposta: 'Marcado sábado!' };
+  const bad = await chatTurn(setup, turns, o);
+  assert.equal(bad?.status, 'continue', 'horário fora da lista não marca');
+  assert.ok(!/sábado/.test(bad?.reply ?? ''), 'e não confirma o horário inventado');
+  reply = { status: 'continuar', resposta: 'Oi!' };
+  await chatTurn({ ...setup, slots: [], noSlots: true }, turns, o);
+  assert.match(seen.at(-1)!, /sem horários livres/);
+  assert.ok(!/agendar/.test(seen.at(-1)!), 'sem horários, a IA não marca');
+  server.close();
 });

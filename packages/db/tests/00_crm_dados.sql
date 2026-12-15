@@ -149,6 +149,7 @@ begin
   insert into transcription_settings (tenant_id, provider, updated_by) values (p_tenant, 'local', p_member);
   -- IA da empresa nos fluxos: OpenAI (padrão).
   insert into ai_settings (tenant_id, provider, updated_by) values (p_tenant, 'openai', p_member);
+  insert into calendly_settings (tenant_id, token, token_hint, updated_by) values (p_tenant, '\x01', 'abcd', p_member);
   -- Operadora de voz (campanhas de ligação).
   insert into voice_providers (tenant_id, name, provider, config, created_by) values (p_tenant, 'Central', 'sip', '{"ariUrl": "https://pbx.test"}', p_member);
   -- Pós-venda: configuração e a situação de um negócio.

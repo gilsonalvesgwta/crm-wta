@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Check, Copy, Link2, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 import { ApiError, api, apiUpload } from '@/lib/api';
 import {
-  COMMENT_TRIGGERS, KEYWORD_TRIGGERS, TRIGGER_TITLE, VARIABLES, WA_VARIABLES, bytes, mediaKind, newId, nodeTitle,
+  COMMENT_TRIGGERS, DEFAULT_SCHEDULING, KEYWORD_TRIGGERS, TRIGGER_TITLE, type FlowScheduling, VARIABLES, WA_VARIABLES, bytes, mediaKind, newId, nodeTitle,
   type FlowButton, type FlowChannel, type FlowIssue, type FlowNode, type FlowOp, type FlowRule, type IgPost, type MediaItem, type NodeData, type NodeType,
 } from '@/lib/instagram';
 import { fillTemplate, templateVariables, type WaTemplate } from '@/lib/messages';
@@ -648,11 +648,98 @@ function AiChatSettings({ d, upd }: { d: NodeData['ai_chat']; upd: Upd<NodeData[
           <option value="1">1 hora</option><option value="6">6 horas</option><option value="23">23 horas</option><option value="">7 dias</option>
         </Select>
       </div>
+      <SchedulingSettings s={{ ...DEFAULT_SCHEDULING, ...(d.scheduling ?? {}) }} upd={(patch, key) => upd({ scheduling: { ...DEFAULT_SCHEDULING, ...(d.scheduling ?? {}), ...patch } }, key)} />
       <p className="text-xs text-muted">
         Saídas: “Objetivo atingido”; “Pediu alguém da equipe” (também quando a pessoa se irrita ou pede para parar); “Limite ou IA fora do ar”; “Não respondeu”.
         O resumo da conversa fica em {'{{ia_resumo}}'} (use num aviso para a equipe). Se alguém da equipe responder pelo celular, a IA para.
       </p>
     </>
+  );
+}
+
+const WEEKDAYS = [[1, 'seg'], [2, 'ter'], [3, 'qua'], [4, 'qui'], [5, 'sex'], [6, 'sáb'], [7, 'dom']] as const;
+
+/** Conversa com IA: de onde vêm os horários livres e como marcar. */
+function SchedulingSettings({ s, upd }: { s: FlowScheduling; upd: (patch: Partial<FlowScheduling>, key?: string) => void }) {
+  const members = useDirectory().data?.members ?? [];
+  const [types, setTypes] = useState<{ uri: string; name: string; duration: number | null }[] | null>(null);
+  const [typesError, setTypesError] = useState<string | null>(null);
+  useEffect(() => {
+    if (s.provider !== 'calendly' || types) return;
+    api<{ items: { uri: string; name: string; duration: number | null }[] }>('GET', '/api/v1/integrations/calendly/event-types')
+      .then((r) => { setTypes(r.items); setTypesError(null); })
+      .catch((e) => setTypesError(e instanceof ApiError ? e.title : 'Não foi possível ler o Calendly.'));
+  }, [s.provider, types]);
+  return (
+    <div className="flex flex-col gap-3 rounded-[8px] border border-line p-3">
+      <Select label="Marcar horário na conversa" value={s.provider} onChange={(e) => upd({ provider: e.target.value as FlowScheduling['provider'] })}>
+        <option value="none">Não marcar horário</option>
+        <option value="crm">Agenda do CRM (a IA já marca a reunião)</option>
+        <option value="calendly">Calendly (a pessoa confirma pelo link do horário)</option>
+      </Select>
+      {s.provider !== 'none' ? (
+        <p className="text-xs text-muted">A IA oferece só horários livres de verdade (2 ou 3 por vez). Quando a pessoa escolhe, o fluxo segue pela saída “Marcou horário”, com {'{{compromisso_data}}'} e {'{{compromisso_hora}}'}.</p>
+      ) : null}
+      {s.provider === 'crm' ? (
+        <>
+          <fieldset className="flex flex-col gap-1">
+            <legend className="mb-1 text-[13px] font-medium">Quem atende</legend>
+            {members.map((m) => (
+              <label key={m.id} className="flex items-center gap-2 text-[13px]">
+                <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={s.memberIds.includes(m.id)}
+                  onChange={(e) => upd({ memberIds: e.target.checked ? [...s.memberIds, m.id].slice(0, 10) : s.memberIds.filter((x) => x !== m.id) })} />
+                {m.name}
+              </label>
+            ))}
+            <p className="text-xs text-muted">Nenhum marcado: o responsável pelo contato. Com vários, cada horário vai para quem estiver livre (na ordem).</p>
+          </fieldset>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Duração (min)" type="number" min={10} max={480} value={s.duration} onChange={(e) => upd({ duration: Math.max(10, Math.min(480, Math.round(Number(e.target.value) || 45))) }, 'duration')} />
+            <Field label="Próximos dias" type="number" min={1} max={30} value={s.days} onChange={(e) => upd({ days: Math.max(1, Math.min(30, Math.round(Number(e.target.value) || 7))) }, 'days')} />
+            <Field label="Das" type="time" value={s.from} onChange={(e) => upd({ from: e.target.value || '09:00' }, 'from')} />
+            <Field label="Até" type="time" value={s.to} onChange={(e) => upd({ to: e.target.value || '18:00' }, 'to')} />
+          </div>
+          <fieldset className="flex flex-wrap gap-2">
+            <legend className="mb-1 text-[13px] font-medium">Dias da semana</legend>
+            {WEEKDAYS.map(([n, label]) => (
+              <label key={n} className="flex items-center gap-1 text-[13px]">
+                <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={s.weekdays.includes(n)}
+                  onChange={(e) => {
+                    const next = e.target.checked ? [...s.weekdays, n].sort() : s.weekdays.filter((x) => x !== n);
+                    if (next.length) upd({ weekdays: next });
+                  }} />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          <Select label="Antecedência mínima" value={String(s.notice)} onChange={(e) => upd({ notice: Number(e.target.value) })}>
+            <option value="60">1 hora</option><option value="120">2 horas</option><option value="240">4 horas</option><option value="1440">1 dia</option>
+          </Select>
+          <Field label="Título na Agenda" value={s.title} maxLength={150} onChange={(e) => upd({ title: e.target.value }, 'title')} hint="Use {{nome}} para o nome da pessoa." />
+          <Field label="Local ou link da reunião (opcional)" value={s.location} maxLength={500} onChange={(e) => upd({ location: e.target.value }, 'location')} />
+        </>
+      ) : null}
+      {s.provider === 'calendly' ? (
+        <>
+          {typesError ? <Alert tone="warning">{typesError} Conecte o Calendly em <Link className="underline" href="/configuracoes/integracoes">Configurações › Integrações</Link>.</Alert> : null}
+          {!types && !typesError ? <Spinner /> : null}
+          {types ? (
+            <Select label="Tipo de evento do Calendly" value={s.eventType ?? ''} onChange={(e) => {
+              const t = types.find((x) => x.uri === e.target.value);
+              upd({ eventType: t?.uri ?? null, eventName: t?.name ?? null, duration: t?.duration ?? s.duration });
+            }}>
+              <option value="">Escolha…</option>
+              {s.eventType && !types.some((t) => t.uri === s.eventType) ? <option value={s.eventType}>{s.eventName ?? 'Evento escolhido'}</option> : null}
+              {types.map((t) => <option key={t.uri} value={t.uri}>{t.name}{t.duration ? ` (${t.duration} min)` : ''}</option>)}
+            </Select>
+          ) : null}
+          <Select label="Antecedência mínima" value={String(s.notice)} onChange={(e) => upd({ notice: Number(e.target.value) })}>
+            <option value="60">1 hora</option><option value="120">2 horas</option><option value="240">4 horas</option><option value="1440">1 dia</option>
+          </Select>
+          <p className="text-xs text-muted">O Calendly mostra os horários dos próximos 7 dias. A pessoa recebe o link do horário escolhido, com o nome e o e-mail já preenchidos, e confirma lá.</p>
+        </>
+      ) : null}
+    </div>
   );
 }
 

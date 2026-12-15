@@ -48,3 +48,12 @@ select t.ctx(t.b(), t.ub());
 select t.ok(t.count($$select 1 from ai_settings where anthropic_key is not null$$) = 0, 'outra empresa não vê a chave do Claude');
 select t.ctx(null, null);
 reset role;
+
+-- Calendly da empresa (Conversa com IA).
+set role crm_app;
+select t.ctx(t.a(), t.ua());
+select t.throws($$update calendly_settings set token = null where tenant_id = t.a()$$, '23502', 'Calendly sem token não vale');
+select t.throws($$insert into calendly_settings (tenant_id, token) values (t.b(), '\x01')$$, '42501', 'não grava o Calendly de outra empresa');
+select t.ok(t.count($$select 1 from calendly_settings$$) = 1, 'a empresa vê só o próprio Calendly');
+select t.ctx(null, null);
+reset role;

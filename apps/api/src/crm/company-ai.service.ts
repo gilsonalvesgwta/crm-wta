@@ -7,6 +7,7 @@ import { Problem } from '../http/problem.js';
 import { checkAnthropicKey, DEFAULT_MODEL, type AiConn, type AiProvider } from '../infra/ai.js';
 import { Db } from '../infra/db.js';
 import { TranscriptionService } from './transcription.service.js';
+import { FormsCalendlyService } from '../forms/forms-calendly.service.js';
 
 /** Modelos do Claude que a empresa pode escolher. */
 export const ANTHROPIC_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5'] as const;
@@ -27,6 +28,7 @@ export class CompanyAiService {
     @Inject(Db) private readonly db: Db,
     @Inject(CONFIG) private readonly cfg: Config,
     @Inject(TranscriptionService) private readonly transcription: TranscriptionService,
+    @Inject(FormsCalendlyService) private readonly calendly: FormsCalendlyService,
   ) {
     this.box = new SecretBox(cfg.masterKeys, cfg.currentKey);
   }
@@ -61,7 +63,63 @@ export class CompanyAiService {
       openai: { configured: !!openai },
       anthropic: { configured: !!r.anthropic_key, hint: r.anthropic_hint, model: r.anthropic_model },
       models: ANTHROPIC_MODELS,
+      calendly: await this.calendlyInfo(actor.tenantId!),
     };
+  }
+
+  // ---- Calendly da empresa (horários da Conversa com IA) --------------------------------
+
+  private async calendlyInfo(tenantId: string) {
+    const r = await this.db.app({ tenantId, userId: null }, async (q) => (await q.query<{ token_hint: string | null }>(
+      'select token_hint from calendly_settings')).rows[0]);
+    return { configured: !!r, hint: r?.token_hint ?? null };
+  }
+
+  /** Token do Calendly da empresa, aberto. Null se não houver. */
+  async calendlyToken(tenantId: string): Promise<string | null> {
+    const r = await this.db.app({ tenantId, userId: null }, async (q) => (await q.query<{ token: Buffer }>(
+      'select token from calendly_settings')).rows[0]).catch(() => undefined);
+    if (!r) return null;
+    try {
+      return this.box.open(r.token, `calendly:${tenantId}`).toString('utf8');
+    } catch {
+      return null;
+    }
+  }
+
+  /** Guarda (ou tira, com null) o token do Calendly, conferido no Calendly antes. */
+  async saveCalendly(actor: Actor, token: string | null) {
+    const tenantId = actor.tenantId!;
+    if (token === null) {
+      await this.db.app(tenantCtx(actor), (q) => q.query('delete from calendly_settings'));
+      return this.read(actor);
+    }
+    const t = token.trim();
+    try {
+      await this.calendly.eventTypes(t);
+    } catch {
+      throw Problem.badRequest('O Calendly recusou o token.', [{
+        field: 'calendlyToken',
+        message: 'Confira o token. Ao criar, marque as permissões de ler usuários, tipos de evento, disponibilidade e eventos agendados.',
+      }]);
+    }
+    const sealed = this.box.seal(Buffer.from(t, 'utf8'), `calendly:${tenantId}`);
+    await this.db.app(tenantCtx(actor), (q) => q.query(
+      `insert into calendly_settings (tenant_id, token, token_hint, updated_by) values (app.tenant_id(), $1, $2, $3)
+       on conflict (tenant_id) do update set token = excluded.token, token_hint = excluded.token_hint, updated_by = excluded.updated_by`,
+      [sealed, t.slice(-4), actor.membershipId]));
+    return this.read(actor);
+  }
+
+  /** Tipos de evento do Calendly da empresa (para escolher no bloco). */
+  async calendlyEventTypes(actor: Actor) {
+    const token = await this.calendlyToken(actor.tenantId!);
+    if (!token) throw Problem.badRequest('Conecte o Calendly em Configurações › Integrações › IA dos fluxos.');
+    try {
+      return { items: await this.calendly.eventTypes(token) };
+    } catch {
+      throw new Problem(502, 'O Calendly não respondeu. Confira o token em Configurações › Integrações.');
+    }
   }
 
   /** Escolhe a IA; uma chave nova do Claude é conferida na Anthropic antes de salvar. */

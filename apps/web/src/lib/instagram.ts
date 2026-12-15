@@ -44,11 +44,21 @@ export type NodeData = {
     retryText: string; timeoutHours: number | null;
   };
   /** Conversa com IA: a IA da empresa conversa até o objetivo, a equipe ou o limite de respostas. */
-  ai_chat: { firstMessage: string; instructions: string; goal: string; maxReplies: number; timeoutHours: number | null };
+  ai_chat: { firstMessage: string; instructions: string; goal: string; maxReplies: number; timeoutHours: number | null; scheduling?: FlowScheduling };
   condition: { match: 'all' | 'any'; rules: FlowRule[] };
   random: { weights: number[] };
   action: { ops: FlowOp[] };
 };
+/** Conversa com IA: marcar horário pela Agenda do CRM (direto) ou pelo Calendly (a pessoa confirma pelo link). */
+export type FlowScheduling = {
+  provider: 'none' | 'crm' | 'calendly'; memberIds: string[]; duration: number; days: number; notice: number; weekdays: number[];
+  from: string; to: string; title: string; location: string; eventType: string | null; eventName: string | null;
+};
+export const DEFAULT_SCHEDULING: FlowScheduling = {
+  provider: 'none', memberIds: [], duration: 45, days: 7, notice: 120, weekdays: [1, 2, 3, 4, 5], from: '09:00', to: '18:00',
+  title: 'Reunião – {{nome}}', location: '', eventType: null, eventName: null,
+};
+
 export type FlowNode = { [K in NodeType]: { id: string; type: K; position: { x: number; y: number }; data: NodeData[K] } }[NodeType];
 export type FlowEdge = { id: string; source: string; sourceHandle: string; target: string };
 export type FlowGraph = { nodes: FlowNode[]; edges: FlowEdge[] };
@@ -131,6 +141,9 @@ export const WA_VARIABLES: { key: string; label: string }[] = [
   { key: 'resposta', label: 'Última resposta da pessoa' },
   { key: 'primeira_resposta', label: 'Primeira resposta da pessoa (vazia se ainda não respondeu)' },
   { key: 'ia_resumo', label: 'Resumo da conversa com IA' },
+  { key: 'compromisso_data', label: 'Data marcada na conversa com IA' },
+  { key: 'compromisso_hora', label: 'Hora marcada na conversa com IA' },
+  { key: 'compromisso_link', label: 'Link do Calendly do horário escolhido' },
 ];
 
 const rid = () => Math.random().toString(36).slice(2, 8);
@@ -148,7 +161,7 @@ export function newNode(type: Exclude<NodeType, 'trigger'>, position: { x: numbe
     case 'media': return { id, type, position, data: { fileId: null, name: null, kind: null } };
     case 'wait': return { id, type, position, data: { amount: 5, unit: 'minutes' } };
     case 'question': return { id, type, position, data: { text: '', saveTo: 'var', key: 'resposta', validate: 'text', retryText: 'Não entendi. Pode mandar de novo?', timeoutHours: null } };
-    case 'ai_chat': return { id, type, position, data: { firstMessage: '', instructions: '', goal: '', maxReplies: 8, timeoutHours: null } };
+    case 'ai_chat': return { id, type, position, data: { firstMessage: '', instructions: '', goal: '', maxReplies: 8, timeoutHours: null, scheduling: { ...DEFAULT_SCHEDULING } } };
     case 'condition': return { id, type, position, data: { match: 'all', rules: [{ kind: 'has_tag', tagId: '' }] } };
     case 'action': return { id, type, position, data: { ops: [{ kind: 'add_tag', tagId: '' }] } };
   }
@@ -176,6 +189,7 @@ export function outputsOf(n: FlowNode, qr = false): { handle: string; label: str
     }
     case 'question': return [{ handle: 'next', label: 'Respondeu' }, { handle: 'timeout', label: 'Não respondeu', tone: 'muted' }];
     case 'ai_chat': return [
+      ...((n.data.scheduling?.provider ?? 'none') !== 'none' ? [{ handle: 'scheduled', label: 'Marcou horário', tone: 'ok' as const }] : []),
       { handle: 'goal', label: 'Objetivo atingido', tone: 'ok' },
       { handle: 'human', label: 'Pediu alguém da equipe' },
       { handle: 'limit', label: 'Limite ou IA fora do ar', tone: 'muted' },
