@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Activity, BarChart3, ChevronLeft, Copy, Eye, MoreHorizontal, Pause, Play, Redo2, Rocket, Send, Trash2, TriangleAlert, Undo2, Check, CloudOff } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
-import { COMMENT_TRIGGERS, FLOW_BASE, FLOW_STATUS, newId, newNode, nodeTitle, outputsOf, type Flow, type FlowChannel, type FlowGraph, type FlowNode, type NodeType } from '@/lib/instagram';
+import { COMMENT_TRIGGERS, FLOW_BASE, FLOW_STATUS, newId, newNode, nodeTitle, outputsOf, type WaAccount, type Flow, type FlowChannel, type FlowGraph, type FlowNode, type NodeType } from '@/lib/instagram';
 import { FlowCanvas, NODE_W, QrCtx } from './flow-canvas';
 import { FlowActivityDialog } from './flow-activity';
 import { NodeSettings, Palette } from './node-settings';
@@ -167,6 +167,28 @@ export function FlowEditor({ initial, readOnly, channel = 'instagram' }: { initi
     setSelected(copy.id);
   }
 
+  /** WhatsApp: qual número responde por este fluxo. */
+  const [waAccounts, setWaAccounts] = useState<WaAccount[]>([]);
+  useEffect(() => {
+    if (channel !== 'whatsapp') return;
+    api<WaAccount[]>('GET', '/api/v1/whatsapp/accounts').then(setWaAccounts).catch(() => setWaAccounts([]));
+  }, [channel]);
+  async function changeAccount(accountId: string) {
+    if (!accountId || accountId === meta.accountId) return;
+    setBusy('account');
+    setNotice(null);
+    try {
+      if (saving.current) await saving.current;
+      const f = await api<Flow>('PATCH', `${base.api}/flows/${initial.id}`, { accountId });
+      setMeta((m) => ({ ...m, accountId: f.accountId, accountName: f.accountName, mode: f.mode, issues: f.issues, unpublishedChanges: f.unpublishedChanges, status: f.status }));
+      setNotice({ tone: 'success', text: `Agora o fluxo funciona no WhatsApp ${f.accountName}.` });
+    } catch (e) {
+      setNotice({ tone: 'error', text: e instanceof ApiError ? e.errors[0]?.message ?? e.title : 'Não foi possível trocar o número.' });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function saveName() {
     const v = name.trim();
     if (!v || v === meta.name) { setName(meta.name); return; }
@@ -232,7 +254,19 @@ export function FlowEditor({ initial, readOnly, channel = 'instagram' }: { initi
           onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           className="h-9 min-w-0 max-w-[280px] flex-1 rounded-[6px] border border-transparent bg-transparent px-2 text-[15px] font-semibold hover:border-line focus:border-line-strong" />
         <Badge tone={st.tone}>{st.label}</Badge>
-        {qr ? <Badge tone="neutral">WhatsApp QR code</Badge> : null}
+        {channel === 'whatsapp' && waAccounts.length ? (
+          <label className="flex items-center gap-1.5 text-xs text-muted">
+            <span className="hidden sm:inline">Número:</span>
+            <select aria-label="Número de WhatsApp que responde por este fluxo" value={meta.accountId} disabled={readOnly || busy === 'account'}
+              onChange={(e) => void changeAccount(e.target.value)}
+              className="h-8 max-w-[260px] rounded-[6px] border border-line-strong bg-surface px-2 text-xs text-ink">
+              {waAccounts.some((a) => a.id === meta.accountId) ? null : <option value={meta.accountId}>{meta.accountName}</option>}
+              {waAccounts.map((a) => (
+                <option key={a.id} value={a.id}>{a.name}{a.address ? ` (${a.address})` : ''} · {a.mode === 'qr' ? 'QR code' : 'oficial'}{a.status !== 'connected' ? ' · desconectado' : ''}</option>
+              ))}
+            </select>
+          </label>
+        ) : qr ? <Badge tone="neutral">WhatsApp QR code</Badge> : null}
         {meta.unpublishedChanges ? <span className="hidden text-xs text-warn md:inline">Alterações não publicadas</span> : null}
         <div className="flex-1" />
         <span className="flex items-center gap-1 text-xs text-muted" role="status">
