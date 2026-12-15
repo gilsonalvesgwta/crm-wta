@@ -263,6 +263,12 @@ export function timelineText(e: TimelineEntry): string {
       const value = typeof cents === 'number' ? ` — ${(cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : '';
       return `Greenn: ${what}${d.productName ? ` (${d.productName})` : ''}${value}`;
     }
+    case 'webinar.registered': return `Webinário "${d.webinarName ?? ''}": inscreveu`;
+    case 'webinar.attended': return `Webinário "${d.webinarName ?? ''}": entrou na sala`;
+    case 'webinar.offer_clicked': return `Webinário "${d.webinarName ?? ''}": clicou na oferta`;
+    case 'webinar.purchased': return `Webinário "${d.webinarName ?? ''}": comprou`;
+    case 'webinar.missed': return `Webinário "${d.webinarName ?? ''}": não compareceu`;
+    case 'webinar.left_early': return `Webinário "${d.webinarName ?? ''}": saiu antes da oferta`;
     case 'message.failed': return `Mensagem não enviada (${CHANNEL_LABEL[String(d.channel)] ?? d.channel})`;
     default: return e.kind;
   }

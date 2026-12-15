@@ -15,6 +15,7 @@ import { IgFlowEngine } from './ig-flows.engine.js';
 import { StaleDealsService } from './stale-deals.service.js';
 import { MetaService } from './meta.service.js';
 import { FormsCrmService } from '../forms/forms-crm.service.js';
+import { WebinarsPublicService } from '../webinars/webinars-public.service.js';
 import { FormsHooksService } from '../forms/forms-hooks.service.js';
 import { GoogleService } from './google.service.js';
 import { MetaConversionsService } from './meta-conversions.service.js';
@@ -49,6 +50,7 @@ export class DispatcherService implements OnApplicationBootstrap, OnApplicationS
     @Inject(ContactTrashService) private readonly trash: ContactTrashService,
     @Inject(WhatsappNamesService) private readonly names: WhatsappNamesService,
     @Inject(FormsCrmService) private readonly forms: FormsCrmService,
+    @Inject(WebinarsPublicService) private readonly webinars: WebinarsPublicService,
     @Inject(FormsHooksService) private readonly formHooks: FormsHooksService,
     @Inject(GoogleService) private readonly google: GoogleService,
     @Inject(MetaConversionsService) private readonly metaConversions: MetaConversionsService,
@@ -110,6 +112,7 @@ export class DispatcherService implements OnApplicationBootstrap, OnApplicationS
     await this.names.dispatch().catch((err) => this.log.error(`nomes do WhatsApp: ${String(err)}`));
     await this.forms.sweepAbandoned().catch((err) => this.log.error(`formulários (parou no meio): ${String(err)}`));
     await this.forms.pollCalendly().catch((err) => this.log.error(`formulários (Calendly): ${String(err)}`));
+    await this.webinars.classifyEnded().catch((err) => this.log.error(`webinários (sessões encerradas): ${String(err)}`));
     await this.formHooks.dispatch().catch((err) => this.log.error(`formulários (webhooks e API de Conversões): ${String(err)}`));
     await this.google.dispatch().catch((err) => this.log.error(`Google (agenda e contatos): ${String(err)}`));
     await this.metaConversions.dispatch().catch((err) => this.log.error(`compras devolvidas à Meta: ${String(err)}`));

@@ -11,6 +11,7 @@ import { Db, type Q } from '../infra/db.js';
 import { timeline } from '../crm/sql.js';
 import { actorForMembership } from '../crm/system-actor.js';
 import { InboundService } from './inbound.service.js';
+import { WebinarsPublicService } from '../webinars/webinars-public.service.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -47,6 +48,7 @@ export class SalesWebhooksService {
     @Inject(Db) private readonly db: Db,
     @Inject(CONFIG) private readonly cfg: Config,
     @Inject(InboundService) private readonly inbound: InboundService,
+    @Inject(WebinarsPublicService) private readonly webinars: WebinarsPublicService,
   ) {
     const order = [cfg.currentKey, ...Object.keys(cfg.masterKeys).map(Number).filter((k) => k !== cfg.currentKey)];
     this.keys = order.map((k) => createHmac('sha256', cfg.masterKeys[k]!).update('sales-webhook-url-signing').digest());
@@ -205,6 +207,8 @@ export class SalesWebhooksService {
       });
       await this.db.app(tenantCtx(actor), async (q) => {
         if (kind === 'greenn.paid') {
+          // Inscrito num webinário: marca a compra (aviso na sala, métricas e etiqueta "comprou").
+          await this.webinars.onPurchase(q, actor, r.contactId, x.amountCents ?? null);
           for (const t of hook.tag_ids) {
             await q.query('insert into contact_tags (tenant_id, contact_id, tag_id) select app.tenant_id(), $1, id from tags where id = $2 on conflict do nothing', [r.contactId, t]);
           }

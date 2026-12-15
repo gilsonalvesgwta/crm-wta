@@ -150,6 +150,14 @@ begin
   -- IA da empresa nos fluxos: OpenAI (padrão).
   insert into ai_settings (tenant_id, provider, updated_by) values (p_tenant, 'openai', p_member);
   insert into calendly_settings (tenant_id, token, token_hint, updated_by) values (p_tenant, '\x01', 'abcd', p_member);
+  -- Webinário com uma inscrição, uma mensagem e a retenção de um minuto.
+  insert into webinars (id, tenant_id, name, slug, status, config, created_by)
+  values (t.id(p_tenant, 71), p_tenant, 'Aula de consórcio', 'aula-' || left(md5(p_tenant::text), 8), 'published', '{"video": {"durationSeconds": 3600}}', p_member);
+  insert into webinar_registrations (id, tenant_id, webinar_id, token_hash, name, email, session_at, contact_id)
+  values (t.id(p_tenant, 72), p_tenant, t.id(p_tenant, 71), '\x01', 'Ana', 'ana@cliente.test', now() - interval '3 hours', t.id(p_tenant, 2));
+  insert into webinar_messages (tenant_id, webinar_id, registration_id, kind, author_name, text, video_second)
+  values (p_tenant, t.id(p_tenant, 71), t.id(p_tenant, 72), 'attendee', 'Ana', 'Boa noite!', 30);
+  insert into webinar_minutes (tenant_id, webinar_id, minute, viewers) values (p_tenant, t.id(p_tenant, 71), 0, 1);
   -- Operadora de voz (campanhas de ligação).
   insert into voice_providers (tenant_id, name, provider, config, created_by) values (p_tenant, 'Central', 'sip', '{"ariUrl": "https://pbx.test"}', p_member);
   -- Pós-venda: configuração e a situação de um negócio.

@@ -59,7 +59,7 @@ select t.ok(
     'auth_use_recovery_code', 'auth_user_profile', 'auth_user_tenants', 'channel_by_webhook', 'lead_form_lookup', 'norm', 'public_branding', 'qual_form_owner', 'qual_form_public', 'sales_webhook_lookup',
     'session_create', 'session_find', 'session_mark_mfa', 'session_revoke',
     'session_revoke_all', 'session_revoke_own', 'session_set_tenant', 'session_touch', 'show_deleted',
-    'tenant_id', 'user_id', 'voice_provider_tenant'
+    'tenant_id', 'user_id', 'voice_provider_tenant', 'webinar_owner', 'webinar_public', 'webinar_slug_taken'
   ],
   'a aplicação executa exatamente as funções previstas');
 
