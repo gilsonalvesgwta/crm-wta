@@ -575,7 +575,8 @@ export class IgFlowEngine {
         await this.event(q, run.flow_id, run.id, node.id, 'answered',
           { ai: handle, value: text.slice(0, 200), ...(why ? { reason: why } : {}), ...(verdict?.summary ? { summary: verdict.summary.slice(0, 300) } : {}) });
       }
-      return { run: { ...run, context, vars } };
+      // O canal vem do fluxo (a linha da execução não tem): o envio precisa dele.
+      return { run: { ...run, channel: pre.channel, campaign_id: run.campaign_id ?? null, context, vars } };
     });
     if (!r) return 'conversa com IA: já encerrada';
     if (reply) {
