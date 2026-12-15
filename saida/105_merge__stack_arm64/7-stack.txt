@@ -12,9 +12,9 @@ crmwta_migrate 0/1
 crmwta_web 1/1
 traefik-teste 1/1
 docker 28.0.4 (API 1.48, mínima 1.24)
-traefik-teste.1.c4l8wjjk2qtg@runnervmhf5zu    | [90m2026-12-15T18:03:28Z[0m [31mERR[0m [1mUnable to obtain ACME certificate for domains[0m [36merror=[0m[31m[1m"cannot get ACME client get directory at 'https://127.0.0.1:1/dir': Get \"https://127.0.0.1:1/dir\": dial tcp 127.0.0.1:1: connect: connection refused"[0m[0m [36mACME CA=[0mhttps://127.0.0.1:1/dir [36macmeCA=[0mhttps://127.0.0.1:1/dir [36mdomains=[0m["f.wtatech.com.br"] [36mproviderName=[0mletsencryptresolver.acme [36mrouterName=[0mcrmwta-formularios@docker [36mrule=[0mHost(`f.wtatech.com.br`)
-traefik-teste.1.c4l8wjjk2qtg@runnervmhf5zu    | [90m2026-12-15T18:03:28Z[0m [31mERR[0m [1mUnable to obtain ACME certificate for domains[0m [36merror=[0m[31m[1m"cannot get ACME client get directory at 'https://127.0.0.1:1/dir': Get \"https://127.0.0.1:1/dir\": dial tcp 127.0.0.1:1: connect: connection refused"[0m[0m [36mACME CA=[0mhttps://127.0.0.1:1/dir [36macmeCA=[0mhttps://127.0.0.1:1/dir [36mdomains=[0m["crm.teste.localhost"] [36mproviderName=[0mletsencryptresolver.acme [36mrouterName=[0mcrmwta-api@docker [36mrule=[0m"Host(`crm.teste.localhost`) && PathPrefix(`/api`)"
-traefik-teste.1.c4l8wjjk2qtg@runnervmhf5zu    | [90m2026-12-15T18:03:28Z[0m [31mERR[0m [1mUnable to obtain ACME certificate for domains[0m [36merror=[0m[31m[1m"cannot get ACME client get directory at 'https://127.0.0.1:1/dir': Get \"https://127.0.0.1:1/dir\": dial tcp 127.0.0.1:1: connect: connection refused"[0m[0m [36mACME CA=[0mhttps://127.0.0.1:1/dir [36macmeCA=[0mhttps://127.0.0.1:1/dir [36mdomains=[0m["forms.wtatech.com.br"] [36mproviderName=[0mletsencryptresolver.acme [36mrouterName=[0mcrmwta-forms@docker [36mrule=[0mHost(`forms.wtatech.com.br`)
+traefik-teste.1.gcihjlmw9j5t@runnervmhf5zu    | [90m2026-12-15T18:17:32Z[0m [31mERR[0m [1mUnable to obtain ACME certificate for domains[0m [36merror=[0m[31m[1m"cannot get ACME client get directory at 'https://127.0.0.1:1/dir': Get \"https://127.0.0.1:1/dir\": dial tcp 127.0.0.1:1: connect: connection refused"[0m[0m [36mACME CA=[0mhttps://127.0.0.1:1/dir [36macmeCA=[0mhttps://127.0.0.1:1/dir [36mdomains=[0m["forms.wtatech.com.br"] [36mproviderName=[0mletsencryptresolver.acme [36mrouterName=[0mcrmwta-forms@docker [36mrule=[0mHost(`forms.wtatech.com.br`)
+traefik-teste.1.gcihjlmw9j5t@runnervmhf5zu    | [90m2026-12-15T18:17:32Z[0m [31mERR[0m [1mUnable to obtain ACME certificate for domains[0m [36merror=[0m[31m[1m"cannot get ACME client get directory at 'https://127.0.0.1:1/dir': Get \"https://127.0.0.1:1/dir\": dial tcp 127.0.0.1:1: connect: connection refused"[0m[0m [36mACME CA=[0mhttps://127.0.0.1:1/dir [36macmeCA=[0mhttps://127.0.0.1:1/dir [36mdomains=[0m["crm.teste.localhost"] [36mproviderName=[0mletsencryptresolver.acme [36mrouterName=[0mcrmwta-api@docker [36mrule=[0m"Host(`crm.teste.localhost`) && PathPrefix(`/api`)"
+traefik-teste.1.gcihjlmw9j5t@runnervmhf5zu    | [90m2026-12-15T18:17:32Z[0m [31mERR[0m [1mUnable to obtain ACME certificate for domains[0m [36merror=[0m[31m[1m"cannot get ACME client get directory at 'https://127.0.0.1:1/dir': Get \"https://127.0.0.1:1/dir\": dial tcp 127.0.0.1:1: connect: connection refused"[0m[0m [36mACME CA=[0mhttps://127.0.0.1:1/dir [36macmeCA=[0mhttps://127.0.0.1:1/dir [36mdomains=[0m["f.wtatech.com.br"] [36mproviderName=[0mletsencryptresolver.acme [36mrouterName=[0mcrmwta-formularios@docker [36mrule=[0mHost(`f.wtatech.com.br`)
 OK   API pronta atrás do Traefik
 OK   interface responde
 OK   login do superadministrador criado na configuração inicial
@@ -26,7 +26,7 @@ OK   arquivo gravado no volume e baixado pelo endereço assinado
 OK   nenhuma porta da stack publicada
 OK   reimplantar não duplica a configuração inicial
 OK   transcrição no servidor funciona (whisper.cpp)
-backup: crm-20261215-150452.dump (680K)
+backup: crm-20261215-151901.dump (680K)
 OK   cópia do banco
 restaurado em crm_restaurado: 54 migrações, 1 empresas
 OK   restauração em banco novo
@@ -48,18 +48,18 @@ OK   serviço db em 1/1
 OK   serviço api em 1/1
 OK   serviço web em 1/1
 OK   serviço backup em 1/1
-migrate| crmwta_migrate.1.iryxexb600am@runnervmhf5zu    | aplicando 0044_formularios_destino_crm
-migrate| crmwta_migrate.1.iryxexb600am@runnervmhf5zu    | aplicando 0045_formularios_rastreamento
-migrate| crmwta_migrate.1.iryxexb600am@runnervmhf5zu    | aplicando 0046_agenda_formularios
-migrate| crmwta_migrate.1.iryxexb600am@runnervmhf5zu    | aplicando 0047_anuncios_por_anuncio
-migrate| crmwta_migrate.1.iryxexb600am@runnervmhf5zu    | aplicando 0048_google
-migrate| crmwta_migrate.1.iryxexb600am@runnervmhf5zu    | aplicando 0049_google_credencial_empresa
-migrate| crmwta_migrate.1.iryxexb600am@runnervmhf5zu    | aplicando 0050_greenn_vendas
-migrate| crmwta_migrate.1.iryxexb600am@runnervmhf5zu    | aplicando 0051_whatsapp_coexistencia
-migrate| crmwta_migrate.1.iryxexb600am@runnervmhf5zu    | aplicando 0052_ia_da_empresa
-migrate| crmwta_migrate.1.iryxexb600am@runnervmhf5zu    | aplicando 0053_calendly_da_empresa
-migrate| crmwta_migrate.1.iryxexb600am@runnervmhf5zu    | aplicando 0054_meta_token_vencendo
-migrate| crmwta_migrate.1.iryxexb600am@runnervmhf5zu    | migrações aplicadas agora: 54
-migrate| crmwta_migrate.1.iryxexb600am@runnervmhf5zu    | papel crm_api pronto
-migrate| crmwta_migrate.1.iryxexb600am@runnervmhf5zu    | pronto: empresa 21c44d3d-b4ff-4073-b18f-bd896a2f8302, superadministrador d9e78319-2e85-4932-9422-d34711576768
-migrate| crmwta_migrate.1.iryxexb600am@runnervmhf5zu    | migrate: concluído
+migrate| crmwta_migrate.1.aa8xnk843dwg@runnervmhf5zu    | aplicando 0044_formularios_destino_crm
+migrate| crmwta_migrate.1.aa8xnk843dwg@runnervmhf5zu    | aplicando 0045_formularios_rastreamento
+migrate| crmwta_migrate.1.aa8xnk843dwg@runnervmhf5zu    | aplicando 0046_agenda_formularios
+migrate| crmwta_migrate.1.aa8xnk843dwg@runnervmhf5zu    | aplicando 0047_anuncios_por_anuncio
+migrate| crmwta_migrate.1.aa8xnk843dwg@runnervmhf5zu    | aplicando 0048_google
+migrate| crmwta_migrate.1.aa8xnk843dwg@runnervmhf5zu    | aplicando 0049_google_credencial_empresa
+migrate| crmwta_migrate.1.aa8xnk843dwg@runnervmhf5zu    | aplicando 0050_greenn_vendas
+migrate| crmwta_migrate.1.aa8xnk843dwg@runnervmhf5zu    | aplicando 0051_whatsapp_coexistencia
+migrate| crmwta_migrate.1.aa8xnk843dwg@runnervmhf5zu    | aplicando 0052_ia_da_empresa
+migrate| crmwta_migrate.1.aa8xnk843dwg@runnervmhf5zu    | aplicando 0053_calendly_da_empresa
+migrate| crmwta_migrate.1.aa8xnk843dwg@runnervmhf5zu    | aplicando 0054_meta_token_vencendo
+migrate| crmwta_migrate.1.aa8xnk843dwg@runnervmhf5zu    | migrações aplicadas agora: 54
+migrate| crmwta_migrate.1.aa8xnk843dwg@runnervmhf5zu    | papel crm_api pronto
+migrate| crmwta_migrate.1.aa8xnk843dwg@runnervmhf5zu    | pronto: empresa f95bd07d-c67a-41ef-9ee2-2f37b2b114af, superadministrador 97ce5dbb-8584-417a-be02-03c3111b7460
+migrate| crmwta_migrate.1.aa8xnk843dwg@runnervmhf5zu    | migrate: concluído
