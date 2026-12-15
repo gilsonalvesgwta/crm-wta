@@ -1,0 +1,28 @@
+
+> crm-wta@ build /home/runner/work/crm-wta/crm-wta
+> pnpm -r --if-present build
+
+Scope: 2 of 3 workspace projects
+apps/api build$ tsc -p tsconfig.build.json
+apps/web build$ next build
+apps/web build: ▲ Next.js 16.4.0 (Turbopack)
+apps/web build: ✓ Running next.config.ts took 36ms
+apps/web build: ⚠ No build cache found. Please configure build caching for faster rebuilds. Read more: https://nextjs.org/docs/messages/no-cache
+apps/web build: Attention: Next.js now collects completely anonymous telemetry regarding usage.
+apps/web build: This information is used to shape Next.js' roadmap and prioritize features.
+apps/web build: You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+apps/web build: https://nextjs.org/telemetry
+apps/web build:   Creating an optimized production build ...
+apps/api build: src/crm/company-ai.service.ts(99,27): error TS2341: Property 'eventTypes' is private and only accessible within class 'FormsCalendlyService'.
+apps/api build: src/crm/company-ai.service.ts(99,27): error TS2349: This expression is not callable.
+apps/api build:   Type 'Map<string, string>' has no call signatures.
+apps/api build: src/crm/company-ai.service.ts(119,43): error TS2341: Property 'eventTypes' is private and only accessible within class 'FormsCalendlyService'.
+apps/api build: src/crm/company-ai.service.ts(119,43): error TS2349: This expression is not callable.
+apps/api build:   Type 'Map<string, string>' has no call signatures.
+apps/api build: src/forms/forms-calendly.service.ts(29,20): error TS2300: Duplicate identifier 'eventTypes'.
+apps/api build: src/forms/forms-calendly.service.ts(113,9): error TS2300: Duplicate identifier 'eventTypes'.
+apps/api build: Failed
+/home/runner/work/crm-wta/crm-wta/apps/api:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @crm/api@ build: `tsc -p tsconfig.build.json`
+Exit status 2
+ ELIFECYCLE  Command failed with exit code 2.

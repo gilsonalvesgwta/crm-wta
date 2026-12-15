@@ -1,0 +1,15 @@
+
+> @crm/api@ test /home/runner/work/crm-wta/crm-wta/apps/api
+> rm -rf .test-out && tsc -p tsconfig.json --outDir .test-out && node --test --test-concurrency=1 --test-reporter=spec ".test-out/test/**/*.test.js"
+
+src/crm/company-ai.service.ts(99,27): error TS2341: Property 'eventTypes' is private and only accessible within class 'FormsCalendlyService'.
+src/crm/company-ai.service.ts(99,27): error TS2349: This expression is not callable.
+  Type 'Map<string, string>' has no call signatures.
+src/crm/company-ai.service.ts(119,43): error TS2341: Property 'eventTypes' is private and only accessible within class 'FormsCalendlyService'.
+src/crm/company-ai.service.ts(119,43): error TS2349: This expression is not callable.
+  Type 'Map<string, string>' has no call signatures.
+src/forms/forms-calendly.service.ts(29,20): error TS2300: Duplicate identifier 'eventTypes'.
+src/forms/forms-calendly.service.ts(113,9): error TS2300: Duplicate identifier 'eventTypes'.
+/home/runner/work/crm-wta/crm-wta/apps/api:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @crm/api@ test: `rm -rf .test-out && tsc -p tsconfig.json --outDir .test-out && node --test --test-concurrency=1 --test-reporter=spec ".test-out/test/**/*.test.js"`
+Exit status 2
