@@ -43,7 +43,8 @@ function view(a: AccountRow) {
       ? { smtp: { host: c.host ?? '', port: c.port ?? 587, secure: !!c.secure, user: c.user ?? '', fromName: c.fromName ?? '', hasPassword: !!a.secret } }
       : {}),
     ...(a.kind === 'whatsapp_cloud'
-      ? { cloud: { phoneNumberId: a.external_id, wabaId: (a.config.wabaId as string) ?? '', verifiedName: (a.config.verifiedName as string) ?? null, quality: (a.config.quality as string) ?? null, hasToken: !!a.secret } }
+      ? { cloud: { phoneNumberId: a.external_id, wabaId: (a.config.wabaId as string) ?? '', verifiedName: (a.config.verifiedName as string) ?? null, quality: (a.config.quality as string) ?? null, hasToken: !!a.secret,
+        viaSignup: !!a.config.viaSignup, tokenExpiresAt: typeof a.config.tokenExpiresAt === 'string' ? a.config.tokenExpiresAt : null } }
       : {}),
     ...(a.kind === 'instagram'
       ? { instagram: { igUserId: a.external_id, host: (a.config.host as string) ?? 'instagram', hasToken: !!a.secret } }

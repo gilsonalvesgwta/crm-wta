@@ -23,6 +23,39 @@ export class MetaConversionsService {
     @Inject(MessagesService) private readonly messages: MessagesService,
   ) {}
 
+  private lastNotice = 0;
+
+  /**
+   * WhatsApp oficial conectado pelo QR code da Meta com o token perto de vencer (60 dias):
+   * avisa quem administra os canais da empresa, no máximo a cada 3 dias por conta.
+   * Roda no máximo uma vez por hora.
+   */
+  async tokenNotices(): Promise<number> {
+    if (Date.now() - this.lastNotice < 3600_000) return 0;
+    this.lastNotice = Date.now();
+    const due = await this.db.dispatch(async (q) =>
+      (await q.query<{ tenant_id: string; account_id: string; name: string; expires_at: Date }>(
+        'select tenant_id, account_id, name, expires_at from app.meta_tokens_expiring(100)')).rows);
+    for (const d of due) {
+      const days = Math.ceil((new Date(d.expires_at).getTime() - Date.now()) / 86_400_000);
+      const title = days > 0 ? `WhatsApp ${d.name}: a conexão com a Meta vence em ${days} dia${days === 1 ? '' : 's'}` : `WhatsApp ${d.name}: a conexão com a Meta venceu`;
+      const body = 'Reconecte em Configurações › Canais › "Conectar pelo QR code da Meta", com o mesmo número. As conversas continuam.';
+      await this.db.app({ tenantId: d.tenant_id, userId: null }, async (q) => {
+        const admins = (await q.query<{ id: string }>(
+          `select distinct m.id from memberships m join membership_roles mr on mr.membership_id = m.id
+             join role_permissions rp on rp.role_id = mr.role_id
+            where m.status = 'active' and rp.permission = 'channels:admin'`)).rows;
+        for (const a of admins) {
+          await q.query(
+            `insert into notifications (tenant_id, membership_id, kind, title, body, link) values (app.tenant_id(), $1, 'whatsapp.token_expiring', $2, $3, '/configuracoes/canais')`,
+            [a.id, title.slice(0, 200), body]);
+        }
+        await q.query(`update channel_accounts set config = config || jsonb_build_object('expiryNoticeAt', $2::text) where id = $1`, [d.account_id, new Date().toISOString()]);
+      }).catch((err) => this.log.error(`aviso de vencimento (${d.account_id}): ${String(err)}`));
+    }
+    return due.length;
+  }
+
   async dispatch(budgetMs = 20_000): Promise<number> {
     const started = Date.now();
     await this.db.dispatch((q) => q.query('select app.meta_conversions_scan()'));

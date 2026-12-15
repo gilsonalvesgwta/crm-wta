@@ -266,6 +266,14 @@ export class Meta {
     return r.access_token;
   }
 
+  /** Quando o token vence (debug_token com o token do app). Null: não vence ou a Meta não disse. */
+  async tokenExpiry(appId: string, appSecret: string, token: string): Promise<Date | null> {
+    const r = await this.call<{ data?: { expires_at?: number; data_access_expires_at?: number } }>(
+      'GET', 'facebook', `debug_token?input_token=${encodeURIComponent(token)}`, `${appId}|${appSecret}`);
+    const at = r.data?.expires_at;
+    return typeof at === 'number' && at > 0 ? new Date(at * 1000) : null;
+  }
+
   /** Coexistência: pede à Meta os contatos (smb_app_state_sync) ou o histórico (history) do app WhatsApp Business. */
   async smbSync(phoneNumberId: string, token: string, kind: 'smb_app_state_sync' | 'history'): Promise<void> {
     await this.call('POST', 'facebook', `${phoneNumberId}/smb_app_data`, token, { messaging_product: 'whatsapp', sync_type: kind });

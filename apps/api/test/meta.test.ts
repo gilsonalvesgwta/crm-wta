@@ -476,6 +476,11 @@ describe('WhatsApp oficial pelo QR code da Meta (coexistência)', () => {
     assert.ok(meta.calls.some((c) => c.path === `${PN}/smb_app_data` && (c.body as Record<string, unknown>).sync_type === 'history'), 'pede o histórico do app');
     assert.ok(meta.calls.some((c) => c.path === `${PN}/smb_app_data` && (c.body as Record<string, unknown>).sync_type === 'smb_app_state_sync'), 'pede os contatos do app');
     assert.ok(!meta.calls.some((c) => c.path === `${PN}/register`), 'coexistência: o número não é registrado (continua no app)');
+    // O token da conexão vale 60 dias: o CRM guarda quando vence para avisar antes.
+    const acc = (await adminB.get('/api/v1/channels')).body.accounts.find((x: { kind: string }) => x.kind === 'whatsapp_cloud');
+    const days = (Date.parse(acc.cloud.tokenExpiresAt) - Date.now()) / 86_400_000;
+    assert.ok(days > 59 && days <= 60, `vence em 60 dias (${days})`);
+    assert.equal(acc.cloud.viaSignup, true);
     const hookPath = new URL(sb.override_callback_uri).pathname;
     const v = await app.inject({ method: 'GET', url: `${hookPath}?hub.mode=subscribe&hub.verify_token=${sb.verify_token}&hub.challenge=conta1` });
     assert.equal(v.body, 'conta1');

@@ -12,6 +12,15 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Conversa com IA marca horário, palavra-chave única e aviso de vencimento da Meta (15 dez 2026)
+
+- **Conversa com IA › Marcar horário**: Agenda do CRM (quem atende, duração, dias à frente, dias da semana, horário, antecedência, título e local) ou **Calendly** (tipo de evento da conta da empresa). A IA recebe só horários livres de verdade (até 3 por dia, em até 5 dias) e, quando a pessoa escolhe, a Agenda do CRM marca a reunião na hora (ligada ao contato e ao negócio aberto, conferindo de novo que o horário está livre); no Calendly, a pessoa recebe o link do próprio horário com nome e e-mail preenchidos. Saída **Marcou horário**, com `{{compromisso_data}}`, `{{compromisso_hora}}` e `{{compromisso_link}}`. Horário fora da lista não marca.
+- Configurações › Integrações › IA dos fluxos › **Calendly para marcar horário** (token pessoal da empresa, cifrado; migração 0053).
+- **Palavra-chave única por número**: a mesma palavra (sem acento e maiúscula) em dois fluxos do mesmo número ou conta é erro (não publica nem retoma) quando o outro está ativo ou pausado, e aviso quando é rascunho. Vale para "Palavra na mensagem" (WhatsApp) e "Palavra no direct" (Instagram).
+- **WhatsApp pelo QR code da Meta**: o token da conexão vale 60 dias. O CRM guarda quando vence (debug_token), mostra em Canais e avisa os administradores dos canais 10 dias antes (de 3 em 3 dias). Reconectar pelo mesmo botão renova. Migração 0054 (só cria `app.meta_tokens_expiring`).
+- Editor de fluxo do WhatsApp: campo **Número** para escolher/trocar o número do fluxo (PR #104).
+- App "WTA Conecta" aprovado pela Meta e publicado (15/12); configuração do cadastro incorporado 2427931741327477 e domínio crm.wtatech.com.br liberados; Plataforma › Meta preenchida ("Pronto para as empresas"). Falta a primeira conexão real de um número.
+
 ### Fluxos: Conversa com IA e Claude (15 dez 2026)
 
 - Bloco **Conversa com IA** (WhatsApp por QR code, WhatsApp oficial e Instagram): instruções da empresa, objetivo, primeira mensagem (ou escrita pela IA), máximo de respostas (1 a 30) e prazo de cada resposta. A IA conversa com as próprias palavras e decide a cada mensagem: continuar, **Objetivo atingido** ou **Pediu alguém da equipe** (também se a pessoa se irrita ou pede para parar). Saídas também para **Limite ou IA fora do ar** e **Não respondeu**. O resumo da conversa fica em `{{ia_resumo}}`. Mensagens da mesma pessoa são respondidas uma de cada vez; a equipe respondendo pelo celular para a conversa. Na prévia, escolhe-se como a conversa terminou.
