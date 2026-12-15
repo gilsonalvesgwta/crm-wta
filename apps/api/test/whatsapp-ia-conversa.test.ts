@@ -50,6 +50,38 @@ class FakeClaude {
   }
 }
 
+const CAL_TOKEN = 'token-pessoal-calendly-de-teste-000000';
+const CAL = 'https://api.calendly.com';
+
+/** Calendly de mentira: usuário, um tipo de evento e horários livres amanhã. */
+class FakeCalendly {
+  server: Server | null = null;
+  url = '';
+  slots: string[] = [];
+  async start(): Promise<void> {
+    const day = new Date(Date.now() + 2 * 86_400_000);
+    day.setUTCHours(13, 0, 0, 0);
+    this.slots = [0, 1, 2, 3].map((h) => new Date(day.getTime() + h * 3600_000).toISOString().replace('.000Z', 'Z'));
+    this.server = createServer((req, res) => {
+      const send = (status: number, body: unknown) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+      if (req.headers.authorization !== `Bearer ${CAL_TOKEN}`) return send(401, { title: 'Unauthenticated' });
+      const u = new URL(req.url ?? '/', 'http://x');
+      if (u.pathname === '/users/me') return send(200, { resource: { uri: `${CAL}/users/U1`, name: 'Rhus' } });
+      if (u.pathname === '/event_types') return send(200, { collection: [{ uri: `${CAL}/event_types/E1`, name: 'Reunião de consórcio', duration: 30, scheduling_url: 'https://calendly.com/rhus/consorcio' }] });
+      if (u.pathname === '/event_type_available_times' && u.searchParams.get('event_type') === `${CAL}/event_types/E1`) {
+        return send(200, { collection: this.slots.map((t) => ({ status: 'available', start_time: t, invitees_remaining: 1, scheduling_url: `https://calendly.com/rhus/consorcio/${t}` })) });
+      }
+      return send(404, { title: 'Not found' });
+    });
+    await new Promise<void>((r) => this.server!.listen(0, '127.0.0.1', r));
+    this.url = `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+  }
+  async stop(): Promise<void> {
+    await new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
+  }
+}
+
+let calendly: FakeCalendly;
 let f: Fixture;
 let app: NestFastifyApplication;
 let evo: FakeEvolution;
@@ -115,7 +147,9 @@ before(async () => {
   await evo.start();
   claude = new FakeClaude();
   await claude.start();
-  ({ app } = await startApi(f, { EVOLUTION_URL: `${evo.url}/`, EVOLUTION_API_KEY: KEY, CHANNEL_ALLOW_PRIVATE_HOSTS: 'true', ANTHROPIC_BASE_URL: claude.url }));
+  calendly = new FakeCalendly();
+  await calendly.start();
+  ({ app } = await startApi(f, { EVOLUTION_URL: `${evo.url}/`, EVOLUTION_API_KEY: KEY, CHANNEL_ALLOW_PRIVATE_HOSTS: 'true', ANTHROPIC_BASE_URL: claude.url, CALENDLY_API_URL: calendly.url }));
   await createUser(f, 'admin@a.test', [{ tenant: f.tenantA, role: 'admin' }]);
   await createUser(f, 'admin@b.test', [{ tenant: f.tenantB, role: 'admin' }]);
   admin = await login('admin@a.test');
@@ -134,6 +168,7 @@ after(async () => {
   await app?.close();
   await evo?.stop();
   await claude?.stop();
+  await calendly?.stop();
   if (f) await dropDatabase(f);
 });
 
@@ -242,5 +277,84 @@ describe('Conversa com IA nos fluxos (Claude)', () => {
     await inbound('5521977700005', 'oi Rhus');
     assert.equal(claude.calls.length, calls, 'a IA não responde mais');
     assert.equal((await run('5521977700005')).status, 'canceled');
+  });
+
+  test('a mesma palavra-chave não pode estar em dois fluxos do mesmo número', async () => {
+    const c = await admin.post('/api/v1/whatsapp/flows', { accountId: account, name: 'Consórcio repetido', triggerType: 'wa_keyword' });
+    const g = graph(3);
+    g.nodes[0] = { ...g.nodes[0]!, data: { ...g.nodes[0]!.data, keywords: ['CONSÓRCIO', 'outra'] } } as typeof g.nodes[0];
+    const s = await admin.patch(`/api/v1/whatsapp/flows/${c.body.id}`, { draft: g });
+    const clash = s.body.issues.find((i: { level: string; message: string }) => i.level === 'error' && /"CONSÓRCIO".*Consórcio com IA/.test(i.message));
+    assert.ok(clash, JSON.stringify(s.body.issues));
+    const p = await admin.post(`/api/v1/whatsapp/flows/${c.body.id}/publish`);
+    assert.equal(p.status, 422);
+    assert.match(JSON.stringify(p.body), /já está no fluxo/);
+    // Trocando a palavra, publica.
+    g.nodes[0] = { ...g.nodes[0]!, data: { ...g.nodes[0]!.data, keywords: ['outra'] } } as typeof g.nodes[0];
+    await admin.patch(`/api/v1/whatsapp/flows/${c.body.id}`, { draft: g });
+    assert.equal((await admin.post(`/api/v1/whatsapp/flows/${c.body.id}/publish`)).status, 200);
+    await admin.post(`/api/v1/whatsapp/flows/${c.body.id}/pause`);
+  });
+
+  test('Agenda do CRM: a IA oferece horários livres e marca a reunião escolhida', async () => {
+    const member = (await f.admin.query<{ id: string }>(
+      `select m.id from memberships m join users u on u.id = m.user_id where u.email = 'admin@a.test' and m.tenant_id = $1`, [f.tenantA])).rows[0]!.id;
+    const g = graph(5, 'Oi, {{primeiro_nome}}! Quer marcar uma conversa?');
+    g.nodes[0] = { ...g.nodes[0]!, data: { ...g.nodes[0]!.data, keywords: ['agenda'] } } as typeof g.nodes[0];
+    g.nodes[1] = { ...g.nodes[1]!, data: { ...g.nodes[1]!.data, scheduling: {
+      provider: 'crm', memberIds: [member], duration: 30, days: 3, notice: 60, weekdays: [1, 2, 3, 4, 5, 6, 7], from: '00:00', to: '23:59', title: 'Consórcio – {{nome}}', location: 'Google Meet',
+    } } } as unknown as typeof g.nodes[1];
+    (g.nodes as unknown[]).push({ id: 'ag', type: 'text', position: { x: 600, y: 600 }, data: { text: 'Marcado: {{compromisso_data}} às {{compromisso_hora}}', buttons: [] } });
+    (g.edges as unknown[]).push({ id: 'e5', source: 'ia', sourceHandle: 'scheduled', target: 'ag' });
+    const c = await admin.post('/api/v1/whatsapp/flows', { accountId: account, name: 'Agenda', triggerType: 'wa_keyword' });
+    const sv = await admin.patch(`/api/v1/whatsapp/flows/${c.body.id}`, { draft: g });
+    assert.deepEqual(sv.body.issues.filter((i: { level: string }) => i.level === 'error'), [], JSON.stringify(sv.body.issues));
+    assert.equal((await admin.post(`/api/v1/whatsapp/flows/${c.body.id}/publish`)).status, 200);
+
+    await inbound('5521977700006', 'agenda', false, 'Fabi Rocha');
+    claude.replies.push({ status: 'agendar', horario: 2, resposta: 'Combinado, está marcado! 😊', resumo: 'Quer conversar sobre consórcio.' });
+    await inbound('5521977700006', 'pode ser o segundo horário');
+    const sys = claude.calls.at(-1)!.system;
+    assert.match(sys, /\[1\] .+ às \d{2}:\d{2}/, 'a IA recebe os horários livres');
+    assert.match(sys, /\[2\] /);
+    const t = texts('5521977700006');
+    assert.equal(t.at(-2), 'Combinado, está marcado! 😊');
+    assert.match(t.at(-1)!, /^Marcado: \d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}$/);
+    const act = await f.admin.query<{ title: string; owner_membership_id: string; minutes: number; type: string }>(
+      `select a.title, a.owner_membership_id, a.type, extract(epoch from a.ends_at - a.starts_at)::int / 60 as minutes
+         from activities a join contact_phones p on p.contact_id = a.contact_id where p.e164 = '+5521977700006'`);
+    assert.equal(act.rowCount, 1, 'a reunião entrou na Agenda do CRM');
+    assert.deepEqual([act.rows[0]!.title, act.rows[0]!.owner_membership_id, act.rows[0]!.type, act.rows[0]!.minutes], ['Consórcio – Fabi', member, 'meeting', 30]);
+    assert.equal((await run('5521977700006')).status, 'done');
+  });
+
+  test('Calendly: a IA oferece os horários do Calendly e manda o link do horário escolhido', async () => {
+    assert.equal((await admin.put('/api/v1/integrations/calendly', { token: 'token-errado-do-calendly-0000000' })).status, 422);
+    const ok = await admin.put('/api/v1/integrations/calendly', { token: CAL_TOKEN });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal(ok.body.calendly.configured, true);
+    const types = await admin.get('/api/v1/integrations/calendly/event-types');
+    assert.deepEqual(types.body.items.map((x: { name: string }) => x.name), ['Reunião de consórcio']);
+
+    const g = graph(5, 'Oi! Quer marcar pelo Calendly?');
+    g.nodes[0] = { ...g.nodes[0]!, data: { ...g.nodes[0]!.data, keywords: ['calendly'] } } as typeof g.nodes[0];
+    g.nodes[1] = { ...g.nodes[1]!, data: { ...g.nodes[1]!.data, scheduling: { provider: 'calendly', eventType: `${CAL}/event_types/E1`, eventName: 'Reunião de consórcio', notice: 60 } } } as unknown as typeof g.nodes[1];
+    (g.edges as unknown[]).push({ id: 'e5', source: 'ia', sourceHandle: 'scheduled', target: 'ok' });
+    const c = await admin.post('/api/v1/whatsapp/flows', { accountId: account, name: 'Calendly', triggerType: 'wa_keyword' });
+    await admin.patch(`/api/v1/whatsapp/flows/${c.body.id}`, { draft: g });
+    assert.equal((await admin.post(`/api/v1/whatsapp/flows/${c.body.id}/publish`)).status, 200);
+
+    await inbound('5521977700007', 'calendly', false, 'Gui Prado');
+    claude.replies.push({ status: 'agendar', horario: 3, resposta: 'Ótimo, separei esse horário!', resumo: 'Quer marcar.' });
+    await inbound('5521977700007', 'o terceiro');
+    assert.match(claude.calls.at(-1)!.system, /\[3\] /, 'até 3 horários por dia, espalhados');
+    assert.ok(!/\[4\] /.test(claude.calls.at(-1)!.system));
+    const last = texts('5521977700007').at(-1)!;
+    assert.match(last, /^Ótimo, separei esse horário!\n\nPara confirmar, é só tocar no link e concluir: https:\/\/calendly\.com\/rhus\/consorcio\//);
+    assert.ok(last.includes(calendly.slots[3]!), last);
+    assert.match(last, /name=Gui\+Prado/);
+    const r = await run('5521977700007');
+    assert.equal(r.status, 'done');
+    assert.match(r.vars.compromisso_link ?? '', /^https:\/\/calendly\.com\//);
   });
 });

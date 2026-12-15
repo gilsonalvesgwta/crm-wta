@@ -48,3 +48,29 @@ select t.ctx(t.b(), t.ub());
 select t.ok(t.count($$select 1 from ai_settings where anthropic_key is not null$$) = 0, 'outra empresa não vê a chave do Claude');
 select t.ctx(null, null);
 reset role;
+
+-- Calendly da empresa (Conversa com IA).
+set role crm_app;
+select t.ctx(t.a(), t.ua());
+select t.throws($$update calendly_settings set token = null where tenant_id = t.a()$$, '23502', 'Calendly sem token não vale');
+select t.throws($$insert into calendly_settings (tenant_id, token) values (t.b(), '\x01')$$, '42501', 'não grava o Calendly de outra empresa');
+select t.ok(t.count($$select 1 from calendly_settings$$) = 1, 'a empresa vê só o próprio Calendly');
+select t.ctx(null, null);
+reset role;
+
+-- Token do WhatsApp oficial (QR code da Meta) perto de vencer.
+set role crm_dispatch;
+select t.ok((select count(*) from app.meta_tokens_expiring(10)) = 0, 'sem data de vencimento, sem aviso');
+reset role;
+update channel_accounts set config = config || jsonb_build_object('tokenExpiresAt', to_char(now() at time zone 'utc' + interval '5 days', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+ where id in (t.id(t.a(), 25), t.id(t.a(), 18));
+update channel_accounts set config = config || jsonb_build_object('tokenExpiresAt', to_char(now() at time zone 'utc' + interval '40 days', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+ where id = t.id(t.b(), 25);
+set role crm_dispatch;
+select t.ok((select array_agg(account_id) from app.meta_tokens_expiring(10)) = array[t.id(t.a(), 25)], 'só o WhatsApp oficial que vence em até 10 dias');
+reset role;
+update channel_accounts set config = config || jsonb_build_object('expiryNoticeAt', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+ where id = t.id(t.a(), 25);
+set role crm_dispatch;
+select t.ok((select count(*) from app.meta_tokens_expiring(10)) = 0, 'avisado há pouco: espera 3 dias para avisar de novo');
+reset role;

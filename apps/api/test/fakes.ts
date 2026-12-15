@@ -300,6 +300,11 @@ export class FakeMeta {
           this.tokens.add('TOKEN-DA-CONEXAO');
           return send(200, { access_token: 'TOKEN-DA-CONEXAO', token_type: 'bearer' });
         }
+        // Validade do token da conexão (o app pergunta com o próprio token "app|chave").
+        if (/^\/v\d+\.\d+\/debug_token$/.test(u.pathname)) {
+          const known = this.tokens.has(u.searchParams.get('input_token') ?? '');
+          return send(200, { data: { is_valid: known, expires_at: known ? Math.floor(Date.now() / 1000) + 60 * 86400 : 0 } });
+        }
         const token = (req.headers.authorization ?? '').replace(/^(Bearer|OAuth) /, '');
         if (!this.tokens.has(token)) return send(401, { error: { message: 'Invalid OAuth access token.', type: 'OAuthException', code: 190 } });
         if (this.failNext) { const f = this.failNext; this.failNext = null; return send(f.status, f.body); }

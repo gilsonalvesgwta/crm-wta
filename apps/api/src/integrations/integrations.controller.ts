@@ -77,6 +77,21 @@ export class IntegrationsController {
     }), b));
   }
 
+  /** Calendly da empresa: horários livres na Conversa com IA. */
+  @Require('integrations:admin', 'tenant')
+  @Put('integrations/calendly')
+  saveCalendly(@CurrentActor() a: Actor, @Body() b: unknown) {
+    return this.companyAi.saveCalendly(a, parse(z.object({
+      token: z.string().trim().min(20, { message: 'O token parece incompleto.' }).max(4000).nullable(),
+    }), b).token);
+  }
+
+  @Require('campaigns:edit')
+  @Get('integrations/calendly/event-types')
+  calendlyEventTypes(@CurrentActor() a: Actor) {
+    return this.companyAi.calendlyEventTypes(a);
+  }
+
   @Require('integrations:admin', 'tenant')
   @Get('api-keys')
   async list(@CurrentActor() a: Actor) {

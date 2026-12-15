@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { enrichContact } from './contact-enrich.js';
 import {
   checkAnswer, COMMENT_TRIGGERS, graphSchema, keywordScore, nextNode, normalize, parsePayload, payloadFor, pickOption, pickWeighted, postbackButtons, qrMessage, renderText,
-  TEMPLATE_BUTTON_RE, triggerOf, waitSeconds, type FlowButton, type FlowGraph, type FlowNode, type FlowOp, type FlowRule, type TriggerType,
+  TEMPLATE_BUTTON_RE, triggerOf, waitSeconds, type FlowButton, type FlowScheduling, type FlowGraph, type FlowNode, type FlowOp, type FlowRule, type TriggerType,
 } from '../domain/flows.js';
 import { readInstagramActivity, readInstagramWebhook } from '../domain/meta.js';
 import { phoneVariants, toEvolutionNumber } from '../domain/whatsapp.js';
@@ -15,6 +15,10 @@ import { Meta, MetaError, type MetaHost } from '../infra/meta.js';
 import { FilesService } from './files.service.js';
 import { chatOpening, chatTurn, judgeReply, type ChatTurn, type ChatVerdict, type ReplyVerdict } from './flow-ai.js';
 import { CompanyAiService } from './company-ai.service.js';
+import { ActivitiesService } from './activities.service.js';
+import { actorForMembership } from './system-actor.js';
+import { FormsCalendlyService } from '../forms/forms-calendly.service.js';
+import { freeSlots } from './agenda-slots.js';
 import { MessagesService, type FlowSendExtras, type SendInput } from './messages.service.js';
 
 /** Conta do Instagram (ou do WhatsApp oficial) como o motor precisa (vinda do aviso). */
@@ -52,6 +56,10 @@ const WINDOW_MS = 24 * 3600_000;
 
 class StepError extends Error {}
 
+/** Horário oferecido na Conversa com IA (Agenda do CRM: quem está livre; Calendly: link do horário). */
+type OfferSlot = { start: Date; label: string; member?: string; url?: string };
+type Offer = { slots: OfferSlot[]; tz: string; members: string[] };
+
 /**
  * Motor dos fluxos do Instagram: recebe os avisos (comentário, direct, story,
  * reação, clique), escolhe o fluxo, cria a execução da pessoa e anda pelos
@@ -70,6 +78,8 @@ export class IgFlowEngine {
     @Inject(FilesService) private readonly files: FilesService,
     @Inject(Evolution) private readonly evo: Evolution,
     @Inject(CompanyAiService) private readonly companyAi: CompanyAiService,
+    @Inject(ActivitiesService) private readonly activities: ActivitiesService,
+    @Inject(FormsCalendlyService) private readonly calendly: FormsCalendlyService,
   ) {}
 
   // ---- Avisos -------------------------------------------------------------------------
@@ -529,10 +539,10 @@ export class IgFlowEngine {
 
   private async converseNow(tenantId: string, acc: IgAccount, ids: string[], raw: string | null): Promise<string | null> {
     const ctx = { tenantId, userId: null };
-    const select = `select r.*, f.published, f.channel from ig_flow_runs r join ig_flows f on f.id = r.flow_id
+    const select = `select r.*, f.published, f.channel, f.name as flow_name from ig_flow_runs r join ig_flows f on f.id = r.flow_id
         where r.channel_account_id = $1 and r.ig_user_id = any($2::text[]) and r.status = 'waiting' and r.wait_kind = 'reply'
         order by r.updated_at desc limit 1`;
-    const pre = await this.db.app(ctx, async (q) => (await q.query<RunRow & { published: unknown }>(select, [acc.id, ids])).rows[0] ?? null);
+    const pre = await this.db.app(ctx, async (q) => (await q.query<RunRow & { published: unknown; flow_name: string }>(select, [acc.id, ids])).rows[0] ?? null);
     if (!pre) return null;
     const pg = graphSchema.safeParse(pre.published);
     const node = pg.success ? pg.data.nodes.find((n) => n.id === pre.node_id) : null;
@@ -541,30 +551,60 @@ export class IgFlowEngine {
     const saved = pre.context.aiChat;
     const chat: { nodeId: string; turns: ChatTurn[]; replies: number } = saved && saved.nodeId === node.id ? saved : { nodeId: node.id, turns: [], replies: 0 };
     const turns: ChatTurn[] = [...chat.turns, { from: 'pessoa' as const, text: text.slice(0, 1000) }].slice(-40);
+    const sched = node.data.scheduling;
     // A IA demora: a resposta é pensada fora da transação.
     let verdict: ChatVerdict | null = null;
     let why: string | null = null;
+    let offer: Offer = { slots: [], tz: 'America/Sao_Paulo', members: [] };
     if (chat.replies >= node.data.maxReplies) why = 'limite de respostas';
     else {
       const conn = await this.companyAi.conn(tenantId).catch(() => null);
       if (!conn) why = 'IA da empresa não configurada';
       else {
-        verdict = await chatTurn({ instructions: node.data.instructions, goal: node.data.goal, name: await this.render(tenantId, pre, '{{nome}}') }, turns, conn);
+        if (sched.provider !== 'none') {
+          offer = await this.offer(tenantId, pre, sched).catch((err) => {
+            this.log.warn(`conversa com IA: horários não carregados (${String(err)})`);
+            return { slots: [], tz: 'America/Sao_Paulo', members: [] } as Offer;
+          });
+        }
+        verdict = await chatTurn({
+          instructions: node.data.instructions, goal: node.data.goal, name: await this.render(tenantId, pre, '{{nome}}'),
+          slots: offer.slots.map((x) => x.label), noSlots: sched.provider !== 'none' && !offer.slots.length,
+        }, turns, conn);
         if (!verdict) why = 'a IA não respondeu';
       }
     }
-    const handle = verdict ? (verdict.status === 'continue' ? null : verdict.status) : 'limit';
-    const reply = verdict?.reply ?? null;
+    const picked = verdict?.status === 'schedule' && verdict.slot !== undefined ? offer.slots[verdict.slot] ?? null : null;
+    let handle: string | null = verdict ? (verdict.status === 'continue' ? null : verdict.status === 'schedule' ? 'scheduled' : verdict.status) : 'limit';
+    let reply = verdict?.reply ?? null;
+    if (verdict?.status === 'schedule' && !picked) { handle = null; reply = 'Esse horário não está livre 😕 Pode escolher outro?'; }
+    // Calendly: a pessoa confirma o horário escolhido pelo link do próprio horário (com nome e e-mail preenchidos).
+    let link: string | null = null;
+    if (picked && sched.provider === 'calendly' && picked.url) {
+      link = await this.calendlyLink(tenantId, pre, picked.url);
+      reply = `${reply ?? `Perfeito! Separei ${picked.label} para você.`}\n\nPara confirmar, é só tocar no link e concluir: ${link}`;
+    }
+    const title = picked && sched.provider === 'crm' ? (await this.render(tenantId, pre, sched.title || 'Reunião – {{nome}}')).slice(0, 200) || 'Reunião' : '';
     const r = await this.db.app(ctx, async (q) => {
       const run = (await q.query<RunRow>(`select * from ig_flow_runs where id = $1 for update`, [pre.id])).rows[0];
       // Enquanto a IA pensava, a conversa acabou (a equipe assumiu, venceu o prazo…).
       if (!run || run.status !== 'waiting' || run.wait_kind !== 'reply' || run.node_id !== node.id) return null;
+      const extra: Record<string, string> = {};
+      if (picked) {
+        const when = this.when(picked.start, offer.tz);
+        Object.assign(extra, { compromisso_data: when.date, compromisso_hora: when.time, compromisso_titulo: title || sched.eventName || 'Reunião' });
+        if (link) extra.compromisso_link = link;
+        if (sched.provider === 'crm') {
+          const ok = await this.book(q, tenantId, run, sched, offer, picked, title, pre.flow_name);
+          if (!ok) { handle = null; reply = 'Poxa, esse horário acabou de ser preenchido 😕 Quer que eu te passe outros horários?'; }
+        }
+      }
       const all = reply ? [...turns, { from: 'empresa' as const, text: reply.slice(0, 1000) }] : turns;
       const context: RunContext = {
         ...run.context, lastInboundAt: new Date().toISOString(), text: text.slice(0, 1000),
         aiChat: { nodeId: node.id, turns: all.slice(-40), replies: chat.replies + (reply ? 1 : 0) },
       };
-      const vars = { ...run.vars, resposta: text.slice(0, 500), ...(verdict?.summary ? { ia_resumo: verdict.summary } : {}) };
+      const vars = { ...run.vars, resposta: text.slice(0, 500), ...(verdict?.summary ? { ia_resumo: verdict.summary } : {}), ...(handle === 'scheduled' ? extra : {}) };
       if (!handle) {
         await q.query('update ig_flow_runs set context = $2, vars = $3, wake_at = $4 where id = $1',
           [run.id, JSON.stringify(context), JSON.stringify(vars), hoursFromNow(node.data.timeoutHours ?? DEFAULT_WAIT_H)]);
@@ -572,8 +612,10 @@ export class IgFlowEngine {
         await q.query(
           `update ig_flow_runs set status = 'running', wait_kind = null, wake_at = null, attempts = 0, vars = $2, context = $3 where id = $1`,
           [run.id, JSON.stringify(vars), JSON.stringify(context)]);
-        await this.event(q, run.flow_id, run.id, node.id, 'answered',
-          { ai: handle, value: text.slice(0, 200), ...(why ? { reason: why } : {}), ...(verdict?.summary ? { summary: verdict.summary.slice(0, 300) } : {}) });
+        await this.event(q, run.flow_id, run.id, node.id, 'answered', {
+          ai: handle, value: text.slice(0, 200), ...(why ? { reason: why } : {}), ...(verdict?.summary ? { summary: verdict.summary.slice(0, 300) } : {}),
+          ...(handle === 'scheduled' && picked ? { start: picked.start.toISOString(), provider: sched.provider } : {}),
+        });
       }
       // O canal vem do fluxo (a linha da execução não tem): o envio precisa dele.
       return { run: { ...run, channel: pre.channel, campaign_id: run.campaign_id ?? null, context, vars } };
@@ -585,7 +627,93 @@ export class IgFlowEngine {
     }
     if (!handle) return 'conversa com IA: respondeu';
     await this.advance(tenantId, acc, r.run.id, handle);
-    return handle === 'goal' ? 'conversa com IA: objetivo atingido' : handle === 'human' ? 'conversa com IA: pediu a equipe' : `conversa com IA: ${why ?? 'limite'}`;
+    return handle === 'goal' ? 'conversa com IA: objetivo atingido' : handle === 'human' ? 'conversa com IA: pediu a equipe'
+      : handle === 'scheduled' ? 'conversa com IA: marcou horário' : `conversa com IA: ${why ?? 'limite'}`;
+  }
+
+  /** Data e hora no fuso da empresa (para as variáveis e a lista de horários). */
+  private when(d: Date, tz: string) {
+    return {
+      date: new Intl.DateTimeFormat('pt-BR', { timeZone: tz, day: '2-digit', month: '2-digit', year: 'numeric' }).format(d),
+      time: new Intl.DateTimeFormat('pt-BR', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).format(d),
+      label: `${new Intl.DateTimeFormat('pt-BR', { timeZone: tz, weekday: 'long', day: '2-digit', month: '2-digit' }).format(d)} às ${new Intl.DateTimeFormat('pt-BR', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).format(d)}`,
+      day: new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d),
+    };
+  }
+
+  /** Quem atende na Agenda do CRM: os escolhidos no bloco (ativos) ou o responsável pelo contato. */
+  private async agendaMembers(q: Q, run: RunRow, sched: FlowScheduling): Promise<string[]> {
+    let ids = sched.memberIds;
+    if (!ids.length && run.contact_id) {
+      const owner = (await q.query<{ owner: string | null }>('select owner_membership_id as owner from contacts where id = $1', [run.contact_id])).rows[0]?.owner;
+      ids = owner ? [owner] : [];
+    }
+    if (!ids.length) return [];
+    const ok = new Set((await q.query<{ id: string }>(`select id from memberships where id = any($1::uuid[]) and status = 'active'`, [ids])).rows.map((x) => x.id));
+    return ids.filter((x) => ok.has(x));
+  }
+
+  /** Horários livres para a IA oferecer: até 3 por dia, espalhados, em até 5 dias (no máximo 15). */
+  private async offer(tenantId: string, run: RunRow, sched: FlowScheduling): Promise<Offer> {
+    const ctx = { tenantId, userId: null };
+    const tz = (await this.db.app(ctx, (q) => q.query<{ tz: string }>('select timezone as tz from tenants where id = app.tenant_id()'))).rows[0]?.tz ?? 'America/Sao_Paulo';
+    let raw: { start: Date; member?: string; url?: string }[] = [];
+    let members: string[] = [];
+    if (sched.provider === 'crm') {
+      const cfg = { ...sched, buffer: 15, step: 30, to: sched.to <= sched.from ? '23:59' : sched.to };
+      raw = await this.db.app(ctx, async (q) => {
+        members = await this.agendaMembers(q, run, sched);
+        return freeSlots(q, tz, cfg, members);
+      });
+    } else if (sched.provider === 'calendly' && sched.eventType) {
+      const token = await this.companyAi.calendlyToken(tenantId);
+      if (token) {
+        const from = new Date(Date.now() + sched.notice * 60_000);
+        raw = await this.calendly.availableTimes(token, sched.eventType, from, new Date(from.getTime() + Math.min(sched.days, 7) * 86_400_000));
+      }
+    }
+    const byDay = new Map<string, typeof raw>();
+    for (const x of raw) {
+      const k = this.when(x.start, tz).day;
+      byDay.set(k, [...(byDay.get(k) ?? []), x]);
+    }
+    const slots: OfferSlot[] = [];
+    for (const list of [...byDay.values()].slice(0, 5)) {
+      const pick = list.length <= 3 ? list : [list[0]!, list[Math.floor(list.length / 2)]!, list[list.length - 1]!];
+      for (const x of pick) slots.push({ start: x.start, label: this.when(x.start, tz).label, member: x.member, url: x.url });
+    }
+    return { slots: slots.slice(0, 15), tz, members };
+  }
+
+  /** Marca na Agenda do CRM (de novo conferindo que está livre, uma reserva por vez por pessoa). */
+  private async book(q: Q, tenantId: string, run: RunRow, sched: FlowScheduling, offer: Offer, slot: OfferSlot, title: string, flowName: string): Promise<boolean> {
+    const members = slot.member ? [slot.member] : offer.members;
+    if (!members.length) return false;
+    for (const m of [...members].sort()) await q.query(`select pg_advisory_xact_lock(hashtextextended('agenda:' || $1, 0))`, [m]);
+    const cfg = { ...sched, buffer: 15, step: 30, notice: 0, to: sched.to <= sched.from ? '23:59' : sched.to };
+    const free = (await freeSlots(q, offer.tz, cfg, members)).find((x) => x.start.getTime() === slot.start.getTime());
+    if (!free) return false;
+    const actor = await actorForMembership(q, tenantId, free.member);
+    if (!actor) return false;
+    const end = new Date(slot.start.getTime() + sched.duration * 60_000);
+    const dealId = run.contact_id ? (await q.query<{ id: string }>(
+      `select id from deals where contact_id = $1 and status = 'open' order by updated_at desc limit 1`, [run.contact_id])).rows[0]?.id ?? null : null;
+    await this.activities.createIn(q, actor, {
+      type: 'meeting', title, startsAt: slot.start.toISOString(), endsAt: end.toISOString(), ownerId: free.member, contactId: run.contact_id, dealId,
+      description: [sched.location && `Local: ${sched.location}`, `Marcada pela Conversa com IA do fluxo ${flowName}.`].filter(Boolean).join('\n'),
+    } as Parameters<ActivitiesService['createIn']>[2]);
+    return true;
+  }
+
+  /** Link do horário no Calendly com o nome e o e-mail da pessoa já preenchidos. */
+  private async calendlyLink(tenantId: string, run: RunRow, url: string): Promise<string> {
+    const c = run.contact_id ? await this.db.app({ tenantId, userId: null }, async (q) => (await q.query<{ name: string; email: string | null }>(
+      `select c.name, (select e.email from contact_emails e where e.contact_id = c.id order by e.is_primary desc limit 1) as email from contacts c where c.id = $1`,
+      [run.contact_id])).rows[0]).catch(() => undefined) : undefined;
+    const u = new URL(url);
+    if (c?.name && !c.name.startsWith('+')) u.searchParams.set('name', c.name);
+    if (c?.email) u.searchParams.set('email', c.email);
+    return u.toString();
   }
 
   /** Mensagem da pessoa que responde a uma pergunta em aberto. Falso se não havia pergunta esperando. */

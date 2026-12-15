@@ -91,7 +91,7 @@ export type ChannelAccount = {
   status: 'pending' | 'connecting' | 'connected' | 'disconnected' | 'error';
   address: string | null; instance: string | null; lastError: string | null; connectedAt: string | null; createdAt: string;
   smtp?: { host: string; port: number; secure: boolean; user: string; fromName: string; hasPassword: boolean };
-  cloud?: { phoneNumberId: string; wabaId: string; verifiedName: string | null; quality: string | null; hasToken: boolean };
+  cloud?: { phoneNumberId: string; wabaId: string; verifiedName: string | null; quality: string | null; hasToken: boolean; viaSignup?: boolean; tokenExpiresAt?: string | null };
   instagram?: { igUserId: string; host: 'instagram' | 'facebook'; hasToken: boolean };
   webhook?: { url: string; verifyToken: string } | null;
 };

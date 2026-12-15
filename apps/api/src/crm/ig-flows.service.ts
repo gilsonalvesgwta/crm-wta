@@ -3,7 +3,7 @@ import type { Actor } from '../access/actor.js';
 import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
-import { channelOfTrigger, flowIssues, graphSchema, starterGraph, triggerOf, TRIGGER_NAME, type FlowChannel, type FlowGraph, type TriggerType } from '../domain/flows.js';
+import { channelOfTrigger, flowIssues, graphSchema, keywordClash, starterGraph, triggerOf, TRIGGER_NAME, UNIQUE_KEYWORD_TRIGGERS, type FlowChannel, type FlowGraph, type FlowIssue, type TriggerType } from '../domain/flows.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
 import { IG_FIELDS, Meta, MetaError, type MetaHost } from '../infra/meta.js';
@@ -105,7 +105,34 @@ export class IgFlowsService {
       `select ${FLOW_COLUMNS}, f.draft, f.published from ig_flows f where f.id = $1 and f.channel = $2`, [id, channel])).rows[0];
     if (!f) throw Problem.notFound('Fluxo não encontrado.');
     const parsed = graphSchema.safeParse(f.draft);
-    return { ...f, issues: parsed.success ? flowIssues(parsed.data, { qr: f.mode === 'qr' }) : [{ nodeId: null, level: 'error', message: 'O desenho está inválido.' }] };
+    if (!parsed.success) return { ...f, issues: [{ nodeId: null, level: 'error', message: 'O desenho está inválido.' }] };
+    return { ...f, issues: [...flowIssues(parsed.data, { qr: f.mode === 'qr' }), ...await this.clashes(q, id, parsed.data)] };
+  }
+
+  /**
+   * A mesma palavra-chave não pode estar em dois fluxos do mesmo número (ou conta do Instagram):
+   * com fluxo ativo ou pausado é erro (não publica); com rascunho, aviso.
+   */
+  private async clashes(q: Q, id: string, g: FlowGraph): Promise<FlowIssue[]> {
+    const t = triggerOf(g);
+    if (!UNIQUE_KEYWORD_TRIGGERS.includes(t.type)) return [];
+    const trig = g.nodes.find((n) => n.type === 'trigger')!;
+    const others = (await q.query<{ name: string; status: string; graph: unknown }>(
+      `select o.name, o.status, coalesce(case when o.status = 'draft' then o.draft end, o.published, o.draft) as graph
+         from ig_flows o join ig_flows f on f.id = $1
+        where o.id <> f.id and o.channel_account_id = f.channel_account_id and o.trigger_type = $2 order by o.name`, [id, t.type])).rows;
+    const out: FlowIssue[] = [];
+    for (const o of others) {
+      const og = graphSchema.safeParse(o.graph);
+      if (!og.success) continue;
+      const words = keywordClash(t, triggerOf(og.data));
+      if (!words.length) continue;
+      const list = words.map((w) => `"${w}"`).join(', ');
+      out.push(o.status === 'draft'
+        ? { nodeId: trig.id, level: 'warning', message: `${words.length > 1 ? 'As palavras' : 'A palavra'} ${list} também ${words.length > 1 ? 'estão' : 'está'} no rascunho "${o.name}". Uma palavra-chave só pode estar em um fluxo.` }
+        : { nodeId: trig.id, level: 'error', message: `${words.length > 1 ? 'As palavras' : 'A palavra'} ${list} já ${words.length > 1 ? 'estão' : 'está'} no fluxo "${o.name}" (${o.status === 'active' ? 'ativo' : 'pausado'}) deste número. Use outra palavra-chave.` });
+    }
+    return out;
   }
 
   async create(actor: Actor, b: { accountId: string; name: string; triggerType: TriggerType }, channel: FlowChannel = 'instagram') {
@@ -151,7 +178,7 @@ export class IgFlowsService {
       if (!f) throw Problem.notFound('Fluxo não encontrado.');
       const p = graphSchema.safeParse(f.draft);
       if (!p.success) throw Problem.badRequest('Desenho inválido.', [{ field: 'draft', message: 'Confira os blocos.' }]);
-      const errors = flowIssues(p.data, { qr: f.kind === 'whatsapp_evolution' }).filter((i) => i.level === 'error');
+      const errors = [...flowIssues(p.data, { qr: f.kind === 'whatsapp_evolution' }), ...await this.clashes(q, id, p.data)].filter((i) => i.level === 'error');
       if (errors.length) {
         throw new Problem(422, 'Corrija os erros antes de publicar.', 'flow-errors', undefined, errors.map((e) => ({ field: e.nodeId ?? 'flow', message: e.message })));
       }
@@ -188,6 +215,11 @@ export class IgFlowsService {
       const f = (await q.query<{ published: unknown }>('select published from ig_flows where id = $1 and channel = $2 for update', [id, channel])).rows[0];
       if (!f) throw Problem.notFound('Fluxo não encontrado.');
       if (!f.published) throw Problem.badRequest('Publique o fluxo primeiro.', [{ field: 'status', message: 'Publique o fluxo primeiro.' }]);
+      if (status === 'active') {
+        const pg = graphSchema.safeParse(f.published);
+        const clash = pg.success ? (await this.clashes(q, id, pg.data)).filter((i) => i.level === 'error') : [];
+        if (clash.length) throw new Problem(422, 'Palavra-chave repetida.', 'flow-errors', undefined, clash.map((e) => ({ field: 'trigger', message: e.message })));
+      }
       await q.query('update ig_flows set status = $2, updated_by = $3 where id = $1', [id, status, actor.membershipId]);
       // Pausar encerra quem estava esperando no fluxo.
       if (status === 'paused') {

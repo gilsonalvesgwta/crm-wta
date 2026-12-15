@@ -109,6 +109,33 @@ export class FormsCalendlyService {
     }
   }
 
+  /** Tipos de evento ativos do dono do token (para escolher qual a IA oferece). */
+  async listEventTypes(token: string): Promise<{ uri: string; name: string; duration: number | null; url: string | null }[]> {
+    const u = await this.userUri(token);
+    const r = await this.get(token, `${CANON}/event_types?user=${encodeURIComponent(u.uri)}&active=true&count=100`);
+    return (r?.collection ?? []).filter((e: any) => FormsCalendlyService.isApiUri(e?.uri)).map((e: any) => ({
+      uri: e.uri as string, name: String(e.name ?? 'Evento').slice(0, 200), duration: typeof e.duration === 'number' ? e.duration : null,
+      url: typeof e.scheduling_url === 'string' ? e.scheduling_url : null,
+    }));
+  }
+
+  /**
+   * Horários livres de um tipo de evento (o Calendly aceita até 7 dias por consulta), cada um
+   * com o link que já abre aquele horário para a pessoa confirmar.
+   */
+  async availableTimes(token: string, eventType: string, from: Date, to: Date): Promise<{ start: Date; url: string }[]> {
+    if (!FormsCalendlyService.isApiUri(eventType)) return [];
+    const start = new Date(Math.max(from.getTime(), Date.now() + 60_000));
+    const end = new Date(Math.min(to.getTime(), start.getTime() + 7 * 86_400_000 - 60_000));
+    if (end <= start) return [];
+    const r = await this.get(token,
+      `${CANON}/event_type_available_times?event_type=${encodeURIComponent(eventType)}&start_time=${encodeURIComponent(start.toISOString())}&end_time=${encodeURIComponent(end.toISOString())}`);
+    return (r?.collection ?? [])
+      .filter((x: any) => x?.status === 'available' && typeof x.start_time === 'string' && typeof x.scheduling_url === 'string' && /^https:\/\//.test(x.scheduling_url))
+      .map((x: any) => ({ start: new Date(x.start_time), url: x.scheduling_url as string }))
+      .filter((x: { start: Date }) => !Number.isNaN(x.start.getTime()));
+  }
+
   /** Confere o token (para avisar na tela se estiver errado). */
   async check(token: string): Promise<{ ok: boolean; name: string | null }> {
     try {

@@ -89,6 +89,28 @@ const op = z.discriminatedUnion('kind', [
 ]);
 export type FlowOp = z.infer<typeof op>;
 
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const schedulingSchema = z.object({
+  provider: z.enum(['none', 'crm', 'calendly']).default('none'),
+  // Agenda do CRM: quem atende (vazio: o responsável pelo contato); um livre por horário, na ordem.
+  memberIds: z.array(z.string().uuid()).max(10).default([]),
+  duration: z.number().int().min(10).max(480).default(45),
+  days: z.number().int().min(1).max(30).default(7),
+  notice: z.number().int().min(0).max(10_080).default(120),
+  weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7).default([1, 2, 3, 4, 5]),
+  from: z.string().regex(HHMM).default('09:00'),
+  to: z.string().regex(HHMM).default('18:00'),
+  title: text(150).default('Reunião – {{nome}}'),
+  location: text(500).default(''),
+  // Calendly: o tipo de evento (da conta da empresa em Configurações › Integrações).
+  eventType: z.string().max(300).nullable().default(null),
+  eventName: text(200).nullable().default(null),
+}).default({
+  provider: 'none', memberIds: [], duration: 45, days: 7, notice: 120, weekdays: [1, 2, 3, 4, 5], from: '09:00', to: '18:00',
+  title: 'Reunião – {{nome}}', location: '', eventType: null, eventName: null,
+});
+export type FlowScheduling = z.infer<typeof schedulingSchema>;
+
 const position = z.object({ x: z.number().finite(), y: z.number().finite() }).default({ x: 0, y: 0 });
 
 const nodeSchema = z.discriminatedUnion('type', [
@@ -151,6 +173,8 @@ const nodeSchema = z.discriminatedUnion('type', [
       // Quantas respostas a IA manda no máximo; depois segue pela saída "Limite".
       maxReplies: z.number().int().min(1).max(30).default(8),
       timeoutHours: z.number().int().min(1).max(168).nullable().default(null),
+      // Marcar horário na conversa: Agenda do CRM (marca direto) ou Calendly (a pessoa confirma pelo link do horário).
+      scheduling: schedulingSchema,
     }),
   }),
   z.object({ id, type: z.literal('condition'), position, data: z.object({ match: z.enum(['all', 'any']).default('all'), rules: z.array(rule).max(10).default([]) }) }),
@@ -165,8 +189,8 @@ const edgeSchema = z.object({
   id: z.string().max(140),
   source: id,
   // next; btn:<id>; yes; no; timeout; other (resposta que não é nenhuma opção); r:<n> (sorteio);
-  // goal, human, limit (Conversa com IA: objetivo atingido, pediu a equipe, limite de respostas ou IA fora do ar)
-  sourceHandle: z.string().regex(/^(next|yes|no|timeout|other|goal|human|limit|r:[0-9]|btn:[A-Za-z0-9_-]{1,64})$/).default('next'),
+  // goal, human, limit, scheduled (Conversa com IA: objetivo atingido, pediu a equipe, limite de respostas ou IA fora do ar, marcou horário)
+  sourceHandle: z.string().regex(/^(next|yes|no|timeout|other|goal|human|limit|scheduled|r:[0-9]|btn:[A-Za-z0-9_-]{1,64})$/).default('next'),
   target: id,
 });
 export type FlowEdge = z.infer<typeof edgeSchema>;
@@ -193,6 +217,21 @@ export function triggerOf(g: FlowGraph): TriggerData {
 }
 
 // ---- Avisos -------------------------------------------------------------------------
+
+/** Gatilhos por palavra que não podem repetir a palavra em outro fluxo do mesmo número ou conta. */
+export const UNIQUE_KEYWORD_TRIGGERS: readonly TriggerType[] = ['wa_keyword', 'dm_keyword'];
+
+/**
+ * Palavras-chave que dois gatilhos têm em comum (o mesmo texto dispararia os dois fluxos).
+ * "Qualquer texto" só conflita com outro "qualquer texto".
+ */
+export function keywordClash(a: Pick<TriggerData, 'type' | 'match' | 'keywords'>, b: Pick<TriggerData, 'type' | 'match' | 'keywords'>): string[] {
+  if (a.type !== b.type || !UNIQUE_KEYWORD_TRIGGERS.includes(a.type)) return [];
+  if (a.match === 'any' || b.match === 'any') return a.match === 'any' && b.match === 'any' ? ['qualquer texto'] : [];
+  const mine = new Map(a.keywords.map((k) => [normalize(k), k.trim()] as const).filter(([k]) => k));
+  const theirs = new Set(b.keywords.map(normalize).filter(Boolean));
+  return [...mine].filter(([k]) => theirs.has(k)).map(([, raw]) => raw);
+}
 
 /** Problema num bloco: "error" impede publicar; "warning" só avisa. */
 export type FlowIssue = { nodeId: string | null; level: 'error' | 'warning'; message: string };
@@ -293,6 +332,11 @@ export function flowIssues(g: FlowGraph, opts: { qr?: boolean } = {}): FlowIssue
         if (!n.data.goal.trim()) add(n.id, 'warning', 'Diga qual é o objetivo da conversa (ex.: a pessoa aceitar uma ligação).');
         if (!g.edges.some((e) => e.source === n.id && e.sourceHandle === 'goal')) add(n.id, 'warning', 'Ligue a saída "Objetivo atingido" ao próximo passo.');
         if (!g.edges.some((e) => e.source === n.id && e.sourceHandle === 'human')) add(n.id, 'warning', 'Ligue a saída "Pediu alguém da equipe" (ex.: avisar a equipe).');
+        if (n.data.scheduling.provider === 'calendly' && !n.data.scheduling.eventType) add(n.id, 'error', 'Escolha o tipo de evento do Calendly.');
+        if (n.data.scheduling.provider === 'crm' && n.data.scheduling.to <= n.data.scheduling.from) add(n.id, 'error', 'O horário final da agenda precisa ser depois do inicial.');
+        if (n.data.scheduling.provider !== 'none' && !g.edges.some((e) => e.source === n.id && e.sourceHandle === 'scheduled')) {
+          add(n.id, 'warning', 'Ligue a saída "Marcou horário" ao próximo passo (ex.: etiqueta e aviso para a equipe).');
+        }
         break;
       case 'condition':
         if (!n.data.rules.length) add(n.id, 'warning', 'Adicione pelo menos uma regra.');

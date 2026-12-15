@@ -160,9 +160,12 @@ export class MetaService {
         else warnings.push(`${kind === 'history' ? 'Histórico' : 'Contatos'} do app não pedidos à Meta: ${(err as Error).message}`);
       }
     }
+    // O token da conexão pelo QR code vale 60 dias: guarda quando vence para avisar antes (reconectar renova).
+    const expires = await this.meta.tokenExpiry(app.app_id, appSecret, token)
+      .catch(() => new Date(Date.now() + 60 * 86_400_000));
     await this.db.app(tenantCtx(actor), (q) => q.query(
-      `update channel_accounts set config = config || $2::jsonb where id = $1`,
-      [res.id, JSON.stringify({ coexistence: true, viaSignup: true, syncRequestedAt: new Date().toISOString(), synced })]));
+      `update channel_accounts set config = (config - 'expiryNoticeAt') || $2::jsonb where id = $1`,
+      [res.id, JSON.stringify({ coexistence: true, viaSignup: true, syncRequestedAt: new Date().toISOString(), synced, tokenExpiresAt: expires ? expires.toISOString() : null })]));
     return { ...res, warnings };
   }
 

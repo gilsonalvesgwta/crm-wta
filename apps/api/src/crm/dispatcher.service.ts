@@ -113,6 +113,7 @@ export class DispatcherService implements OnApplicationBootstrap, OnApplicationS
     await this.formHooks.dispatch().catch((err) => this.log.error(`formulários (webhooks e API de Conversões): ${String(err)}`));
     await this.google.dispatch().catch((err) => this.log.error(`Google (agenda e contatos): ${String(err)}`));
     await this.metaConversions.dispatch().catch((err) => this.log.error(`compras devolvidas à Meta: ${String(err)}`));
+    await this.metaConversions.tokenNotices().catch((err) => this.log.error(`aviso de vencimento da Meta: ${String(err)}`));
     return { reminders, importBatches, seriesExtended, expired, automations, campaigns, scheduled };
   }
 

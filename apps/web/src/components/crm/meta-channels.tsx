@@ -84,6 +84,18 @@ function MetaConversionsPanel() {
   );
 }
 
+/** Conexão pelo QR code da Meta: o token vale 60 dias; avisa antes e diz como renovar. */
+function TokenExpiry({ a }: { a: ChannelAccount }) {
+  const at = a.cloud?.tokenExpiresAt;
+  if (!at) return null;
+  const days = Math.ceil((new Date(at).getTime() - Date.now()) / 86_400_000);
+  const date = new Date(at).toLocaleDateString('pt-BR');
+  const how = 'Para renovar, clique em “Conectar pelo QR code da Meta” e conecte o mesmo número.';
+  if (days <= 0) return <p className="text-[13px] text-bad">A conexão com a Meta venceu em {date}. {how}</p>;
+  if (days <= 10) return <p className="text-[13px] text-warn">A conexão com a Meta vence em {days} dia{days === 1 ? '' : 's'} ({date}). {how}</p>;
+  return <p className="text-[13px] text-muted">Conexão com a Meta válida até {date}.</p>;
+}
+
 export function MetaPanels({ accounts, whatsappFull, onChanged, onMessage, onRemove }: {
   accounts: ChannelAccount[]; whatsappFull: boolean; onChanged: () => void; onMessage: (ok: string | null, err: string | null) => void; onRemove: (a: ChannelAccount) => void;
 }) {
@@ -115,6 +127,7 @@ export function MetaPanels({ accounts, whatsappFull, onChanged, onMessage, onRem
             <p className="flex flex-wrap items-center gap-2 font-medium">{a.name} <Badge tone={ACCOUNT_STATUS[a.status].tone}>{ACCOUNT_STATUS[a.status].label}</Badge></p>
             <p className="text-[13px] text-muted">{detail}</p>
             {a.lastError ? <p className="text-[13px] text-bad">{a.lastError}</p> : null}
+            <TokenExpiry a={a} />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

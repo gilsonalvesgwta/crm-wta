@@ -32,8 +32,14 @@ export async function judgeReply(
 // ---- Conversa com IA ------------------------------------------------------------------
 
 export type ChatTurn = { from: 'empresa' | 'pessoa'; text: string };
-export type ChatVerdict = { status: 'continue' | 'goal' | 'human'; reply: string | null; summary: string | null };
-export type ChatSetup = { instructions: string; goal: string; name: string };
+export type ChatVerdict = { status: 'continue' | 'goal' | 'human' | 'schedule'; reply: string | null; summary: string | null; slot?: number };
+export type ChatSetup = {
+  instructions: string; goal: string; name: string;
+  /** Horários livres para oferecer (já escritos para a pessoa, ex.: "ter, 16/12 às 10:00"). Vazio: sem agenda. */
+  slots?: string[];
+  /** Agenda ligada, mas sem horário livre agora. */
+  noSlots?: boolean;
+};
 
 function chatSystem(c: ChatSetup): string {
   return `Você conversa pelo WhatsApp em nome de uma empresa brasileira, como uma pessoa da equipe: mensagens curtas (até 3 frases), simpáticas e naturais, em português do Brasil, sem parecer robô, sem listas longas e com no máximo um emoji por mensagem. Faça uma pergunta de cada vez.
@@ -42,7 +48,17 @@ Não invente informações (preços, prazos, condições, endereços, links) que
 Instruções da empresa:
 ${c.instructions.trim() || '(sem instruções: converse de forma educada e ajude a pessoa)'}
 
-Objetivo da conversa: ${c.goal.trim() || 'entender o que a pessoa precisa e encaminhar para a equipe'}`;
+Objetivo da conversa: ${c.goal.trim() || 'entender o que a pessoa precisa e encaminhar para a equipe'}${slotsText(c)}`;
+}
+
+function slotsText(c: ChatSetup): string {
+  if (c.slots?.length) {
+    return `
+
+Você pode marcar um horário com a pessoa. Horários livres agora (ofereça 2 ou 3 de cada vez, de dias diferentes quando der; nunca invente outro horário nem confirme um que não esteja aqui):
+${c.slots.map((t, i) => `[${i + 1}] ${t}`).join('\n')}`;
+  }
+  return c.noSlots ? '\n\nA agenda está sem horários livres agora: se a pessoa quiser marcar, diga que alguém da equipe vai combinar o horário com ela.' : '';
 }
 
 function transcript(turns: ChatTurn[]): string {
@@ -68,11 +84,22 @@ ${transcript(turns)}
 Decida o que fazer depois da última mensagem da pessoa:
 - "continuar": siga a conversa rumo ao objetivo e escreva a próxima mensagem em "resposta".
 - "objetivo": o objetivo foi atingido (a pessoa concordou ou deu o que era preciso); escreva em "resposta" uma mensagem curta de fechamento, ou null.
-- "humano": a pessoa pediu para falar com uma pessoa ou atendente, está irritada, quer parar de receber mensagens ou pediu algo que você não pode resolver; escreva em "resposta" uma mensagem curta dizendo que alguém da equipe vai continuar o atendimento.
+- "humano": a pessoa pediu para falar com uma pessoa ou atendente, está irritada, quer parar de receber mensagens ou pediu algo que você não pode resolver; escreva em "resposta" uma mensagem curta dizendo que alguém da equipe vai continuar o atendimento.${c.slots?.length ? `
+- "agendar": a pessoa escolheu claramente um dos horários livres da lista; informe o número dele em "horario" e escreva em "resposta" uma confirmação curta com o dia e a hora.` : ''}
 Escreva também em "resumo" até 2 frases com o que a pessoa disse até agora (para a equipe).
-Responda só com JSON: {"status": "continuar" | "objetivo" | "humano", "resposta": "texto" ou null, "resumo": "texto"}`;
-  const p = (await aiJson(o, chatSystem(c), user, { temperature: 0.5 })) as { status?: unknown; resposta?: unknown; resumo?: unknown } | null;
+Responda só com JSON: {"status": "continuar" | "objetivo" | "humano"${c.slots?.length ? ' | "agendar"' : ''}, "resposta": "texto" ou null, "resumo": "texto"${c.slots?.length ? ', "horario": número ou null' : ''}}`;
+  const p = (await aiJson(o, chatSystem(c), user, { temperature: 0.5 })) as { status?: unknown; resposta?: unknown; resumo?: unknown; horario?: unknown } | null;
   if (!p || typeof p !== 'object') return null;
+  if (p.status === 'agendar') {
+    const n = typeof p.horario === 'number' ? p.horario : typeof p.horario === 'string' ? Number(p.horario.replace(/\D/g, '')) : NaN;
+    const reply = typeof p.resposta === 'string' && p.resposta.trim() ? p.resposta.trim().slice(0, 1000) : null;
+    const summary = typeof p.resumo === 'string' && p.resumo.trim() ? p.resumo.trim().slice(0, 500) : null;
+    // Horário fora da lista: a IA se confundiu; segue a conversa sem marcar.
+    if (!Number.isInteger(n) || n < 1 || n > (c.slots?.length ?? 0)) {
+      return { status: 'continue', reply: 'Esse horário não está livre 😕 Pode escolher um dos horários que te passei?', summary };
+    }
+    return { status: 'schedule', reply, summary, slot: n - 1 };
+  }
   const reply = typeof p.resposta === 'string' && p.resposta.trim() ? p.resposta.trim().slice(0, 1000) : null;
   const summary = typeof p.resumo === 'string' && p.resumo.trim() ? p.resumo.trim().slice(0, 500) : null;
   const status = p.status === 'objetivo' ? 'goal' : p.status === 'humano' ? 'human' : p.status === 'continuar' ? 'continue' : null;
