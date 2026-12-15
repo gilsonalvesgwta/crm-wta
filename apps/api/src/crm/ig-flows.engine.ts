@@ -13,8 +13,8 @@ import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
 import { Meta, MetaError, type MetaHost } from '../infra/meta.js';
 import { FilesService } from './files.service.js';
-import { judgeReply, type ReplyVerdict } from './flow-ai.js';
-import { TranscriptionService } from './transcription.service.js';
+import { chatOpening, chatTurn, judgeReply, type ChatTurn, type ChatVerdict, type ReplyVerdict } from './flow-ai.js';
+import { CompanyAiService } from './company-ai.service.js';
 import { MessagesService, type FlowSendExtras, type SendInput } from './messages.service.js';
 
 /** Conta do Instagram (ou do WhatsApp oficial) como o motor precisa (vinda do aviso). */
@@ -39,6 +39,8 @@ type RunContext = {
   lastInboundAt?: string | null;
   /** WhatsApp: última mensagem mandada pelo fluxo (a transmissão guarda no destinatário da campanha). */
   lastMessageId?: string | null;
+  /** Conversa com IA em andamento: as mensagens trocadas e quantas respostas a IA já mandou. */
+  aiChat?: { nodeId: string; turns: ChatTurn[]; replies: number } | null;
 };
 type Step = { go: string } | { wait: 'click' | 'reply' | 'delay'; wakeAt: Date } | { stop: 'done' | 'failed'; error?: string };
 
@@ -58,6 +60,8 @@ class StepError extends Error {}
 @Injectable()
 export class IgFlowEngine {
   private readonly log = new Logger('fluxos-instagram');
+  /** Conversa com IA: mensagens da mesma pessoa são respondidas uma de cada vez, na ordem. */
+  private readonly talks = new Map<string, Promise<unknown>>();
 
   constructor(
     @Inject(Db) private readonly db: Db,
@@ -65,7 +69,7 @@ export class IgFlowEngine {
     @Inject(MessagesService) private readonly messages: MessagesService,
     @Inject(FilesService) private readonly files: FilesService,
     @Inject(Evolution) private readonly evo: Evolution,
-    @Inject(TranscriptionService) private readonly ai: TranscriptionService,
+    @Inject(CompanyAiService) private readonly companyAi: CompanyAiService,
   ) {}
 
   // ---- Avisos -------------------------------------------------------------------------
@@ -82,7 +86,9 @@ export class IgFlowEngine {
       if (kind === 'message' || kind === 'quick_reply' || kind === 'story_reply') await this.firstReply(tenantId, acc.id, [ev.sender], ev.text ?? '[mídia]');
       try {
         let outcome: string;
+        let talk: string | null = null;
         if (ev.quickReply && parsePayload(ev.quickReply)) outcome = await this.click(tenantId, acc, ev.sender, ev.quickReply);
+        else if ((talk = await this.converse(tenantId, acc, [ev.sender], ev.text ?? null)) !== null) outcome = talk as string;
         else if (await this.answer(tenantId, acc, ev.sender, ev.text ?? '')) outcome = 'resposta da pergunta';
         else if (kind === 'story_reply') outcome = await this.trigger(tenantId, acc, 'story_reply', { igsid: ev.sender, text: ev.text, dm: true });
         else if (kind === 'story_mention') outcome = await this.trigger(tenantId, acc, 'story_mention', { igsid: ev.sender, text: null, dm: true });
@@ -150,6 +156,7 @@ export class IgFlowEngine {
       else if (ev.text && await this.exactKeyword(tenantId, acc, ev.text)) outcome = await this.triggerWa(tenantId, acc, wa, ev.text);
       else if (isQr(acc) && (qrOutcome = await this.choose(tenantId, acc, ids, ev.text ?? '')) !== null) outcome = qrOutcome as string;
       else if (ev.text && await this.clickByText(tenantId, acc, ids, ev.text)) outcome = 'clique no botão (texto)';
+      else if ((qrOutcome = await this.converse(tenantId, acc, ids, ev.text)) !== null) outcome = qrOutcome as string;
       else if (await this.answer(tenantId, acc, wa, ev.text ?? '', ids)) outcome = 'resposta da pergunta';
       else if (ev.text) outcome = await this.triggerWa(tenantId, acc, wa, ev.text);
       else outcome = 'nenhum fluxo para este gatilho';
@@ -180,13 +187,13 @@ export class IgFlowEngine {
       const pg = graphSchema.safeParse(pre.published);
       const pn = pg.success ? pg.data.nodes.find((n) => n.id === pre.node_id) : null;
       if (pn && pn.type === 'text' && pn.data.ai && !pickOption(pn.data.buttons, text)) {
-        const key = await this.ai.openaiKey(tenantId).catch(() => null);
-        if (key) {
+        const conn = await this.companyAi.conn(tenantId).catch(() => null);
+        if (conn) {
           const v = await judgeReply({
             message: await this.render(tenantId, pre, pn.data.text),
             options: postbackButtons(pn.data.buttons).slice(0, 10).map((b) => b.title),
             reply: text,
-          }, { baseUrl: this.ai.openaiBase, key });
+          }, conn);
           if (v) verdict = { ...v, runId: pre.id, nodeId: pn.id };
         }
       }
@@ -503,6 +510,83 @@ export class IgFlowEngine {
     return 'clique no botão';
   }
 
+  /**
+   * Conversa com IA: mensagem da pessoa numa conversa em andamento. A IA da
+   * empresa responde, termina pelo objetivo atingido, passa para a equipe ou
+   * para no limite de respostas. Nulo se não havia conversa com IA esperando.
+   */
+  private async converse(tenantId: string, acc: IgAccount, ids: string[], text: string | null): Promise<string | null> {
+    const key = `${acc.id}:${[...ids].sort().join(',')}`;
+    const prev = this.talks.get(key) ?? Promise.resolve();
+    const p = prev.catch(() => undefined).then(() => this.converseNow(tenantId, acc, ids, text));
+    this.talks.set(key, p);
+    try {
+      return await p;
+    } finally {
+      if (this.talks.get(key) === p) this.talks.delete(key);
+    }
+  }
+
+  private async converseNow(tenantId: string, acc: IgAccount, ids: string[], raw: string | null): Promise<string | null> {
+    const ctx = { tenantId, userId: null };
+    const select = `select r.*, f.published, f.channel from ig_flow_runs r join ig_flows f on f.id = r.flow_id
+        where r.channel_account_id = $1 and r.ig_user_id = any($2::text[]) and r.status = 'waiting' and r.wait_kind = 'reply'
+        order by r.updated_at desc limit 1`;
+    const pre = await this.db.app(ctx, async (q) => (await q.query<RunRow & { published: unknown }>(select, [acc.id, ids])).rows[0] ?? null);
+    if (!pre) return null;
+    const pg = graphSchema.safeParse(pre.published);
+    const node = pg.success ? pg.data.nodes.find((n) => n.id === pre.node_id) : null;
+    if (!node || node.type !== 'ai_chat') return null;
+    const text = (raw ?? '').trim() || '(a pessoa mandou um áudio, foto ou arquivo)';
+    const saved = pre.context.aiChat;
+    const chat: { nodeId: string; turns: ChatTurn[]; replies: number } = saved && saved.nodeId === node.id ? saved : { nodeId: node.id, turns: [], replies: 0 };
+    const turns: ChatTurn[] = [...chat.turns, { from: 'pessoa' as const, text: text.slice(0, 1000) }].slice(-40);
+    // A IA demora: a resposta é pensada fora da transação.
+    let verdict: ChatVerdict | null = null;
+    let why: string | null = null;
+    if (chat.replies >= node.data.maxReplies) why = 'limite de respostas';
+    else {
+      const conn = await this.companyAi.conn(tenantId).catch(() => null);
+      if (!conn) why = 'IA da empresa não configurada';
+      else {
+        verdict = await chatTurn({ instructions: node.data.instructions, goal: node.data.goal, name: await this.render(tenantId, pre, '{{nome}}') }, turns, conn);
+        if (!verdict) why = 'a IA não respondeu';
+      }
+    }
+    const handle = verdict ? (verdict.status === 'continue' ? null : verdict.status) : 'limit';
+    const reply = verdict?.reply ?? null;
+    const r = await this.db.app(ctx, async (q) => {
+      const run = (await q.query<RunRow>(`select * from ig_flow_runs where id = $1 for update`, [pre.id])).rows[0];
+      // Enquanto a IA pensava, a conversa acabou (a equipe assumiu, venceu o prazo…).
+      if (!run || run.status !== 'waiting' || run.wait_kind !== 'reply' || run.node_id !== node.id) return null;
+      const all = reply ? [...turns, { from: 'empresa' as const, text: reply.slice(0, 1000) }] : turns;
+      const context: RunContext = {
+        ...run.context, lastInboundAt: new Date().toISOString(), text: text.slice(0, 1000),
+        aiChat: { nodeId: node.id, turns: all.slice(-40), replies: chat.replies + (reply ? 1 : 0) },
+      };
+      const vars = { ...run.vars, resposta: text.slice(0, 500), ...(verdict?.summary ? { ia_resumo: verdict.summary } : {}) };
+      if (!handle) {
+        await q.query('update ig_flow_runs set context = $2, vars = $3, wake_at = $4 where id = $1',
+          [run.id, JSON.stringify(context), JSON.stringify(vars), hoursFromNow(node.data.timeoutHours ?? DEFAULT_WAIT_H)]);
+      } else {
+        await q.query(
+          `update ig_flow_runs set status = 'running', wait_kind = null, wake_at = null, attempts = 0, vars = $2, context = $3 where id = $1`,
+          [run.id, JSON.stringify(vars), JSON.stringify(context)]);
+        await this.event(q, run.flow_id, run.id, node.id, 'answered',
+          { ai: handle, value: text.slice(0, 200), ...(why ? { reason: why } : {}), ...(verdict?.summary ? { summary: verdict.summary.slice(0, 300) } : {}) });
+      }
+      return { run: { ...run, context, vars } };
+    });
+    if (!r) return 'conversa com IA: já encerrada';
+    if (reply) {
+      await this.sendDm(tenantId, acc, r.run, node.id, reply, [])
+        .catch((err) => this.log.warn(`conversa com IA: resposta não enviada (${String(err)})`));
+    }
+    if (!handle) return 'conversa com IA: respondeu';
+    await this.advance(tenantId, acc, r.run.id, handle);
+    return handle === 'goal' ? 'conversa com IA: objetivo atingido' : handle === 'human' ? 'conversa com IA: pediu a equipe' : `conversa com IA: ${why ?? 'limite'}`;
+  }
+
   /** Mensagem da pessoa que responde a uma pergunta em aberto. Falso se não havia pergunta esperando. */
   private async answer(tenantId: string, acc: IgAccount, igsid: string, text: string, ids: string[] = [igsid]): Promise<boolean> {
     const ctx = { tenantId, userId: null };
@@ -745,6 +829,24 @@ export class IgFlowEngine {
         const text = await this.render(tenantId, run, node.data.text);
         await this.sendDm(tenantId, acc, run, node.id, text, []);
         await sent({ text: text.slice(0, 200) });
+        return { wait: 'reply', wakeAt: hoursFromNow(node.data.timeoutHours ?? DEFAULT_WAIT_H) };
+      }
+      case 'ai_chat': {
+        this.requireWindow(run);
+        let opening = node.data.firstMessage.trim() ? await this.render(tenantId, run, node.data.firstMessage) : '';
+        if (!opening) {
+          const conn = await this.companyAi.conn(tenantId).catch(() => null);
+          if (!conn) throw new StepError('Configure a IA da empresa em Configurações › Integrações (OpenAI ou Claude), ou escreva a primeira mensagem da conversa.');
+          opening = (await chatOpening({ instructions: node.data.instructions, goal: node.data.goal, name: await this.render(tenantId, run, '{{nome}}') }, conn)) ?? '';
+          if (!opening) {
+            await sent({ error: 'A IA não respondeu' });
+            return { go: 'limit' };
+          }
+        }
+        await this.sendDm(tenantId, acc, run, node.id, opening, []);
+        run.context = { ...run.context, aiChat: { nodeId: node.id, turns: [{ from: 'empresa', text: opening.slice(0, 1000) }], replies: 0 } };
+        await this.db.app(ctx, (q) => q.query('update ig_flow_runs set context = $2 where id = $1', [run.id, JSON.stringify(run.context)]));
+        await sent({ text: opening.slice(0, 200), ai: !node.data.firstMessage.trim() });
         return { wait: 'reply', wakeAt: hoursFromNow(node.data.timeoutHours ?? DEFAULT_WAIT_H) };
       }
       case 'condition':

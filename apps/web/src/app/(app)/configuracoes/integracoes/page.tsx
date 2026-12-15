@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Confirm } from '@/components/ui/confirm';
 import { LoadError, Loading } from '@/components/ui/states';
 import { TranscriptionSettings } from '@/components/crm/transcription-settings';
+import { AiSettings } from '@/components/crm/ai-settings';
 import { GoogleContactsPanel, GoogleCredentialPanel } from '@/components/crm/google';
 import { GreennSalesPanel } from '@/components/crm/greenn-sales';
 
@@ -141,6 +142,7 @@ export default function IntegrationsPage() {
       </Panel>
 
       <TranscriptionSettings />
+      <AiSettings />
       <GoogleCredentialPanel />
       <GoogleContactsPanel />
       <GreennSalesPanel />

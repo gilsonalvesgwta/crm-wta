@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
-import { Clock, ExternalLink, Shuffle, FileText, GitBranch, Image as ImageIcon, Maximize, MessageCircle, MessageSquareText, Minus, Plus, Reply, Send, TriangleAlert, X, Zap, CircleHelp } from 'lucide-react';
+import { Clock, ExternalLink, Shuffle, FileText, GitBranch, Image as ImageIcon, Maximize, MessageCircle, MessageSquareText, Minus, Plus, Reply, Send, TriangleAlert, X, Zap, CircleHelp, Sparkles } from 'lucide-react';
 import { TRIGGER_TITLE, UNIT_LABEL, nodeTitle, outputsOf, qrMessage, type FlowChannel, type FlowEdge, type FlowGraph, type FlowIssue, type FlowNode, type NodeType } from '@/lib/instagram';
 import { TriggerIcon } from './trigger-icon';
 
@@ -24,6 +24,7 @@ const NODE_ICON: Record<Exclude<NodeType, 'trigger'>, { icon: typeof Send; tone:
   media: { icon: ImageIcon, tone: 'bg-ok-soft text-ok' },
   wait: { icon: Clock, tone: 'bg-surface-2 text-muted' },
   question: { icon: CircleHelp, tone: 'bg-[#EFE7FD] text-[#6B2BD9]' },
+  ai_chat: { icon: Sparkles, tone: 'bg-[#EFE7FD] text-[#6B2BD9]' },
   condition: { icon: GitBranch, tone: 'bg-warn-soft text-warn' },
   random: { icon: Shuffle, tone: 'bg-[#E7F0FD] text-[#1D5BB8]' },
   action: { icon: Zap, tone: 'bg-accent-soft text-accent' },
@@ -379,6 +380,13 @@ function NodeBody({ node }: { node: FlowNode }) {
         <>
           <Bubble muted={!node.data.text.trim()}>{node.data.text || 'Escreva a pergunta…'}</Bubble>
           <p className="text-xs text-muted">Guarda em {node.data.saveTo === 'email' ? 'e-mail do contato' : node.data.saveTo === 'phone' ? 'telefone do contato' : `{{${node.data.key}}}`}</p>
+        </>
+      );
+    case 'ai_chat':
+      return (
+        <>
+          <Bubble muted={!node.data.firstMessage.trim()}>{node.data.firstMessage || 'A IA escreve a primeira mensagem…'}</Bubble>
+          <p className="text-xs text-muted">{node.data.goal.trim() ? `Objetivo: ${node.data.goal}` : 'Escreva o objetivo…'} · até {node.data.maxReplies} respostas</p>
         </>
       );
     case 'condition':
