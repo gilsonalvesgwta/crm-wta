@@ -324,7 +324,7 @@ describe('Conversa com IA nos fluxos (Claude)', () => {
       `select a.title, a.owner_membership_id, a.type, extract(epoch from a.ends_at - a.starts_at)::int / 60 as minutes
          from activities a join contact_phones p on p.contact_id = a.contact_id where p.e164 = '+5521977700006'`);
     assert.equal(act.rowCount, 1, 'a reunião entrou na Agenda do CRM');
-    assert.deepEqual([act.rows[0]!.title, act.rows[0]!.owner_membership_id, act.rows[0]!.type, act.rows[0]!.minutes], ['Consórcio – Fabi Rocha', member, 'meeting', 30]);
+    assert.deepEqual([act.rows[0]!.title, act.rows[0]!.owner_membership_id, act.rows[0]!.type, act.rows[0]!.minutes], ['Consórcio – Fabi', member, 'meeting', 30]);
     assert.equal((await run('5521977700006')).status, 'done');
   });
 
@@ -347,10 +347,11 @@ describe('Conversa com IA nos fluxos (Claude)', () => {
     await inbound('5521977700007', 'calendly', false, 'Gui Prado');
     claude.replies.push({ status: 'agendar', horario: 3, resposta: 'Ótimo, separei esse horário!', resumo: 'Quer marcar.' });
     await inbound('5521977700007', 'o terceiro');
-    assert.match(claude.calls.at(-1)!.system, /\[4\] /, 'os 4 horários livres do Calendly');
+    assert.match(claude.calls.at(-1)!.system, /\[3\] /, 'até 3 horários por dia, espalhados');
+    assert.ok(!/\[4\] /.test(claude.calls.at(-1)!.system));
     const last = texts('5521977700007').at(-1)!;
     assert.match(last, /^Ótimo, separei esse horário!\n\nPara confirmar, é só tocar no link e concluir: https:\/\/calendly\.com\/rhus\/consorcio\//);
-    assert.ok(last.includes(encodeURIComponent(calendly.slots[2]!).replace(/%3A/g, ':')) || last.includes(calendly.slots[2]!), last);
+    assert.ok(last.includes(calendly.slots[3]!), last);
     assert.match(last, /name=Gui\+Prado/);
     const r = await run('5521977700007');
     assert.equal(r.status, 'done');
