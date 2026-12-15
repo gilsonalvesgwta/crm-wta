@@ -31,3 +31,20 @@ select t.throws($$update campaigns set max_per_hour = 0 where tenant_id = t.a()$
 select t.ok(t.affected($$update campaigns set window_days = array[1,2,3,4,5]::smallint[], max_per_day = 200 where tenant_id = t.a()$$) >= 0, 'dias úteis e limite por dia');
 select t.ctx(null, null);
 reset role;
+
+-- IA da empresa nos fluxos: OpenAI ou Claude (Anthropic).
+set role crm_app;
+select t.ctx(t.a(), t.ua());
+select t.throws($$update ai_settings set provider = 'anthropic' where tenant_id = t.a()$$, '23514', 'Claude sem chave não vale');
+select t.throws($$update ai_settings set provider = 'gemini' where tenant_id = t.a()$$, '23514', 'IA fora da lista');
+select t.throws($$update ai_settings set anthropic_model = 'gpt-4o' where tenant_id = t.a()$$, '23514', 'modelo do Claude começa com claude-');
+select t.ok(t.affected($$update ai_settings set provider = 'anthropic', anthropic_key = '\x01', anthropic_hint = 'wxyz' where tenant_id = t.a()$$) = 1, 'IA da empresa pelo Claude');
+select t.throws($$insert into ai_settings (tenant_id) values (t.b())$$, '42501', 'não grava a IA de outra empresa');
+select t.ctx(null, null);
+reset role;
+
+set role crm_app;
+select t.ctx(t.b(), t.ub());
+select t.ok(t.count($$select 1 from ai_settings where anthropic_key is not null$$) = 0, 'outra empresa não vê a chave do Claude');
+select t.ctx(null, null);
+reset role;

@@ -6,6 +6,7 @@ import { parse } from '../http/validate.js';
 import { ApiKeysService } from './api-keys.service.js';
 import { InboundService } from './inbound.service.js';
 import { TranscriptionService } from '../crm/transcription.service.js';
+import { ANTHROPIC_MODELS, CompanyAiService } from '../crm/company-ai.service.js';
 
 const uuid = z.string().uuid();
 const opt = (max: number) => z.string().trim().max(max).nullable().optional().transform((v) => (v === '' ? null : v));
@@ -37,6 +38,7 @@ export class IntegrationsController {
     @Inject(ApiKeysService) private readonly keys: ApiKeysService,
     @Inject(InboundService) private readonly inbound: InboundService,
     @Inject(TranscriptionService) private readonly transcription: TranscriptionService,
+    @Inject(CompanyAiService) private readonly companyAi: CompanyAiService,
   ) {}
 
   /** Transcrição das notas de áudio: no servidor (grátis) ou pela OpenAI com a chave da empresa. */
@@ -54,6 +56,24 @@ export class IntegrationsController {
       openaiKey: z.string().trim().min(20, { message: 'A chave parece incompleta.' }).max(300)
         .regex(/^sk-[A-Za-z0-9_\-]+$/, { message: 'A chave da OpenAI começa com "sk-".' }).nullable().optional(),
       model: z.enum(['gpt-4o-mini-transcribe', 'gpt-4o-transcribe', 'whisper-1']).optional(),
+    }), b));
+  }
+
+  /** IA da empresa nos fluxos: OpenAI (chave da transcrição) ou Claude (Anthropic). */
+  @Require('integrations:admin', 'tenant')
+  @Get('integrations/ai')
+  aiSettings(@CurrentActor() a: Actor) {
+    return this.companyAi.read(a);
+  }
+
+  @Require('integrations:admin', 'tenant')
+  @Put('integrations/ai')
+  saveAi(@CurrentActor() a: Actor, @Body() b: unknown) {
+    return this.companyAi.update(a, parse(z.object({
+      provider: z.enum(['openai', 'anthropic']),
+      anthropicKey: z.string().trim().min(20, { message: 'A chave parece incompleta.' }).max(300)
+        .regex(/^sk-ant-[A-Za-z0-9_\-]+$/, { message: 'A chave da Anthropic começa com "sk-ant-".' }).nullable().optional(),
+      anthropicModel: z.enum(ANTHROPIC_MODELS).optional(),
     }), b));
   }
 

@@ -3,7 +3,7 @@
 
 export type FlowChannel = 'instagram' | 'whatsapp';
 export type TriggerType = 'comment' | 'live_comment' | 'dm_keyword' | 'story_reply' | 'story_mention' | 'reaction' | 'wa_broadcast' | 'wa_keyword';
-export type NodeType = 'trigger' | 'comment_reply' | 'private_reply' | 'text' | 'template' | 'media' | 'wait' | 'question' | 'condition' | 'random' | 'action';
+export type NodeType = 'trigger' | 'comment_reply' | 'private_reply' | 'text' | 'template' | 'media' | 'wait' | 'question' | 'ai_chat' | 'condition' | 'random' | 'action';
 /** Onde o fluxo roda: Instagram, WhatsApp oficial ou WhatsApp por QR code. */
 export type FlowMode = 'instagram' | 'cloud' | 'qr';
 
@@ -43,6 +43,8 @@ export type NodeData = {
     text: string; saveTo: 'var' | 'field' | 'name' | 'email' | 'phone'; key: string; validate: 'text' | 'email' | 'phone' | 'number';
     retryText: string; timeoutHours: number | null;
   };
+  /** Conversa com IA: a IA da empresa conversa até o objetivo, a equipe ou o limite de respostas. */
+  ai_chat: { firstMessage: string; instructions: string; goal: string; maxReplies: number; timeoutHours: number | null };
   condition: { match: 'all' | 'any'; rules: FlowRule[] };
   random: { weights: number[] };
   action: { ops: FlowOp[] };
@@ -103,6 +105,7 @@ export const NODE_TITLE: Record<NodeType, string> = {
   media: 'Mandar mídia',
   wait: 'Esperar',
   question: 'Pergunta',
+  ai_chat: 'Conversa com IA',
   condition: 'Condição',
   random: 'Sorteio (teste A/B)',
   action: 'Ações no CRM',
@@ -127,6 +130,7 @@ export const WA_VARIABLES: { key: string; label: string }[] = [
   { key: 'mensagem', label: 'Mensagem que disparou' },
   { key: 'resposta', label: 'Última resposta da pessoa' },
   { key: 'primeira_resposta', label: 'Primeira resposta da pessoa (vazia se ainda não respondeu)' },
+  { key: 'ia_resumo', label: 'Resumo da conversa com IA' },
 ];
 
 const rid = () => Math.random().toString(36).slice(2, 8);
@@ -144,6 +148,7 @@ export function newNode(type: Exclude<NodeType, 'trigger'>, position: { x: numbe
     case 'media': return { id, type, position, data: { fileId: null, name: null, kind: null } };
     case 'wait': return { id, type, position, data: { amount: 5, unit: 'minutes' } };
     case 'question': return { id, type, position, data: { text: '', saveTo: 'var', key: 'resposta', validate: 'text', retryText: 'Não entendi. Pode mandar de novo?', timeoutHours: null } };
+    case 'ai_chat': return { id, type, position, data: { firstMessage: '', instructions: '', goal: '', maxReplies: 8, timeoutHours: null } };
     case 'condition': return { id, type, position, data: { match: 'all', rules: [{ kind: 'has_tag', tagId: '' }] } };
     case 'action': return { id, type, position, data: { ops: [{ kind: 'add_tag', tagId: '' }] } };
   }
@@ -170,6 +175,12 @@ export function outputsOf(n: FlowNode, qr = false): { handle: string; label: str
       return btns.length ? btns : [{ handle: 'next', label: null }];
     }
     case 'question': return [{ handle: 'next', label: 'Respondeu' }, { handle: 'timeout', label: 'Não respondeu', tone: 'muted' }];
+    case 'ai_chat': return [
+      { handle: 'goal', label: 'Objetivo atingido', tone: 'ok' },
+      { handle: 'human', label: 'Pediu alguém da equipe' },
+      { handle: 'limit', label: 'Limite ou IA fora do ar', tone: 'muted' },
+      { handle: 'timeout', label: 'Não respondeu', tone: 'muted' },
+    ];
     case 'condition': return [{ handle: 'yes', label: 'Sim', tone: 'ok' }, { handle: 'no', label: 'Não', tone: 'bad' }];
     default: return [{ handle: 'next', label: null }];
   }

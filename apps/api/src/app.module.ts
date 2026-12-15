@@ -38,6 +38,7 @@ import { AdsService } from './crm/ads.service.js';
 import { IgFlowEngine } from './crm/ig-flows.engine.js';
 import { StaleDealsService } from './crm/stale-deals.service.js';
 import { TranscriptionService } from './crm/transcription.service.js';
+import { CompanyAiService } from './crm/company-ai.service.js';
 import { IgFlowsService } from './crm/ig-flows.service.js';
 import { IgFlowsController } from './crm/ig-flows.controller.js';
 import { WaFlowsController } from './crm/wa-flows.controller.js';
@@ -121,7 +122,7 @@ export class AppModule {
         DashboardService,
         DispatcherService,
         Evolution, Meta, MetaService,
-        MessagesService, OperationService, SalesService, AdsService, KpisService, IgFlowEngine, IgFlowsService, StaleDealsService, TranscriptionService, ScheduledService, ConversationsService, QuickRepliesService, CampaignsService, VoiceService, AftersaleService, ContactTrashService, WhatsappNamesService,
+        MessagesService, OperationService, SalesService, AdsService, KpisService, IgFlowEngine, IgFlowsService, StaleDealsService, TranscriptionService, CompanyAiService, ScheduledService, ConversationsService, QuickRepliesService, CampaignsService, VoiceService, AftersaleService, ContactTrashService, WhatsappNamesService,
         ChannelsService,
         BackupsService,
         AutomationsService,

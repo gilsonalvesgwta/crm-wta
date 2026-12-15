@@ -12,6 +12,12 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Fluxos: Conversa com IA e Claude (15 dez 2026)
+
+- Bloco **Conversa com IA** (WhatsApp por QR code, WhatsApp oficial e Instagram): instruções da empresa, objetivo, primeira mensagem (ou escrita pela IA), máximo de respostas (1 a 30) e prazo de cada resposta. A IA conversa com as próprias palavras e decide a cada mensagem: continuar, **Objetivo atingido** ou **Pediu alguém da equipe** (também se a pessoa se irrita ou pede para parar). Saídas também para **Limite ou IA fora do ar** e **Não respondeu**. O resumo da conversa fica em `{{ia_resumo}}`. Mensagens da mesma pessoa são respondidas uma de cada vez; a equipe respondendo pelo celular para a conversa. Na prévia, escolhe-se como a conversa terminou.
+- Configurações › Integrações › **IA dos fluxos**: OpenAI (a chave da transcrição) ou **Claude (Anthropic)** com a chave da empresa (conferida na Anthropic, guardada cifrada; modelos Claude Haiku ou Sonnet). Vale para o bloco novo e para "entender a resposta" das opções. As 3 versões das campanhas continuam pela OpenAI.
+- Migração 0052 (só cria `ai_settings`). Variável de ambiente opcional `ANTHROPIC_BASE_URL` (padrão da Anthropic). **Teste real pendente** com a chave da empresa.
+
 ### WhatsApp oficial pelo QR code da Meta e compras de volta para a Meta (13 dez 2026)
 
 - Plataforma › **Meta**: app da Meta da WTA (ID do app, ID da configuração do Login do Facebook para Empresas do tipo cadastro incorporado do WhatsApp, chave secreta cifrada) e o endereço/token de avisos do app. Decisão do responsável (13/12): um app da WTA para todas as empresas, aprovado como Tech Provider.
@@ -24,7 +30,6 @@ Atualizado em 9 de novembro de 2026.
 
 - Opções numeradas no QR code: "ss", "s", "pode", "claro", "bora", "👍" valem pela única opção de sim; "n", "nn", "agora não", "depois", "👎" pela única opção de não (sem IA, sem custo).
 - "Entender a resposta com IA" (ligado por padrão em cada bloco com opções): com a chave da OpenAI da empresa, a resposta que não bate com nenhuma opção vai para a IA (gpt-4o-mini), que diz a opção, "outra resposta" ou que não deu para saber; nesse caso a pergunta de volta é escrita por ela, curta e natural, no lugar do texto fixo. Sem chave ou com a IA fora do ar, segue como antes.
-- Próximo: bloco "Conversa com IA" e opção da Claude (Anthropic) além da OpenAI.
 
 ### Fluxos do WhatsApp mais humanos (13 dez 2026)
 

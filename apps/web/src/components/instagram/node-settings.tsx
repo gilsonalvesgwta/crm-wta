@@ -54,6 +54,7 @@ export function NodeSettings({ node, issues, accountId, readOnly, channel = 'ins
         {node.type === 'media' ? <MediaSettings d={node.data} upd={upd as Upd<NodeData['media']>} /> : null}
         {node.type === 'wait' ? <WaitSettings d={node.data} upd={upd as Upd<NodeData['wait']>} /> : null}
         {node.type === 'question' ? <QuestionSettings d={node.data} upd={upd as Upd<NodeData['question']>} /> : null}
+        {node.type === 'ai_chat' ? <AiChatSettings d={node.data} upd={upd as Upd<NodeData['ai_chat']>} /> : null}
         {node.type === 'condition' ? <ConditionSettings d={node.data} upd={upd as Upd<NodeData['condition']>} /> : null}
         {node.type === 'random' ? <RandomSettings d={node.data} upd={upd as Upd<NodeData['random']>} /> : null}
         {node.type === 'action' ? <ActionSettings d={node.data} upd={upd as Upd<NodeData['action']>} /> : null}
@@ -620,6 +621,41 @@ function QuestionSettings({ d, upd }: { d: NodeData['question']; upd: Upd<NodeDa
   );
 }
 
+function AiChatSettings({ d, upd }: { d: NodeData['ai_chat']; upd: Upd<NodeData['ai_chat']> }) {
+  const id = useId();
+  return (
+    <>
+      <p className="text-xs text-muted">
+        A IA da empresa conversa com a pessoa com as próprias palavras, seguindo as instruções, até atingir o objetivo, a pessoa pedir alguém da equipe
+        ou chegar no limite de respostas. Escolha a IA (OpenAI ou Claude) em <Link className="text-info underline" href="/configuracoes/integracoes">Configurações › Integrações</Link>.
+      </p>
+      <TextVars label="Primeira mensagem (opcional)" value={d.firstMessage} max={1000} rows={3} onChange={(firstMessage) => upd({ firstMessage }, 'first')}
+        placeholder="Oi, {{nome}}! Vi que você se interessou pelo consórcio. Posso te fazer duas perguntas rápidas?"
+        hint="Vazia: a IA escreve a primeira mensagem a partir das instruções." />
+      <div className="flex flex-col gap-1">
+        <label htmlFor={id} className="text-[13px] font-medium">Instruções para a IA</label>
+        <textarea id={id} rows={8} maxLength={4000} value={d.instructions} onChange={(e) => upd({ instructions: e.target.value }, 'instructions')}
+          placeholder={'Você é a Ana, da Servocar Consórcios. Pergunte qual bem a pessoa quer (imóvel, carro…), o valor aproximado e se ela tem pressa.\nInformações: parcelas a partir de R$ 300; sem juros, só taxa de administração; não prometa contemplação em data certa.'}
+          className="rounded-[6px] border border-line-strong bg-surface px-3 py-2 text-sm" />
+        <p className="text-xs text-muted">Quem a IA é, como falar, o que perguntar e o que ela pode (e não pode) dizer. {d.instructions.length}/4000</p>
+      </div>
+      <Field label="Objetivo da conversa" value={d.goal} maxLength={300} onChange={(e) => upd({ goal: e.target.value }, 'goal')}
+        placeholder="A pessoa aceitar uma ligação com um consultor" hint="Quando a IA perceber que chegou nisso, o fluxo segue pela saída “Objetivo atingido”." />
+      <div className="flex gap-2">
+        <Field className="w-36" label="Máximo de respostas" type="number" min={1} max={30} value={d.maxReplies}
+          onChange={(e) => upd({ maxReplies: Math.max(1, Math.min(30, Math.round(Number(e.target.value) || 1))) }, 'max')} />
+        <Select className="flex-1" label="Esperar cada resposta por" value={String(d.timeoutHours ?? '')} onChange={(e) => upd({ timeoutHours: e.target.value ? Number(e.target.value) : null })}>
+          <option value="1">1 hora</option><option value="6">6 horas</option><option value="23">23 horas</option><option value="">7 dias</option>
+        </Select>
+      </div>
+      <p className="text-xs text-muted">
+        Saídas: “Objetivo atingido”; “Pediu alguém da equipe” (também quando a pessoa se irrita ou pede para parar); “Limite ou IA fora do ar”; “Não respondeu”.
+        O resumo da conversa fica em {'{{ia_resumo}}'} (use num aviso para a equipe). Se alguém da equipe responder pelo celular, a IA para.
+      </p>
+    </>
+  );
+}
+
 // ---- Condição e ações --------------------------------------------------------------
 
 const RULE_LABEL: Record<FlowRule['kind'], string> = {
@@ -787,6 +823,7 @@ export const PALETTE: { type: Exclude<NodeType, 'trigger'>; title: string; desc:
   { type: 'media', title: 'Imagem, vídeo, áudio ou PDF', desc: 'Da biblioteca de mídia' },
   { type: 'wait', title: 'Esperar', desc: 'Minutos, horas ou dias' },
   { type: 'question', title: 'Pergunta', desc: 'Guarda a resposta (e-mail, telefone…)' },
+  { type: 'ai_chat', title: 'Conversa com IA', desc: 'A IA conversa até o objetivo (OpenAI ou Claude)' },
   { type: 'condition', title: 'Condição', desc: 'Sim ou não: etiqueta, seguidor…' },
   { type: 'random', title: 'Sorteio (teste A/B)', desc: 'Divide as pessoas entre caminhos' },
   { type: 'action', title: 'Ações no CRM', desc: 'Etiqueta, lead, negócio, aviso' },

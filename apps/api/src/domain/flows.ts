@@ -139,6 +139,20 @@ const nodeSchema = z.discriminatedUnion('type', [
       timeoutHours: z.number().int().min(1).max(168).nullable().default(null),
     }),
   }),
+  // Conversa com IA: a IA da empresa conversa livremente com a pessoa, seguindo as instruções, até atingir o objetivo,
+  // a pessoa pedir alguém da equipe ou chegar no limite de respostas.
+  z.object({
+    id, type: z.literal('ai_chat'), position,
+    data: z.object({
+      // Primeira mensagem (vazia: a IA escreve a partir das instruções).
+      firstMessage: text(1000).default(''),
+      instructions: text(4000).default(''),
+      goal: text(300).default(''),
+      // Quantas respostas a IA manda no máximo; depois segue pela saída "Limite".
+      maxReplies: z.number().int().min(1).max(30).default(8),
+      timeoutHours: z.number().int().min(1).max(168).nullable().default(null),
+    }),
+  }),
   z.object({ id, type: z.literal('condition'), position, data: z.object({ match: z.enum(['all', 'any']).default('all'), rules: z.array(rule).max(10).default([]) }) }),
   // Sorteio (teste A/B): cada caminho tem um peso; a pessoa vai por um deles.
   z.object({ id, type: z.literal('random'), position, data: z.object({ weights: z.array(z.number().int().min(0).max(100)).min(2).max(5).default([50, 50]) }) }),
@@ -150,8 +164,9 @@ export type NodeType = FlowNode['type'];
 const edgeSchema = z.object({
   id: z.string().max(140),
   source: id,
-  // next; btn:<id>; yes; no; timeout; other (resposta que não é nenhuma opção); r:<n> (sorteio)
-  sourceHandle: z.string().regex(/^(next|yes|no|timeout|other|r:[0-9]|btn:[A-Za-z0-9_-]{1,64})$/).default('next'),
+  // next; btn:<id>; yes; no; timeout; other (resposta que não é nenhuma opção); r:<n> (sorteio);
+  // goal, human, limit (Conversa com IA: objetivo atingido, pediu a equipe, limite de respostas ou IA fora do ar)
+  sourceHandle: z.string().regex(/^(next|yes|no|timeout|other|goal|human|limit|r:[0-9]|btn:[A-Za-z0-9_-]{1,64})$/).default('next'),
   target: id,
 });
 export type FlowEdge = z.infer<typeof edgeSchema>;
@@ -182,7 +197,7 @@ export function triggerOf(g: FlowGraph): TriggerData {
 /** Problema num bloco: "error" impede publicar; "warning" só avisa. */
 export type FlowIssue = { nodeId: string | null; level: 'error' | 'warning'; message: string };
 
-const DM_NODES: readonly NodeType[] = ['text', 'media', 'question'];
+const DM_NODES: readonly NodeType[] = ['text', 'media', 'question', 'ai_chat'];
 /** Opções de um bloco no WhatsApp por QR code (o WhatsApp não mostra botões fora da API oficial). */
 export const QR_MAX_OPTIONS = 10;
 
@@ -273,6 +288,12 @@ export function flowIssues(g: FlowGraph, opts: { qr?: boolean } = {}): FlowIssue
           add(n.id, 'warning', 'Dê um nome à resposta (letras minúsculas, números e _).');
         }
         break;
+      case 'ai_chat':
+        if (!n.data.instructions.trim()) add(n.id, 'warning', 'Escreva as instruções: o que a IA deve saber e como conversar.');
+        if (!n.data.goal.trim()) add(n.id, 'warning', 'Diga qual é o objetivo da conversa (ex.: a pessoa aceitar uma ligação).');
+        if (!g.edges.some((e) => e.source === n.id && e.sourceHandle === 'goal')) add(n.id, 'warning', 'Ligue a saída "Objetivo atingido" ao próximo passo.');
+        if (!g.edges.some((e) => e.source === n.id && e.sourceHandle === 'human')) add(n.id, 'warning', 'Ligue a saída "Pediu alguém da equipe" (ex.: avisar a equipe).');
+        break;
       case 'condition':
         if (!n.data.rules.length) add(n.id, 'warning', 'Adicione pelo menos uma regra.');
         if (n.data.rules.some((r) => ('tagId' in r && !r.tagId) || ('key' in r && !r.key))) add(n.id, 'warning', 'Complete as regras.');
@@ -328,7 +349,7 @@ function closedWindowNodes(g: FlowGraph): Set<string> {
     for (const e of g.edges) {
       if (e.source !== cur) continue;
       // Clique em botão ou resposta à pergunta abre a conversa: o que vem depois está liberado.
-      if (e.sourceHandle.startsWith('btn:') || node?.type === 'question') continue;
+      if (e.sourceHandle.startsWith('btn:') || node?.type === 'question' || node?.type === 'ai_chat') continue;
       if (!seen.has(e.target)) { seen.add(e.target); stack.push(e.target); }
     }
   }

@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { judgeReply } from '../src/crm/flow-ai.js';
+import { chatOpening, chatTurn, judgeReply } from '../src/crm/flow-ai.js';
+import { extractJson } from '../src/infra/ai.js';
 import {
   channelOfTrigger, checkAnswer, flowIssues, graphSchema, keywordScore, nextNode, normalize, parsePayload, payloadFor, optionIntent, pickOption, pickWeighted, qrMessage, renderText, replyIntent, starterGraph, waitMinutes,
   type FlowGraph,
@@ -205,4 +206,98 @@ test('opções: sim e não do jeito que as pessoas escrevem; a IA decide o resto
   assert.deepEqual(await judgeReply(input, { baseUrl: base, key: 'sk-x' }), { option: null, other: false, reply: null }, 'opção que não existe');
   server.close();
   assert.equal(await judgeReply(input, { baseUrl: 'http://127.0.0.1:1', key: 'sk-x' }), null, 'IA fora do ar: segue sem ela');
+});
+
+test('Conversa com IA: bloco, saídas e avisos', () => {
+  const g = graphSchema.parse({
+    nodes: [
+      { id: 'trigger', type: 'trigger', data: { type: 'wa_keyword', keywords: ['oi'] } },
+      { id: 'ia', type: 'ai_chat', data: {} },
+      { id: 'ok', type: 'text', data: { text: 'Combinado!' } },
+    ],
+    edges: [
+      { id: 'e1', source: 'trigger', target: 'ia' },
+      { id: 'e2', source: 'ia', sourceHandle: 'goal', target: 'ok' },
+    ],
+  });
+  const ia = g.nodes.find((n) => n.id === 'ia')!;
+  assert.equal(ia.type, 'ai_chat');
+  if (ia.type === 'ai_chat') assert.deepEqual(ia.data, { firstMessage: '', instructions: '', goal: '', maxReplies: 8, timeoutHours: null });
+  assert.equal(nextNode(g, 'ia', 'goal')?.id, 'ok');
+  const msgs = flowIssues(g, { qr: true }).filter((i) => i.nodeId === 'ia').map((i) => i.message);
+  assert.ok(msgs.some((m) => /instruções/.test(m)));
+  assert.ok(msgs.some((m) => /objetivo/i.test(m)));
+  assert.ok(msgs.some((m) => /Pediu alguém da equipe/.test(m)));
+  assert.ok(!msgs.some((m) => /Objetivo atingido/.test(m)), 'a saída do objetivo já está ligada');
+  assert.equal(graphSchema.safeParse({ ...g, nodes: g.nodes.map((n) => n.id === 'ia' ? { ...n, data: { maxReplies: 31 } } : n) }).success, false, 'no máximo 30 respostas');
+  for (const h of ['goal', 'human', 'limit']) assert.ok(graphSchema.safeParse({ ...g, edges: [...g.edges, { id: `x${h}`, source: 'ia', sourceHandle: h, target: 'ok' }] }).success);
+  // Depois de uma conversa, a janela de 24 h está aberta (transmissão no WhatsApp oficial).
+  const b = graphSchema.parse({
+    nodes: [
+      { id: 'trigger', type: 'trigger', data: { type: 'wa_broadcast' } },
+      { id: 't', type: 'template', data: { templateId: '00000000-0000-4000-8000-000000000001', name: 'oi' } },
+      { id: 'ia', type: 'ai_chat', data: { instructions: 'x', goal: 'y' } },
+      { id: 'm', type: 'text', data: { text: 'ok' } },
+    ],
+    edges: [
+      { id: 'e1', source: 'trigger', target: 't' }, { id: 'e2', source: 't', target: 'ia' },
+      { id: 'e3', source: 'ia', sourceHandle: 'goal', target: 'm' },
+    ],
+  });
+  const bi = flowIssues(b);
+  assert.ok(bi.some((i) => i.nodeId === 'ia' && /24 h/.test(i.message)), 'a conversa não abre sem a pessoa responder o modelo');
+  assert.ok(!bi.some((i) => i.nodeId === 'm' && /24 h/.test(i.message)), 'depois da conversa com IA, a pessoa já respondeu');
+});
+
+test('IA da empresa: o mesmo pedido pela OpenAI ou pelo Claude', async () => {
+  assert.deepEqual(extractJson('Claro! ```json\n{"a": 1}\n```'), { a: 1 });
+  assert.equal(extractJson('sem json'), null);
+  let reply: unknown = { status: 'continuar', resposta: 'Legal! E qual valor você pensa?', resumo: 'Quer um imóvel.' };
+  const seen: { path: string; headers: Record<string, unknown>; body: Record<string, unknown> }[] = [];
+  const server = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; });
+    req.on('end', () => {
+      const body = JSON.parse(raw) as Record<string, unknown>;
+      seen.push({ path: req.url ?? '', headers: req.headers, body });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      const content = typeof reply === 'string' ? reply : JSON.stringify(reply);
+      if (req.url === '/v1/messages') res.end(JSON.stringify({ content: [{ type: 'text', text: `Aqui está:\n${content}` }] }));
+      else res.end(JSON.stringify({ choices: [{ message: { content } }] }));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  const setup = { instructions: 'Você é a Ana, da Servocar.', goal: 'aceitar uma ligação', name: 'Maria' };
+  const turns = [{ from: 'empresa' as const, text: 'Oi, Maria! Posso te ajudar?' }, { from: 'pessoa' as const, text: 'quero um apê' }];
+
+  const claude = { provider: 'anthropic' as const, baseUrl: base, key: 'sk-ant-x', model: 'claude-haiku-5-5' };
+  assert.deepEqual(await chatTurn(setup, turns, claude), { status: 'continue', reply: 'Legal! E qual valor você pensa?', summary: 'Quer um imóvel.' });
+  const c = seen.at(-1)!;
+  assert.equal(c.path, '/v1/messages');
+  assert.equal(c.headers['x-api-key'], 'sk-ant-x');
+  assert.equal(c.headers['anthropic-version'], '2023-06-01');
+  assert.equal(c.body.model, 'claude-haiku-5-5');
+  assert.match(String(c.body.system), /Você é a Ana, da Servocar\./);
+  assert.match(String(c.body.system), /Objetivo da conversa: aceitar uma ligação/);
+  assert.match(String((c.body.messages as { content: string }[])[0]!.content), /Empresa: Oi, Maria! Posso te ajudar\?\nPessoa: quero um apê/);
+
+  reply = { status: 'objetivo', resposta: 'Perfeito, já te ligo!', resumo: 'Aceitou a ligação.' };
+  const openai = { baseUrl: base, key: 'sk-x' };
+  assert.deepEqual(await chatTurn(setup, turns, openai), { status: 'goal', reply: 'Perfeito, já te ligo!', summary: 'Aceitou a ligação.' });
+  assert.equal(seen.at(-1)!.path, '/v1/chat/completions');
+  assert.equal(seen.at(-1)!.headers.authorization, 'Bearer sk-x');
+  reply = { status: 'humano', resposta: null, resumo: null };
+  assert.deepEqual(await chatTurn(setup, turns, claude), { status: 'human', reply: null, summary: null });
+  reply = { status: 'continuar', resposta: null };
+  assert.equal(await chatTurn(setup, turns, claude), null, 'continuar sem mensagem não serve');
+  reply = 'não sei';
+  assert.equal(await chatTurn(setup, turns, claude), null, 'fora do formato');
+  reply = { resposta: 'Oi, Maria! Tudo bem? Vi seu interesse no consórcio 😊' };
+  assert.equal(await chatOpening(setup, claude), 'Oi, Maria! Tudo bem? Vi seu interesse no consórcio 😊');
+  // A escolha da opção também funciona pelo Claude.
+  reply = { tipo: 'opcao', opcao: 1, resposta: null };
+  assert.deepEqual(await judgeReply({ message: 'Quer?', options: ['Sim', 'Não'], reply: 'ss' }, claude), { option: 0, other: false, reply: null });
+  server.close();
+  assert.equal(await chatTurn(setup, turns, { ...claude, baseUrl: 'http://127.0.0.1:1' }), null, 'IA fora do ar');
 });

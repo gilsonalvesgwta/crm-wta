@@ -13,7 +13,7 @@ import { QrCtx } from './flow-canvas';
 type Msg =
   | { from: 'them' | 'me'; text: string; buttons?: { id: string; title: string; url?: string | null }[]; public?: boolean }
   | { from: 'note'; text: string };
-type Wait = { kind: 'click' | 'reply' | 'cond' | 'option'; nodeId: string } | null;
+type Wait = { kind: 'click' | 'reply' | 'cond' | 'option' | 'ai'; nodeId: string } | null;
 
 const START_LABEL: Record<string, string> = {
   comment: 'Comentário da pessoa', live_comment: 'Comentário na live', dm_keyword: 'Mensagem no direct',
@@ -98,6 +98,11 @@ export function Simulator({ open, graph, onClose, channel = 'instagram' }: { ope
           out.push({ from: 'me', text: r(node.data.text) });
           tries.current = 0;
           setWait({ kind: 'reply', nodeId: node.id });
+          return out;
+        case 'ai_chat':
+          out.push({ from: 'me', text: node.data.firstMessage.trim() ? r(node.data.firstMessage) : '🤖 (a IA escreve a primeira mensagem)' });
+          out.push({ from: 'note', text: 'Conversa com IA: na prévia a IA não responde. Escolha como a conversa terminou.' });
+          setWait({ kind: 'ai', nodeId: node.id });
           return out;
         case 'random': {
           const w = node.data.weights;
@@ -189,6 +194,7 @@ export function Simulator({ open, graph, onClose, channel = 'instagram' }: { ope
   }
 
   const choose = (yes: boolean) => wait && setMsgs((m) => run(next(wait.nodeId, yes ? 'yes' : 'no'), [...m, { from: 'note', text: yes ? 'Caminho “Sim”' : 'Caminho “Não”' }]));
+  const aiEnd = (handle: string, label: string) => wait && setMsgs((m) => run(next(wait.nodeId, handle), [...m, { from: 'note', text: label }]));
   const timeout = () => wait && setMsgs((m) => run(next(wait.nodeId, 'timeout'), [...m, { from: 'note', text: 'A pessoa não respondeu no prazo.' }]));
 
   return (
@@ -216,7 +222,14 @@ export function Simulator({ open, graph, onClose, channel = 'instagram' }: { ope
           {wait?.kind === 'cond' ? (
             <div className="flex justify-center gap-2"><Button variant="secondary" onClick={() => choose(true)}>Sim</Button><Button variant="secondary" onClick={() => choose(false)}>Não</Button></div>
           ) : null}
-          {wait?.kind === 'reply' || wait?.kind === 'option' || wait?.kind === 'click' ? <button type="button" onClick={timeout} className="mx-auto text-xs text-muted underline">Simular que não respondeu</button> : null}
+          {wait?.kind === 'ai' ? (
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="secondary" onClick={() => aiEnd('goal', 'Objetivo atingido')}>Objetivo atingido</Button>
+              <Button variant="secondary" onClick={() => aiEnd('human', 'Pediu alguém da equipe')}>Pediu a equipe</Button>
+              <Button variant="secondary" onClick={() => aiEnd('limit', 'Limite de respostas')}>Limite</Button>
+            </div>
+          ) : null}
+          {wait?.kind === 'reply' || wait?.kind === 'option' || wait?.kind === 'click' || wait?.kind === 'ai' ? <button type="button" onClick={timeout} className="mx-auto text-xs text-muted underline">Simular que não respondeu</button> : null}
           <div ref={end} />
         </div>
         {!started || wait?.kind === 'reply' || wait?.kind === 'option' ? (

@@ -147,6 +147,8 @@ begin
   insert into kpi_settings (tenant_id, lead_tag_ids) values (p_tenant, array[t.id(p_tenant, 14)]);
   -- Transcrição das notas de áudio no próprio servidor.
   insert into transcription_settings (tenant_id, provider, updated_by) values (p_tenant, 'local', p_member);
+  -- IA da empresa nos fluxos: OpenAI (padrão).
+  insert into ai_settings (tenant_id, provider, updated_by) values (p_tenant, 'openai', p_member);
   -- Operadora de voz (campanhas de ligação).
   insert into voice_providers (tenant_id, name, provider, config, created_by) values (p_tenant, 'Central', 'sip', '{"ariUrl": "https://pbx.test"}', p_member);
   -- Pós-venda: configuração e a situação de um negócio.
