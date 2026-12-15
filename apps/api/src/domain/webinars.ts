@@ -57,6 +57,9 @@ const room = filled(z.object({
   badgeText: text(30).default('Transmissão agora'),
   replayBadgeText: text(30).default('Replay'),
   showViewers: z.boolean().default(true),
+  // real: pessoas na sessão agora; live: o público do evento ao vivo original, minuto a minuto ("no ao vivo").
+  viewerMode: z.enum(['real', 'live']).default('real'),
+  liveAudience: z.array(z.object({ at: z.number().int().min(0).max(36_000), viewers: z.number().int().min(0).max(10_000_000) })).max(1000).default([]),
   layout: z.enum(['classic', 'meet', 'live']).default('classic'),
   language: z.enum(['pt', 'en', 'es']).default('pt'),
   primary: color.default('#FF6600'),
@@ -86,6 +89,12 @@ const scheduledMessage = z.object({
   pinned: z.boolean().default(false),
 });
 
+const liveComment = z.object({
+  at: z.number().int().min(0).max(36_000),
+  author: z.string().trim().min(1).max(80),
+  text: z.string().trim().min(1).max(500),
+});
+
 const chat = filled(z.object({
   enabled: z.boolean().default(true),
   // Desligado: o chat só mostra as mensagens ("Comentários desativados").
@@ -93,6 +102,8 @@ const chat = filled(z.object({
   // Comentários reais de sessões anteriores, aprovados pela equipe, voltam no mesmo ponto do vídeo.
   replayComments: z.boolean().default(true),
   messages: z.array(scheduledMessage).max(400).default([]),
+  // Comentários reais do evento ao vivo (chat do YouTube), no instante em que foram escritos.
+  liveComments: z.array(liveComment).max(6000).default([]),
 }));
 
 const variant = z.object({
@@ -290,6 +301,20 @@ export function publicView(c: WebinarConfig, variantKey: string) {
     replay: { enabled: c.replay.enabled, hours: c.replay.hours },
     schedule: { mode: c.schedule.mode, timezone: c.schedule.timezone },
   };
+}
+
+/** Público do evento ao vivo no segundo X (interpolado entre os pontos informados). */
+export function liveAudienceAt(points: { at: number; viewers: number }[], second: number): number | null {
+  if (!points.length) return null;
+  const p = [...points].sort((a, b) => a.at - b.at);
+  if (second <= p[0]!.at) return p[0]!.viewers;
+  for (let i = 1; i < p.length; i++) {
+    if (second <= p[i]!.at) {
+      const a = p[i - 1]!, b = p[i]!;
+      return Math.round(a.viewers + ((b.viewers - a.viewers) * (second - a.at)) / Math.max(1, b.at - a.at));
+    }
+  }
+  return p[p.length - 1]!.viewers;
 }
 
 /** Primeiro nome (para avisos de compra e o chat). */

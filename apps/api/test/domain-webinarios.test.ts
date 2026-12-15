@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fixedSessions, offerFor, pickVariant, publicView, roomPhase, sessionFor, webinarConfig, webinarIssues, youtubeId, zoned } from '../src/domain/webinars.js';
+import { liveAudienceAt, fixedSessions, offerFor, pickVariant, publicView, roomPhase, sessionFor, webinarConfig, webinarIssues, youtubeId, zoned } from '../src/domain/webinars.js';
 
 test('link do YouTube vira o código do vídeo', () => {
   for (const u of ['https://youtu.be/dQw4w9WgXcQ', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10', 'https://youtube.com/live/dQw4w9WgXcQ', 'dQw4w9WgXcQ']) {
@@ -73,4 +73,12 @@ test('teste A/B: sorteio entre as variantes ativas e o que fica vazio vem da ofe
   const view = publicView(c, 'B');
   assert.equal(view.offer.price, 'R$ 797');
   assert.ok(!JSON.stringify(view).includes('crm'), 'o navegador não recebe o CRM');
+});
+
+test('público do ao vivo minuto a minuto', () => {
+  const p = [{ at: 600, viewers: 1000 }, { at: 0, viewers: 100 }];
+  assert.equal(liveAudienceAt(p, 0), 100);
+  assert.equal(liveAudienceAt(p, 300), 550);
+  assert.equal(liveAudienceAt(p, 5000), 1000);
+  assert.equal(liveAudienceAt([], 10), null);
 });

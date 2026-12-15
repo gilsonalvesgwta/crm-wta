@@ -6,7 +6,7 @@ import { ApiError, api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { dateTime } from '@/lib/admin-types';
 import {
-  STATUS_LABEL, brl, clock, parseClock, type Metrics, type OfferVariant, type ScheduledMessage, type Webinar, type WebinarConfig,
+  STATUS_LABEL, brl, clock, parseAudience, parseClock, parseLiveChat, type Metrics, type OfferVariant, type ScheduledMessage, type Webinar, type WebinarConfig,
 } from '@/lib/webinars';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
@@ -328,7 +328,87 @@ function RoomSection({ c, up }: { c: WebinarConfig; up: Up }) {
           <input type="color" value={r.background} onChange={(e) => up('room', { background: e.target.value })} className="h-11 w-full rounded-[6px] border border-line-strong" />
         </label>
         <Field label="Logo (opcional)" value={r.logo} placeholder="https://…" onChange={(e) => up('room', { logo: e.target.value })} />
-        <Check label="Mostrar quantas pessoas estão na sala" hint="Só pessoas de verdade, na mesma sessão." checked={r.showViewers} onChange={(v) => up('room', { showViewers: v })} />
+        <Check label="Mostrar o número de pessoas" checked={r.showViewers} onChange={(v) => up('room', { showViewers: v })} />
+      </div>
+      {r.showViewers ? <AudienceBox c={c} up={up} /> : null}
+    </Panel>
+  );
+}
+
+function AudienceBox({ c, up }: { c: WebinarConfig; up: Up }) {
+  const r = c.room;
+  const [text, setText] = useState(r.liveAudience.map((p) => `${clock(p.at)} | ${p.viewers}`).join('\n'));
+  return (
+    <div className="flex flex-col gap-3 border-t border-line p-5">
+      <Select label="Número de pessoas mostrado" value={r.viewerMode} onChange={(e) => up('room', { viewerMode: e.target.value as 'real' | 'live' })}>
+        <option value="real">Pessoas na sessão agora (contagem real)</option>
+        <option value="live">Público do evento ao vivo original, minuto a minuto (“no ao vivo”)</option>
+      </Select>
+      {r.viewerMode === 'live' ? (
+        <>
+          <Textarea label="Público do ao vivo (uma linha por momento: tempo | pessoas)" rows={6} value={text}
+            placeholder={'0:00 | 120\n10:00 | 980\n45:00 | 1465\n1:20:00 | 1310'}
+            onChange={(e) => { setText(e.target.value); up('room', { liveAudience: parseAudience(e.target.value) }); }} />
+          <p className="text-[13px] text-muted">
+            Use os números do YouTube Studio (Análise › Espectadores simultâneos) do seu evento ao vivo. Entre os pontos, o número muda aos poucos.
+            Na sala aparece com o texto “no ao vivo” (ex.: “👁 1.465 no ao vivo”), porque é o público do evento original. {r.liveAudience.length} ponto(s) lido(s).
+          </p>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function LiveCommentsBox({ c, up }: { c: WebinarConfig; up: Up }) {
+  const list = c.chat.liveComments;
+  const [raw, setRaw] = useState('');
+  const [shift, setShift] = useState('0');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  function add(text: string, replace: boolean) {
+    const sh = parseClock(shift.replace(/^-/, '')) ?? 0;
+    const r = parseLiveChat(text, shift.trim().startsWith('-') ? -sh : sh);
+    if (!r.items.length) { setMsg(`Não encontrei comentários com tempo nesse conteúdo${r.skipped ? ` (${r.skipped} linha(s) ignorada(s))` : ''}.`); return; }
+    const next = (replace ? r.items : [...list, ...r.items]).sort((a, b) => a.at - b.at).slice(0, 6000);
+    up('chat', { liveComments: next });
+    setRaw('');
+    setMsg(`${r.items.length} comentário(s) importado(s)${r.skipped ? `, ${r.skipped} ignorado(s) (sem tempo, sem texto ou antes do início)` : ''}. Clique em Salvar.`);
+  }
+  const shown = showAll ? list : list.slice(0, 50);
+  return (
+    <Panel title="Comentários do evento ao vivo" description="Os comentários reais do chat do seu ao vivo no YouTube, cada um no instante exato em que foi escrito. Aparecem no chat da sala no mesmo momento do vídeo.">
+      <div className="flex flex-col gap-3 p-5">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px]">
+          <label className="flex flex-col gap-1.5 text-[13px] font-medium">Arquivo do chat (.json, .csv ou .txt)
+            <input type="file" accept=".json,.jsonl,.csv,.txt,application/json,text/csv,text/plain" className="text-sm"
+              onChange={async (e) => { const f = e.target.files?.[0]; if (f) add(await f.text(), false); e.target.value = ''; }} />
+          </label>
+          <Field label="Ajuste de tempo" value={shift} onChange={(e) => setShift(e.target.value)} placeholder="0"
+            hint="Ex.: -2:30 se o vídeo gravado começa 2min30 depois do início do ao vivo." />
+        </div>
+        <Textarea label="Ou cole aqui (uma linha por comentário: tempo | nome | mensagem)" rows={5} value={raw} onChange={(e) => setRaw(e.target.value)}
+          placeholder={'0:45 | Fernanda | pensei nisso justamente hoje cedo 😮\n1:02 | Bruno | bons pensamentos pra quem tá aqui\n12:30 | Marcela | tudo bem'} />
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" disabled={!raw.trim()} onClick={() => add(raw, false)}>Adicionar</Button>
+          {list.length ? <Button variant="ghost" onClick={() => { if (confirm(`Apagar os ${list.length} comentários importados?`)) up('chat', { liveComments: [] }); }}><Trash2 size={16} aria-hidden />Apagar todos</Button> : null}
+        </div>
+        {msg ? <Alert tone="info">{msg}</Alert> : null}
+        <p className="text-[13px] text-muted">
+          Aceita o <b>live_chat.json do yt-dlp</b> (yt-dlp --write-subs --sub-langs live_chat LINK), o JSON do chat-downloader, uma planilha CSV (tempo, nome, mensagem) ou o texto colado.
+          {list.length ? ` ${list.length} comentário(s) importado(s), de ${clock(list[0]!.at)} a ${clock(list.at(-1)!.at)}.` : ''}
+        </p>
+        {list.length ? (
+          <ul className="max-h-80 overflow-y-auto rounded-[8px] border border-line text-sm">
+            {shown.map((m, i) => (
+              <li key={i} className="flex items-start gap-3 border-b border-line px-3 py-1.5 last:border-0">
+                <span className="w-16 shrink-0 tabular-nums text-muted">{clock(m.at)}</span>
+                <span className="min-w-0 flex-1"><b className="text-muted">{m.author}</b> {m.text}</span>
+                <button type="button" aria-label="Tirar comentário" className="text-muted hover:text-bad" onClick={() => up('chat', { liveComments: list.filter((x) => x !== m) })}>×</button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {list.length > 50 && !showAll ? <Button variant="ghost" className="w-fit" onClick={() => setShowAll(true)}>Ver todos ({list.length})</Button> : null}
       </div>
     </Panel>
   );
@@ -362,6 +442,7 @@ function ChatSection({ c, up }: { c: WebinarConfig; up: Up }) {
             checked={ch.replayComments} onChange={(v) => up('chat', { replayComments: v })} />
         </div>
       </Panel>
+      <LiveCommentsBox c={c} up={up} />
       <Panel title="Mensagens programadas" description="Mensagens suas ou da equipe que aparecem no chat em um minuto exato do vídeo (ex.: “Bônus liberado!”). Assinadas por quem você escolher.">
         <div className="flex flex-col gap-3 p-5">
           {sorted.length ? (

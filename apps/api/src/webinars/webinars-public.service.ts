@@ -8,7 +8,7 @@ import { reachOf, timeline } from '../crm/sql.js';
 import { actorForMembership } from '../crm/system-actor.js';
 import { normalizeEmail, normalizePhone } from '../domain/contact-data.js';
 import {
-  firstName, offerFor, pickVariant, publicView, readConfig, roomPhase, sessionFor, fixedSessions, type WebinarConfig,
+  firstName, liveAudienceAt, offerFor, pickVariant, publicView, readConfig, roomPhase, sessionFor, fixedSessions, type WebinarConfig,
 } from '../domain/webinars.js';
 import { Problem } from '../http/problem.js';
 import { aiJson } from '../infra/ai.js';
@@ -223,6 +223,12 @@ export class WebinarsPublicService {
       name: firstName(reg.name), offer: { ...offer, url: undefined, clicked: !!reg.offer_clicked_at },
       chat: out.chat.map((m) => ({ id: m.id, kind: m.kind, author: m.kind === 'team' ? m.author_name : firstName(m.author_name), text: m.text, at: m.created_at, mine: m.mine })),
       replayed: out.replayed.map((m) => ({ id: m.id, author: firstName(m.author_name), text: m.text, second: m.video_second })),
+      // Comentários do evento ao vivo original, no mesmo instante.
+      live: c.chat.enabled && (ph.phase === 'live' || ph.phase === 'replay') && position > replayFrom
+        ? c.chat.liveComments.map((m, i) => ({ id: `l${i}`, author: m.author, text: m.text, second: m.at }))
+          .filter((m) => m.second > replayFrom && m.second <= position).slice(-200)
+        : [],
+      liveViewers: c.room.showViewers && c.room.viewerMode === 'live' && (ph.phase === 'live' || ph.phase === 'replay') ? liveAudienceAt(c.room.liveAudience, position) : null,
       support: out.support.map((m) => ({ id: m.id, from: m.kind === 'support_in' ? 'me' : 'team', author: m.author_name, text: m.text, at: m.created_at })),
       purchases: out.purchases.map((p) => ({ id: p.id, name: firstName(p.name), at: p.purchased_at })),
       replayUntil: c.replay.enabled ? new Date(new Date(reg.session_at).getTime() + (c.video.durationSeconds + c.replay.hours * 3600) * 1000).toISOString() : null,

@@ -13,7 +13,7 @@
       startsIn: 'A aula começa em', starting: 'Começando…', ended: 'Esta sessão terminou.', replayOver: 'O replay não está mais disponível.',
       sound: 'Clique para ativar o som', chat: 'Chat', support: 'Suporte', send: 'Enviar', write: 'Escreva sua mensagem…',
       disabled: 'Comentários desativados…', supportHello: 'Tem alguma dúvida? Escreva aqui: só a nossa equipe vê.', you: 'Você', team: 'equipe',
-      previous: 'turma anterior', watching: 'assistindo', offerEnds: 'A condição termina em', bought: 'acabou de garantir a vaga!',
+      previous: 'turma anterior', watching: 'assistindo', atLive: 'no ao vivo', offerEnds: 'A condição termina em', bought: 'acabou de garantir a vaga!',
       play: 'Continuar', pause: 'Pausar', wait: 'Aguarde…', error: 'Não foi possível enviar. Tente de novo.', sessionOn: 'Sua sessão:',
       notYet: 'O chat abre quando a aula começar.', thanks: 'Recebemos sua mensagem. Já te respondemos por aqui.', required: 'Preencha este campo.'
     },
@@ -23,7 +23,7 @@
       startsIn: 'Class starts in', starting: 'Starting…', ended: 'This session has ended.', replayOver: 'The replay is no longer available.',
       sound: 'Click to turn on the sound', chat: 'Chat', support: 'Support', send: 'Send', write: 'Write your message…',
       disabled: 'Comments are off…', supportHello: 'Any questions? Write here: only our team sees it.', you: 'You', team: 'team',
-      previous: 'previous class', watching: 'watching', offerEnds: 'This offer ends in', bought: 'just got in!',
+      previous: 'previous class', watching: 'watching', atLive: 'at the live', offerEnds: 'This offer ends in', bought: 'just got in!',
       play: 'Resume', pause: 'Pause', wait: 'Please wait…', error: 'Could not send. Try again.', sessionOn: 'Your session:',
       notYet: 'The chat opens when the class starts.', thanks: 'We got your message and will reply here.', required: 'Fill in this field.'
     },
@@ -33,7 +33,7 @@
       startsIn: 'La clase empieza en', starting: 'Empezando…', ended: 'Esta sesión terminó.', replayOver: 'La repetición ya no está disponible.',
       sound: 'Haz clic para activar el sonido', chat: 'Chat', support: 'Soporte', send: 'Enviar', write: 'Escribe tu mensaje…',
       disabled: 'Comentarios desactivados…', supportHello: '¿Tienes dudas? Escribe aquí: solo nuestro equipo lo ve.', you: 'Tú', team: 'equipo',
-      previous: 'grupo anterior', watching: 'viendo', offerEnds: 'La oferta termina en', bought: '¡acaba de asegurar su lugar!',
+      previous: 'grupo anterior', watching: 'viendo', atLive: 'en el directo', offerEnds: 'La oferta termina en', bought: '¡acaba de asegurar su lugar!',
       play: 'Continuar', pause: 'Pausar', wait: 'Espera…', error: 'No se pudo enviar. Inténtalo de nuevo.', sessionOn: 'Tu sesión:',
       notYet: 'El chat se abre cuando empiece la clase.', thanks: 'Recibimos tu mensaje. Te respondemos aquí.', required: 'Completa este campo.'
     }
@@ -383,7 +383,8 @@
     function apply(st) {
       var prevPhase = S.phase;
       S.phase = st.phase;
-      if (st.viewers != null && V.room.showViewers) { viewers.hidden = false; viewers.textContent = '👁 ' + st.viewers.toLocaleString(LOCALE); viewers.title = st.viewers + ' ' + L.watching; }
+      if (st.liveViewers != null) { viewers.hidden = false; viewers.textContent = '👁 ' + st.liveViewers.toLocaleString(LOCALE) + ' ' + L.atLive; viewers.title = st.liveViewers + ' ' + L.atLive; }
+      else if (st.viewers != null && V.room.showViewers) { viewers.hidden = false; viewers.textContent = '👁 ' + st.viewers.toLocaleString(LOCALE); viewers.title = st.viewers + ' ' + L.watching; }
       else viewers.hidden = true;
       if (st.phase === 'waiting') { showWaiting(st.startsIn, st.sessionAt); }
       else if (st.phase === 'ended') { showEnded(L.replayOver); }
@@ -407,6 +408,7 @@
       if (st.phase === 'replay') try { localStorage.setItem(KEY + ':pos', String(Math.floor(pos))); } catch (e) { /* sem armazenamento */ }
       (st.chat || []).forEach(function (m) { addMsg(chatList, { id: m.id, author: m.mine ? L.you : m.author, text: m.text }, m.kind === 'team' ? 'team' : m.mine ? 'mine' : ''); S.since = m.at; });
       (st.replayed || []).forEach(function (m) { addMsg(chatList, { id: m.id, author: m.author, text: m.text }, 'previous'); });
+      (st.live || []).forEach(function (m) { addMsg(chatList, { id: m.id, author: m.author, text: m.text }, ''); });
       if (st.phase === 'live' || st.phase === 'replay') { S.replayFrom = Math.max(S.replayFrom, Math.floor(pos)); scheduledUpTo(pos, firstState); }
       (st.support || []).forEach(function (m) { if (m.from === 'team') addMsg(supList, { id: m.id, author: m.author, text: m.text }, 'team'); else S.shown[m.id] = 1; S.supportSince = m.at; });
       (st.purchases || []).forEach(function (p) { if (S.purchases[p.id]) return; S.purchases[p.id] = 1; if (!firstState) toast('🎉 ' + p.name + ' ' + L.bought); });

@@ -111,8 +111,8 @@ describe('Webinários', () => {
       config: {
         video: { provider: 'youtube', youtube: 'https://youtu.be/dQw4w9WgXcQ', durationSeconds: 3600 },
         schedule: { mode: 'on_click' },
-        room: { title: 'Aula: imóvel sem juros', badgeText: 'Transmissão agora', presenter: 'Rhus' },
-        chat: { messages: [{ id: 'm1', at: 0, author: 'Rhus', text: 'Sejam bem-vindos!', pinned: true }] },
+        room: { title: 'Aula: imóvel sem juros', badgeText: 'Transmissão agora', presenter: 'Rhus', viewerMode: 'live', liveAudience: [{ at: 0, viewers: 120 }, { at: 600, viewers: 980 }] },
+        chat: { messages: [{ id: 'm1', at: 0, author: 'Rhus', text: 'Sejam bem-vindos!', pinned: true }], liveComments: [{ at: 0, author: 'Fernanda', text: 'pensei nisso hoje cedo' }, { at: 900, author: 'Bruno', text: 'depois' }] },
         offer: { enabled: true, showAt: 0, title: 'Mentoria', price: 'R$ 997', url: 'https://payfast.greenn.com.br/abc?a=1', variants: [{ key: 'A' }, { key: 'B', price: 'R$ 797' }] },
         support: { enabled: true, ai: true, instructions: 'Acesso por 1 ano. Garantia de 7 dias.' },
         crm: { tags: { registered: [tagReg], attended: [tagIn], missed: [tagMissed] } },
@@ -163,7 +163,10 @@ describe('Webinários', () => {
     assert.equal(s.status, 200, JSON.stringify(s.body));
     assert.equal(s.body.phase, 'live', 'na hora do clique: começa na entrada');
     assert.ok(s.body.position >= 0 && s.body.position < 5);
-    assert.equal(s.body.viewers, 1, 'só pessoas de verdade');
+    assert.equal(s.body.viewers, 1, 'pessoas de verdade na sessão');
+    assert.equal(s.body.liveViewers, 120, 'público do ao vivo original no início');
+    assert.deepEqual(s.body.live.map((m: { author: string; text: string }) => [m.author, m.text]), [['Fernanda', 'pensei nisso hoje cedo']], 'comentários do ao vivo até o ponto da sessão');
+    assert.ok(!String((await visitor('GET', `/w/${slug}/sala`)).body).includes('pensei nisso'), 'os comentários vêm pela sala, não no HTML');
     assert.equal(s.body.offer.price, s.body.variant === 'B' ? 'R$ 797' : 'R$ 997', 'a oferta da variante');
     assert.equal(s.body.offer.url, undefined, 'o link do checkout só no clique');
     await settle(reg.id, 'attended');
