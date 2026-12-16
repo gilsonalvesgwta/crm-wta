@@ -12,6 +12,11 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Conversas separadas por número (16 dez 2026)
+
+- Na conversa, quando o contato falou por mais de um número (WhatsApp por QR, oficial, coexistência…), aparecem abas por número (e "Número removido" para conexões excluídas) e "Todos". Abre no número por onde a pessoa escreveu por último (ou no escolhido no filtro da lista).
+- Na aba de um número, a resposta sai por ele ("Respondendo por …", sem escolher). Em "Todos", o número vem do último contato da pessoa e, se alguém escolher outro, aparece o aviso "escreveu por último para X" com o botão "Usar X". Número desconectado: histórico para consulta e aviso para escolher outro.
+
 ### Webinários automáticos (16 dez 2026)
 
 - Menu **Webinários**: link exclusivo por webinário (`forms.wtatech.com.br/w/{link}`), página de inscrição (título, promessa, tópicos, imagem, nome/e-mail/WhatsApp, escolha da sessão) e sala.

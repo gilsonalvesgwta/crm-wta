@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { AlertCircle, AtSign, RefreshCw, CalendarClock, Check, CheckCheck, Clock, Download, FileText, Mail, MessageCircle, MessageSquareText, Paperclip, Play, Send, X } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { fileSize, fmtDateTime, phone } from '@/lib/crm';
@@ -162,9 +162,11 @@ function Bubble({ m, extra }: { m: Message; extra?: ReactNode }) {
  * envio. Dentro de uma conversa, mostra e envia só pelo canal dela.
  * Atualiza sozinho a cada poucos segundos. Digite "/" para as respostas prontas.
  */
-export function MessageThread({ contactId, contactName, conversation, target, canSend, onActivity, height = 'h-[520px]' }: {
+export function MessageThread({ contactId, contactName, conversation, target, canSend, onActivity, height = 'h-[520px]', preferAccountId }: {
   contactId: string; contactName?: string; conversation?: { id: string; channel: Channel };
   target: Target; canSend: boolean; onActivity?: () => void; height?: string;
+  /** Número escolhido no filtro da lista de conversas: abre direto nele. */
+  preferAccountId?: string;
 }) {
   const { me, can } = useSession();
   const [scheduling, setScheduling] = useState(false);
@@ -182,6 +184,8 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
   useEffect(() => { void loadContact(); }, [loadContact]);
   const [accounts, setAccounts] = useState<SendAccount[] | null>(null);
   const [accountId, setAccountId] = useState('');
+  // Número (conexão) mostrado: cada número com a sua conversa, sem misturar. 'all': todos juntos; 'removed': números que saíram.
+  const [lane, setLane] = useState<string | null>(null);
   const [to, setTo] = useState('');
   const [subject, setSubject] = useState('');
   // Rascunho deixado por outra tela (ex.: Pós-venda) para esta conversa.
@@ -260,6 +264,7 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
   useEffect(() => { void sync(false); }, [sync]);
 
   const [preview, setPreview] = useState(false);
+  const [fallbackId, setFallbackId] = useState('');
   const only = conversation?.channel;
   useEffect(() => {
     if (!canSend) return;
@@ -268,7 +273,7 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
       setAccounts(usable);
       const preferred = usable.find((a) => a.kind === 'whatsapp_evolution' && target.phones.length) ?? usable.find((a) => a.kind === 'whatsapp_cloud' && target.phones.length)
         ?? usable.find((a) => a.kind === 'email_smtp' && target.emails.length) ?? usable[0];
-      if (preferred) setAccountId((cur) => cur || preferred.id);
+      if (preferred) setFallbackId(preferred.id);
     }).catch(() => setAccounts([]));
   }, [canSend, only, target.phones.length, target.emails.length]);
 
@@ -284,6 +289,45 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
       list.current?.scrollTo({ top: list.current.scrollHeight });
     }
   }, [items]);
+
+  // Números que aparecem nesta conversa (na ordem da última mensagem), e o último por onde a pessoa escreveu.
+  const laneOf = (m: Message) => (m.account ? m.account.id : 'removed');
+  const lanes = useMemo(() => {
+    const out = new Map<string, { id: string; name: string; address: string | null; last: string }>();
+    for (const m of items ?? []) {
+      if (m.channel !== (conversation?.channel ?? m.channel)) continue;
+      const id = laneOf(m);
+      out.set(id, { id, name: m.account?.name ?? 'Número removido', address: m.account?.address ?? null, last: m.createdAt });
+    }
+    return [...out.values()].sort((a, b) => b.last.localeCompare(a.last));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, conversation?.channel]);
+  const lastIn = useMemo(() => [...(items ?? [])].reverse().find((m) => m.direction === 'in') ?? null, [items]);
+  const sendable = (id: string | null | undefined) => !!id && !!accounts?.some((a) => a.id === id);
+  // Ao abrir: o número escolhido no filtro, ou aquele por onde a pessoa escreveu por último.
+  useEffect(() => {
+    if (lane !== null || !items || accounts === null) return;
+    if (preferAccountId && lanes.some((l) => l.id === preferAccountId)) { setLane(preferAccountId); return; }
+    const pick = lastIn ? laneOf(lastIn) : lanes[0]?.id;
+    setLane(lanes.length > 1 && pick ? pick : 'all');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lane, items, accounts, lanes, lastIn, preferAccountId]);
+  useEffect(() => { setLane(null); }, [contactId, conversation?.id]);
+  // Respondendo: pelo número da aba; em "Todos", pelo último número da pessoa (se ainda conectado).
+  useEffect(() => {
+    if (accounts === null || lane === null) return;
+    const want = lane !== 'all' && lane !== 'removed' && sendable(lane) ? lane
+      : sendable(lastIn?.account?.id) ? lastIn!.account!.id
+      : sendable(lanes.find((l) => sendable(l.id))?.id) ? lanes.find((l) => sendable(l.id))!.id
+      : fallbackId;
+    setAccountId((cur) => (lane !== 'all' || !cur || !sendable(cur) ? want : cur));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lane, accounts, lastIn?.account?.id, fallbackId]);
+  const shown = !items || lane === null || lane === 'all' || lanes.length < 2 ? items : items.filter((m) => laneOf(m) === lane);
+  const laneLocked = lane !== null && lane !== 'all' && lane !== 'removed' && sendable(lane) && lanes.length > 1;
+  const laneGone = lane !== null && lane !== 'all' && !sendable(lane) && lanes.length > 1;
+  // A pessoa escreveu por último para outro número (ainda conectado): avisa antes de mandar pelo número errado.
+  const mismatch = !!accountId && !!lastIn?.account && sendable(lastIn.account.id) && lastIn.account.id !== accountId ? lastIn.account : null;
 
   const account = accounts?.find((a) => a.id === accountId);
   const isEmail = account?.kind === 'email_smtp';
@@ -377,10 +421,23 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
           </button>
         </div>
       ) : null}
+      {lanes.length > 1 ? (
+        <div role="tablist" aria-label="Número da conversa" className="flex gap-1 overflow-x-auto border-b border-line bg-surface px-2 py-1.5">
+          {lanes.map((l) => (
+            <button key={l.id} type="button" role="tab" aria-selected={lane === l.id} onClick={() => setLane(l.id)}
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium ${lane === l.id ? 'bg-primary text-primary-fg' : 'border border-line text-muted hover:text-ink'}`}>
+              {l.id === 'removed' ? <span aria-hidden>⊘</span> : null}{l.name}{l.address && l.address.startsWith('+') ? ` · ${phone(l.address)}` : ''}
+              {l.id !== 'removed' && !sendable(l.id) ? <span className="text-[11px] opacity-80">(desconectado)</span> : null}
+            </button>
+          ))}
+          <button type="button" role="tab" aria-selected={lane === 'all'} onClick={() => setLane('all')}
+            className={`inline-flex h-8 shrink-0 items-center rounded-full px-3 text-[13px] font-medium ${lane === 'all' ? 'bg-primary text-primary-fg' : 'border border-line text-muted hover:text-ink'}`}>Todos</button>
+        </div>
+      ) : null}
       <ul ref={list} aria-label="Mensagens" aria-live="polite" className={`flex ${height} flex-col gap-2 overflow-y-auto bg-bg p-3`}>
         {loadErr ? <li><Alert tone="error">{loadErr}</Alert></li>
           : !items ? <li className="m-auto text-muted"><Spinner label="Carregando mensagens" /></li>
-          : items.length === 0 ? <li className="m-auto max-w-xs text-center text-[13px] text-muted">{conversation
+          : !shown || shown.length === 0 ? <li className="m-auto max-w-xs text-center text-[13px] text-muted">{conversation
             ? `Nenhuma mensagem ainda. Escreva abaixo para começar a conversa por ${conversation.channel === 'email' ? 'e-mail' : 'WhatsApp'}.`
             : 'Nenhuma mensagem com este contato ainda. Tudo o que for enviado ou recebido por WhatsApp e e-mail aparece aqui.'}</li>
           : (() => {
@@ -388,15 +445,15 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
             const sugg = new Map<string, Suggestion[]>();
             if (contact) {
               let asked: string | null = null;
-              const inbound = items.filter((m) => m.direction === 'in').slice(-10).map((m) => m.id);
-              for (const m of items) {
+              const inbound = (shown ?? []).filter((m) => m.direction === 'in').slice(-10).map((m) => m.id);
+              for (const m of shown ?? []) {
                 if (m.direction === 'out') { asked = m.body; continue; }
                 if (!inbound.includes(m.id) || !m.body) continue;
                 const list = suggestionsFor(m.body, asked, contact);
                 if (list.length) sugg.set(m.id, list);
               }
             }
-            return items.map((m) => <Bubble key={m.id} m={m}
+            return (shown ?? []).map((m) => <Bubble key={m.id} m={m}
               extra={sugg.get(m.id) && contact ? <ReplySuggestions items={sugg.get(m.id)!} contact={contact} onSaved={loadContact} /> : undefined} />);
           })()}
       </ul>
@@ -406,9 +463,23 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
         ) : (
           <form onSubmit={submit} noValidate className="relative flex flex-col gap-2 border-t border-line p-3">
             {err ? <Alert tone="error">{err.fieldError('text') ?? err.fieldError('to') ?? err.fieldError('subject') ?? err.fieldError('file') ?? err.fieldError('accountId') ?? err.title}</Alert> : null}
+            {laneGone ? (
+              <Alert tone="warning">Este número não está mais conectado: o histórico fica aqui para consulta. Para responder, escolha um número abaixo.</Alert>
+            ) : null}
+            {mismatch && !laneLocked ? (
+              <div role="alert" className="flex flex-wrap items-center gap-2 rounded-[6px] border border-warn bg-warn/10 px-3 py-2 text-[13px]">
+                <span><b>Atenção:</b> {contactName?.split(/\s+/)[0] || 'a pessoa'} escreveu por último para <b>{mismatch.name}</b>. Você vai enviar por <b>{account?.name}</b>.</span>
+                <button type="button" className="font-semibold text-primary underline" onClick={() => { setAccountId(mismatch.id); setTo(''); setTpl(null); setTplOpen(false); }}>Usar {mismatch.name}</button>
+              </div>
+            ) : null}
             <div className="flex flex-wrap gap-2">
+              {laneLocked && account ? (
+                <p className="flex h-9 min-w-0 flex-1 items-center gap-1.5 truncate rounded-[6px] bg-surface-2 px-2 text-[13px]">
+                  Respondendo por <b>{account.name}</b>{account.address ? ` · ${account.address.startsWith('+') ? phone(account.address) : account.address}` : ''}
+                </p>
+              ) : null}
               <label className="sr-only" htmlFor={`canal-${contactId}`}>Enviar por</label>
-              <select id={`canal-${contactId}`} value={accountId} onChange={(e) => { setAccountId(e.target.value); setTo(''); setErr(null); setTpl(null); setTplOpen(false); }}
+              <select id={`canal-${contactId}`} hidden={laneLocked} value={accountId} onChange={(e) => { setAccountId(e.target.value); setTo(''); setErr(null); setTpl(null); setTplOpen(false); }}
                 className="h-9 min-w-0 flex-1 rounded-[6px] border border-line-strong bg-surface px-2 text-[13px]">
                 {(accounts ?? []).map((a) => (
                   <option key={a.id} value={a.id}>{KIND_NAME[a.kind]} · {a.name}{a.address ? ` · ${a.address.startsWith('+') ? phone(a.address) : a.address}` : ''}</option>
