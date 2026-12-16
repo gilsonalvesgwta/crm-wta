@@ -42,6 +42,7 @@ export default function DealPage({ params }: { params: Promise<{ id: string }> }
   const [transfer, setTransfer] = useState(false);
   const [closing, setClosing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [delErr, setDelErr] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
   if (deal.error) return <div className="mx-auto max-w-6xl"><LoadError error={deal.error} retry={deal.reload} /></div>;
@@ -62,8 +63,16 @@ export default function DealPage({ params }: { params: Promise<{ id: string }> }
   }
   async function remove() {
     setBusy(true);
-    await api('DELETE', `/api/v1/deals/${id}`).catch(() => undefined);
-    router.replace('/negocios');
+    setDelErr(null);
+    try {
+      await api('DELETE', `/api/v1/deals/${id}`);
+    } catch (e) {
+      // Antes o erro era engolido e a tela voltava ao funil como se tivesse excluído.
+      setBusy(false);
+      setDelErr(e instanceof Error && e.message ? e.message : 'Não foi possível excluir o negócio.');
+      return;
+    }
+    router.replace(`/negocios?funil=${d!.pipeline.id}`);
   }
 
   return (
@@ -151,8 +160,9 @@ export default function DealPage({ params }: { params: Promise<{ id: string }> }
       {closing ? <ClosedAtDialog deal={d} onClose={() => setClosing(false)} onDone={(n) => { setClosing(false); deal.setData(n); setTick((t) => t + 1); }} /> : null}
       <TransferDealDialog open={transfer} deal={d} pipelines={pipelines ?? []} onClose={() => setTransfer(false)}
         onDone={(r) => { setTransfer(false); deal.setData(r); setTick((t) => t + 1); }} />
-      <Confirm open={del} title="Excluir o negócio?" confirmLabel="Excluir" loading={busy} onConfirm={remove} onCancel={() => setDel(false)}>
+      <Confirm open={del} title="Excluir o negócio?" confirmLabel="Excluir" loading={busy} onConfirm={remove} onCancel={() => { setDel(false); setDelErr(null); }}>
         Notas, atividades, arquivos e o histórico deste negócio são apagados. A exclusão fica na auditoria.
+        {delErr ? <span role="alert" className="mt-2 block font-medium text-bad">Não excluiu: {delErr}</span> : null}
       </Confirm>
       {dialog}
     </div>
