@@ -13,7 +13,7 @@
       startsIn: 'A aula começa em', starting: 'Começando…', ended: 'Esta sessão terminou.', replayOver: 'O replay não está mais disponível.',
       sound: 'Clique para ativar o som', chat: 'Chat', support: 'Suporte', send: 'Enviar', write: 'Escreva sua mensagem…',
       disabled: 'Comentários desativados…', supportHello: 'Tem alguma dúvida? Escreva aqui: só a nossa equipe vê.', you: 'Você', team: 'equipe',
-      previous: 'turma anterior', watching: 'assistindo', atLive: 'no ao vivo', offerEnds: 'A condição termina em', bought: 'acabou de garantir a vaga!',
+      previous: 'turma anterior', watching: 'assistindo', atLive: 'assistiram', offerEnds: 'A condição termina em', bought: 'acabou de garantir a vaga!',
       play: 'Continuar', pause: 'Pausar', wait: 'Aguarde…', error: 'Não foi possível enviar. Tente de novo.', sessionOn: 'Sua sessão:',
       notYet: 'O chat abre quando a aula começar.', thanks: 'Recebemos sua mensagem. Já te respondemos por aqui.', required: 'Preencha este campo.'
     },
@@ -23,7 +23,7 @@
       startsIn: 'Class starts in', starting: 'Starting…', ended: 'This session has ended.', replayOver: 'The replay is no longer available.',
       sound: 'Click to turn on the sound', chat: 'Chat', support: 'Support', send: 'Send', write: 'Write your message…',
       disabled: 'Comments are off…', supportHello: 'Any questions? Write here: only our team sees it.', you: 'You', team: 'team',
-      previous: 'previous class', watching: 'watching', atLive: 'at the live', offerEnds: 'This offer ends in', bought: 'just got in!',
+      previous: 'previous class', watching: 'watching', atLive: 'watched', offerEnds: 'This offer ends in', bought: 'just got in!',
       play: 'Resume', pause: 'Pause', wait: 'Please wait…', error: 'Could not send. Try again.', sessionOn: 'Your session:',
       notYet: 'The chat opens when the class starts.', thanks: 'We got your message and will reply here.', required: 'Fill in this field.'
     },
@@ -33,7 +33,7 @@
       startsIn: 'La clase empieza en', starting: 'Empezando…', ended: 'Esta sesión terminó.', replayOver: 'La repetición ya no está disponible.',
       sound: 'Haz clic para activar el sonido', chat: 'Chat', support: 'Soporte', send: 'Enviar', write: 'Escribe tu mensaje…',
       disabled: 'Comentarios desactivados…', supportHello: '¿Tienes dudas? Escribe aquí: solo nuestro equipo lo ve.', you: 'Tú', team: 'equipo',
-      previous: 'grupo anterior', watching: 'viendo', atLive: 'en el directo', offerEnds: 'La oferta termina en', bought: '¡acaba de asegurar su lugar!',
+      previous: 'grupo anterior', watching: 'viendo', atLive: 'vieron', offerEnds: 'La oferta termina en', bought: '¡acaba de asegurar su lugar!',
       play: 'Continuar', pause: 'Pausar', wait: 'Espera…', error: 'No se pudo enviar. Inténtalo de nuevo.', sessionOn: 'Tu sesión:',
       notYet: 'El chat se abre cuando empiece la clase.', thanks: 'Recibimos tu mensaje. Te respondemos aquí.', required: 'Completa este campo.'
     }

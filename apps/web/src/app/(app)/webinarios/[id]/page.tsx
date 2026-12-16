@@ -6,7 +6,7 @@ import { ApiError, api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { dateTime } from '@/lib/admin-types';
 import {
-  STATUS_LABEL, brl, clock, parseAudience, parseClock, parseLiveChat, type Metrics, type OfferVariant, type ScheduledMessage, type Webinar, type WebinarConfig,
+  STATUS_LABEL, brl, clock, parseClock, parseLiveChat, type Metrics, type OfferVariant, type ScheduledMessage, type Webinar, type WebinarConfig,
 } from '@/lib/webinars';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
@@ -337,21 +337,62 @@ function RoomSection({ c, up }: { c: WebinarConfig; up: Up }) {
 
 function AudienceBox({ c, up }: { c: WebinarConfig; up: Up }) {
   const r = c.room;
-  const [text, setText] = useState(r.liveAudience.map((p) => `${clock(p.at)} | ${p.viewers}`).join('\n'));
+  const pts = [...r.liveAudience].sort((a, b) => a.at - b.at);
+  const minutes = Math.max(1, Math.round(c.video.durationSeconds / 60));
+  const [g, setG] = useState({ start: '100', peak: '1000', peakAt: String(Math.round(minutes / 2)), end: '700' });
+  const set = (list: { at: number; viewers: number }[]) => up('room', { liveAudience: list.sort((a, b) => a.at - b.at).slice(0, 1000) });
+  const num = (v: string) => Math.max(0, Math.round(Number(v.replace(/\D/g, '')) || 0));
+  function generate() {
+    const peakAt = Math.min(minutes, Math.max(0, num(g.peakAt)));
+    // Sobe rápido até o pico e cai devagar até o fim (como numa live de verdade).
+    set([
+      { at: 0, viewers: num(g.start) },
+      { at: Math.round(peakAt * 60 * 0.35), viewers: Math.round(num(g.start) + (num(g.peak) - num(g.start)) * 0.7) },
+      { at: peakAt * 60, viewers: num(g.peak) },
+      { at: Math.round((peakAt + (minutes - peakAt) * 0.6) * 60), viewers: Math.round(num(g.peak) - (num(g.peak) - num(g.end)) * 0.4) },
+      { at: minutes * 60, viewers: num(g.end) },
+    ]);
+  }
   return (
-    <div className="flex flex-col gap-3 border-t border-line p-5">
+    <div className="flex flex-col gap-4 border-t border-line p-5">
       <Select label="Número de pessoas mostrado" value={r.viewerMode} onChange={(e) => up('room', { viewerMode: e.target.value as 'real' | 'live' })}>
         <option value="real">Pessoas na sessão agora (contagem real)</option>
-        <option value="live">Público do evento ao vivo original, minuto a minuto (“no ao vivo”)</option>
+        <option value="live">Público da sua live original, minuto a minuto (“assistiram”)</option>
       </Select>
       {r.viewerMode === 'live' ? (
         <>
-          <Textarea label="Público do ao vivo (uma linha por momento: tempo | pessoas)" rows={6} value={text}
-            placeholder={'0:00 | 120\n10:00 | 980\n45:00 | 1465\n1:20:00 | 1310'}
-            onChange={(e) => { setText(e.target.value); up('room', { liveAudience: parseAudience(e.target.value) }); }} />
+          <div className="flex flex-col gap-3 rounded-[8px] bg-surface-2 p-4">
+            <p className="text-sm font-semibold">Jeito rápido: monte a curva com 4 números</p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Field label="No começo" inputMode="numeric" value={g.start} onChange={(e) => setG({ ...g, start: e.target.value })} />
+              <Field label="No pico" inputMode="numeric" value={g.peak} onChange={(e) => setG({ ...g, peak: e.target.value })} />
+              <Field label="Minuto do pico" inputMode="numeric" value={g.peakAt} onChange={(e) => setG({ ...g, peakAt: e.target.value })} />
+              <Field label="No final" inputMode="numeric" value={g.end} onChange={(e) => setG({ ...g, end: e.target.value })} />
+            </div>
+            <Button variant="secondary" className="w-fit" onClick={generate}>Montar a curva</Button>
+            <p className="text-[13px] text-muted">Depois dá para ajustar qualquer ponto na tabela abaixo. Entre os pontos, o número muda aos poucos.</p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <div className="grid grid-cols-[1fr_1fr_auto] gap-2 text-[13px] font-medium text-muted"><span>Minuto do vídeo</span><span>Pessoas</span><span className="w-9" /></div>
+            {pts.map((p, i) => (
+              <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+                <input aria-label={`Minuto do ponto ${i + 1}`} inputMode="numeric" value={String(Math.round(p.at / 60))}
+                  onChange={(e) => set(pts.map((x, j) => (j === i ? { ...x, at: Math.min(600, num(e.target.value)) * 60 } : x)))}
+                  className="h-10 rounded-[6px] border border-line-strong bg-surface px-3 text-sm" />
+                <input aria-label={`Pessoas no ponto ${i + 1}`} inputMode="numeric" value={p.viewers.toLocaleString('pt-BR')}
+                  onChange={(e) => set(pts.map((x, j) => (j === i ? { ...x, viewers: num(e.target.value) } : x)))}
+                  className="h-10 rounded-[6px] border border-line-strong bg-surface px-3 text-sm" />
+                <button type="button" aria-label={`Tirar o ponto ${i + 1}`} className="h-9 w-9 rounded-[6px] text-muted hover:bg-surface-2 hover:text-bad"
+                  onClick={() => set(pts.filter((_, j) => j !== i))}>×</button>
+              </div>
+            ))}
+            <Button variant="secondary" className="w-fit"
+              onClick={() => set([...pts, { at: Math.min(minutes, Math.round((pts.at(-1)?.at ?? -600) / 60) + 10) * 60, viewers: pts.at(-1)?.viewers ?? 100 }])}>
+              <Plus size={16} aria-hidden />Ponto
+            </Button>
+          </div>
           <p className="text-[13px] text-muted">
-            Use os números do YouTube Studio (Análise › Espectadores simultâneos) do seu evento ao vivo. Entre os pontos, o número muda aos poucos.
-            Na sala aparece com o texto “no ao vivo” (ex.: “👁 1.465 no ao vivo”), porque é o público do evento original. {r.liveAudience.length} ponto(s) lido(s).
+            Na sala aparece “👁 980 assistiram”: é o público da sua live original (YouTube Studio › Análise › Espectadores simultâneos).
           </p>
         </>
       ) : null}
