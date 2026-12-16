@@ -1,0 +1,776 @@
+
+> @crm/api@ test /home/runner/work/crm-wta/crm-wta/apps/api
+> rm -rf .test-out && tsc -p tsconfig.json --outDir .test-out && node --test --test-concurrency=1 --test-reporter=spec ".test-out/test/**/*.test.js"
+
+(node:4632) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ acesso às rotas de administração
+  ✔ administrador sem 2FA é barrado com explicação (24.33061ms)
+  ✔ vendedor não administra usuários, mas lê os dados da empresa (15.791244ms)
+  ✔ gestor vê auditoria mas não administra usuários (29.137696ms)
+✔ acesso às rotas de administração (3259.944025ms)
+▶ empresa e identidade visual
+  ✔ fuso inválido é recusado; válido é salvo e auditado (12.560484ms)
+  ✔ vendedor não altera a empresa (3.976318ms)
+  ✔ cor sem contraste é recusada; cor válida gera o tema e só vale para a empresa (24.969415ms)
+✔ empresa e identidade visual (41.980736ms)
+▶ convites
+  ✔ convidar envia e-mail e aparece na lista (22.461964ms)
+  ✔ reenviar invalida o link anterior (10.457694ms)
+  ✔ aceitar o convite cria a pessoa com o perfil escolhido (47.954834ms)
+  ✔ não convida quem já tem acesso (13.420391ms)
+  ✔ cancelar convite (26.561376ms)
+  ✔ perfil de outra empresa não serve para convite (8.285976ms)
+✔ convites (129.863924ms)
+▶ usuários
+  ✔ a lista mostra perfis e situação da verificação (6.884658ms)
+  ✔ ninguém desativa o próprio acesso (5.440222ms)
+  ✔ a empresa nunca fica sem administrador (27.099775ms)
+  ✔ desativar alguém derruba a sessão dele na hora (39.363351ms)
+  ✔ trocar o perfil muda as permissões (27.649204ms)
+  ✔ vínculo de outra empresa é invisível (8.824108ms)
+✔ usuários (115.741178ms)
+▶ equipes
+  ✔ criar, nomes únicos, membros e exclusão (44.423121ms)
+✔ equipes (44.58451ms)
+▶ perfis
+  ✔ o catálogo informa os alcances permitidos (4.326616ms)
+  ✔ perfil personalizado: criar, aplicar, editar, proteger e excluir (70.446443ms)
+  ✔ perfil de outra empresa é invisível (8.520694ms)
+✔ perfis (83.587036ms)
+▶ auditoria
+  ✔ lista as ações da empresa, da mais nova para a mais velha, com paginação (14.631963ms)
+  ✔ a empresa B não vê nada da A (4.384284ms)
+✔ auditoria (19.20655ms)
+▶ plataforma
+  ✔ quem não é superadministrador nem sabe que a rota existe (3.380655ms)
+  ✔ superadministrador sem 2FA é barrado (21.152578ms)
+  ✔ criar empresa prepara perfis e convida o administrador; suspender derruba o acesso (165.747093ms)
+✔ plataforma (190.575733ms)
+(node:5177) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ saúde
+  ✔ healthz e readyz respondem sem login (25.54706ms)
+  ✔ rota inexistente devolve 404 no formato de problema (1.826518ms)
+  ✔ cabeçalhos de segurança (0.761312ms)
+✔ saúde (3001.97509ms)
+▶ login
+  ✔ sem sessão, /me pede login (0.824439ms)
+  ✔ senha errada e e-mail desconhecido dão a mesma resposta (52.179707ms)
+  ✔ campos inválidos devolvem 422 com o campo (2.785135ms)
+  ✔ login certo grava cookie httpOnly, Secure e SameSite=Lax e entra na única empresa (40.909206ms)
+  ✔ "manter conectado" grava validade no cookie (23.632787ms)
+  ✔ o vendedor recebe só as permissões do perfil Comercial (25.451103ms)
+  ✔ mutação sem o cabeçalho anti-CSRF é recusada (25.901665ms)
+  ✔ sair encerra a sessão no servidor (27.016419ms)
+  ✔ cookie forjado não abre sessão (2.593259ms)
+  ✔ conta sem empresa ativa entra sem empresa e não alcança dado de empresa alguma (25.037736ms)
+✔ login (227.41697ms)
+▶ várias empresas
+  ✔ quem tem duas empresas escolhe uma depois do login (42.890171ms)
+  ✔ não entra em empresa onde não tem vínculo (28.615657ms)
+  ✔ vínculo desativado derruba a sessão naquela empresa (28.577729ms)
+✔ várias empresas (100.431132ms)
+▶ força bruta
+  ✔ cinco senhas erradas travam o e-mail por um minuto, mesmo com a senha certa (84.573715ms)
+  ✔ o bloqueio de um e-mail não atinge outro (17.863285ms)
+  ✔ cada tentativa fica registrada (0.819111ms)
+✔ força bruta (103.638811ms)
+▶ nova senha por link
+  ✔ pedir, receber o e-mail, redefinir e entrar com a senha nova (82.179324ms)
+  ✔ e-mail desconhecido recebe a mesma resposta e nenhum e-mail sai (2.779903ms)
+  ✔ o e-mail não guarda o token no banco, só o hash (0.998221ms)
+✔ nova senha por link (86.23382ms)
+▶ troca de senha
+  ✔ exige a senha atual e mantém só a sessão atual (82.939654ms)
+✔ troca de senha (83.143231ms)
+▶ verificação em duas etapas
+  ✔ configurar e ativar com um código do aplicativo (34.688952ms)
+  ✔ no próximo login, nada abre antes do código (38.300702ms)
+  ✔ código de recuperação vale uma vez (43.106143ms)
+  ✔ administrador não pode desligar a verificação (43.752567ms)
+✔ verificação em duas etapas (160.274273ms)
+▶ sessões
+  ✔ a pessoa lista e encerra as próprias sessões, e não as de outra (64.636411ms)
+✔ sessões (64.830291ms)
+▶ convites
+  ✔ pessoa nova aceita, cria a conta e entra (46.869919ms)
+  ✔ conta que ficou sem empresa entra e aceita um convite novo (37.063016ms)
+  ✔ quem já tem conta precisa estar logado como ela (51.775728ms)
+✔ convites (136.073811ms)
+(node:5720) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ variáveis
+  ✔ troca as variáveis e some com as desconhecidas (0.741886ms)
+✔ variáveis (3149.321015ms)
+(node:5720) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+▶ automações
+  ✔ contato novo: WhatsApp com o nome, etiqueta e aviso ao n8n (4391.628811ms)
+  ✔ negócio entra na etapa: espera e depois cria a tarefa para o responsável (6499.164099ms)
+  ✔ negócio ganho: avisa a equipe por WhatsApp e e-mail, com o PDF anexado (2273.709206ms)
+  ✔ filtro de etiqueta: contato sem a etiqueta é pulado, com o motivo (2160.11822ms)
+  ✔ aniversário: e-mail no dia, uma vez (4306.340399ms)
+  ✔ negócio parado: tarefa de follow-up depois de N dias sem atividade (2184.774957ms)
+  ✔ mensagem recebida: resposta automática no máximo a cada 12 horas por contato (4369.467888ms)
+  ✔ opt-out: automação não envia para quem está na lista de supressão (2178.757299ms)
+  ✔ validação, limite do plano, desligar cancela as que esperam, permissão (2182.358862ms)
+✔ automações (30547.452872ms)
+▶ n8n: chave de API e entrada de dados
+  ✔ cria a chave (mostrada uma vez) e cadastra contato e negócio no funil e etapa pelo nome (45.466441ms)
+  ✔ erros claros: etapa inexistente, chave errada, chave revogada, plano sem API (34.350581ms)
+✔ n8n: chave de API e entrada de dados (80.141653ms)
+▶ vendas na Greenn
+  ✔ compra aprovada: comprador vira contato e a automação do produto manda a entrega (2274.358047ms)
+✔ vendas na Greenn (2274.572855ms)
+▶ agente de cópias
+  ✔ lê o bloco COPY com escapes (1.881188ms)
+  ✔ a cópia leva banco, arquivos e um manifesto com as empresas (284.770895ms)
+  ✔ restaura uma empresa excluída, sem mexer na outra (4541.487662ms)
+  ✔ restaura o banco inteiro e guarda o anterior (2495.908717ms)
+  ✔ cópia antiga (.dump sem donos) ganha manifesto e restaura com os donos certos (3077.736626ms)
+  ✔ cópia de uma empresa: só os dados dela, sem senhas, e restaura por cima (3193.506244ms)
+  ✔ cópias das empresas somem depois do prazo (11.924992ms)
+  ✔ fila: pedido da plataforma é executado e registrado (239.814433ms)
+  ✔ arquivo enviado que não é cópia é recusado e apagado (7.768473ms)
+✔ agente de cópias (16437.790436ms)
+(node:8949) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ cópias na plataforma
+  ✔ sem a pasta ligada, a tela avisa e não aceita pedido (9.509816ms)
+  ✔ cópia agora: o pedido vai para a fila e o agente executa (262.534509ms)
+  ✔ baixar a cópia e enviar de volta (115.545557ms)
+  ✔ restaurar uma empresa da cópia, com confirmação (4482.094571ms)
+  ✔ a API sobrevive às conexões derrubadas (troca do banco na restauração completa) (221.380102ms)
+  ✔ só o administrador geral vê; excluir uma cópia (16.894213ms)
+✔ cópias na plataforma (8159.487951ms)
+▶ cópias dentro da empresa
+  ✔ o administrador da empresa faz a cópia só da própria empresa (1623.402091ms)
+  ✔ outra empresa não vê, não baixa e não restaura a cópia (23.211859ms)
+  ✔ quem não administra a empresa não usa as cópias (8.107226ms)
+  ✔ restaurar a cópia da empresa, com confirmação (1848.412553ms)
+  ✔ excluir uma cópia da empresa (10.439314ms)
+✔ cópias dentro da empresa (3582.196877ms)
+(node:10593) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ senha fraca impede a primeira configuração (2980.62387ms)
+✔ cria a empresa WTA, o superadministrador e os perfis (81.845559ms)
+✔ rodar de novo não duplica nada nem troca a senha (24.416313ms)
+✔ o dono entra como administrador da WTA (84.892798ms)
+(node:11138) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:11138) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+▶ campanha de WhatsApp
+  ✔ o público mostra quem recebe e por que alguns ficam de fora (31.717664ms)
+  ✔ qualquer telefone vale (fixo também); sem telefone, usa o da organização e aponta o provável duplicado (81.453334ms)
+  ✔ o marketing cria o rascunho; só quem aprova inicia o envio (40.399761ms)
+  ✔ aprovada, o despachante monta o público e envia no ritmo, com variáveis e o "responda SAIR" (178.663944ms)
+  ✔ quem responde SAIR vai para a supressão e não recebe a próxima (88.192399ms)
+  ✔ duplicar, editar só antes do envio e excluir só o que não está em andamento (25.412849ms)
+✔ campanha de WhatsApp (3678.483126ms)
+▶ campanha de e-mail, pausa e conta desconectada
+  ✔ e-mail com assunto, variáveis e link para sair que funciona (217.342271ms)
+  ✔ sem conteúdo ou com público vazio não inicia; agendar para o passado também não (103.638516ms)
+  ✔ WhatsApp desconectado no meio: a campanha pausa e retoma depois (283.69824ms)
+  ✔ limite por hora: envia até o limite, espera e continua de onde parou; pausa programada (283.123791ms)
+  ✔ público por funil e várias etapas, com exclusão por etapa e por etiqueta, e etiquetas "todas" (187.250786ms)
+  ✔ etiqueta de quem recebeu com sucesso: na hora do envio e depois, para quem já recebeu (150.918351ms)
+  ✔ excluir campanhas: uma ou várias (rascunhos de teste); em andamento fica (48.574648ms)
+✔ campanha de e-mail, pausa e conta desconectada (1275.275654ms)
+▶ corrigir a mensagem com a campanha pausada e nome estranho no cadastro
+  ✔ {{Nome}} em maiúscula, alternativa {{primeiro_nome|amigo}} e vírgula sem espaço sobrando (1.123574ms)
+  ✔ pausada: mostra os nomes estranhos da fila, edita o texto e retoma com o texto novo (170.030767ms)
+✔ corrigir a mensagem com a campanha pausada e nome estranho no cadastro (171.395709ms)
+▶ editar a campanha inteira com ela pausada
+  ✔ público, mensagem e ritmo mudam; a fila segue o público novo; quem já recebeu não muda; o canal fica (295.845402ms)
+✔ editar a campanha inteira com ela pausada (296.061553ms)
+▶ cumprimento automático e 3 versões da mensagem
+  ✔ {{saudacao}} vira Bom dia/Boa tarde/Boa noite; cada contato recebe uma das 3 versões (446.823831ms)
+✔ cumprimento automático e 3 versões da mensagem (447.017721ms)
+▶ várias etiquetas: quem recebeu e filtro de exclusão por "alguma" ou "todas"
+  ✔ excluir quem tem alguma ou só quem tem todas as etiquetas; marcar com várias etiquetas (201.868594ms)
+✔ várias etiquetas: quem recebeu e filtro de exclusão por "alguma" ou "todas" (202.06102ms)
+▶ público conferido de novo antes de cada envio e ao retomar
+  ✔ quem ganhou a etiqueta excluída (recebeu por outra campanha) sai da fila; ao retomar entra quem passou a fazer parte (177.710857ms)
+✔ público conferido de novo antes de cada envio e ao retomar (177.893285ms)
+(node:11684) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ WhatsApp pela Evolution
+  ✔ cria a instância com o prefixo do CRM, o webhook próprio e o QR code (36.440771ms)
+  ✔ novo QR code enquanto não conecta; conectado, guarda o número (34.369181ms)
+  ✔ o limite do plano vale para números de WhatsApp (10.582797ms)
+  ✔ mensagem de número desconhecido cria o contato e aparece nas conversas (103.666065ms)
+(node:11684) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+  ✔ número sem o nono dígito encontra o contato já cadastrado (48.940225ms)
+  ✔ envia texto, recebe os avisos de entrega e leitura, e o eco não duplica (44.811791ms)
+  ✔ mensagem enviada pelo celular entra no histórico como enviada (25.14055ms)
+  ✔ áudio gravado no CRM vai como mensagem de voz (Ogg/Opus) (186.687881ms)
+  ✔ envia e recebe arquivos (68.551131ms)
+  ✔ áudio de voz do WhatsApp: guardado, recuperado depois e sob demanda (561.570078ms)
+  ✔ mensagem que chega vazia: completa quando o conteúdo chega e sob demanda pela Evolution (82.25001ms)
+  ✔ nota de áudio: grava, ouve, edita o texto; apagar leva o áudio junto (85.912452ms)
+  ✔ negócio parado: aviso no card e por WhatsApp para quem cadastrou, de tantos em tantos dias (182.716484ms)
+  ✔ negócio parado em massa: um resumo por pessoa (responsável + fixa), no WhatsApp e no CRM (209.746368ms)
+  ✔ falha no envio fica registrada com o motivo (20.352686ms)
+  ✔ avisos inválidos, de grupo ou com token errado (6.016463ms)
+  ✔ sem a permissão, sem acesso; outra empresa não vê a conta (13.715949ms)
+✔ WhatsApp pela Evolution (4820.160875ms)
+▶ e-mail da empresa
+  ✔ cadastra a caixa com a senha cifrada e manda o e-mail de teste (33.424639ms)
+  ✔ senha errada: a conta fica com erro e o motivo (43.213838ms)
+  ✔ envia e-mail ao contato, com assunto, e fica no histórico (40.621171ms)
+  ✔ o limite do plano vale para contas de e-mail (6.406107ms)
+✔ e-mail da empresa (124.04017ms)
+▶ conta removida e privacidade
+  ✔ desconectar e remover a instância; o histórico fica (28.097572ms)
+  ✔ anonimizar o titular apaga as mensagens (19.284904ms)
+✔ conta removida e privacidade (47.654942ms)
+(node:11684) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+▶ sem a Evolution configurada
+  ✔ a tela avisa e criar um número responde 409 (156.485825ms)
+✔ sem a Evolution configurada (156.720921ms)
+(node:12251) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:12251) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+▶ iniciar conversa
+  ✔ contato novo, sem mensagem nenhuma: a conversa abre e o WhatsApp sai (69.205686ms)
+  ✔ e-mail é outra conversa, e só aceita conta de e-mail (62.793562ms)
+  ✔ contato sem telefone não abre conversa de WhatsApp (16.541237ms)
+  ✔ não abre conversa com contato fora do alcance (20.607777ms)
+✔ iniciar conversa (3314.512692ms)
+▶ estado, responsável e filtros
+  ✔ número desconhecido: conversa sem responsável que o comercial pode assumir (79.226782ms)
+  ✔ marcar como lida, responder, aguardar e encerrar; o cliente escreve e reabre (67.807645ms)
+  ✔ o administrador atribui e troca a equipe; filtros por pessoa, equipe, etiqueta e negócio (105.425547ms)
+  ✔ filtro por número/conexão e ocultar conversas (só administrador e gestor) (129.942627ms)
+  ✔ quem está com a conversa devolve para a fila ou transfere para outra pessoa (33.348206ms)
+  ✔ a empresa B não vê nem altera (14.550247ms)
+✔ estado, responsável e filtros (431.055001ms)
+▶ respostas prontas
+  ✔ o administrador cria respostas da empresa; o comercial, as suas (28.257979ms)
+  ✔ cada um vê as da empresa e as suas; busca e filtro por canal (30.62071ms)
+  ✔ editar e excluir: a própria sim; a da empresa e a do colega, não (27.170063ms)
+✔ respostas prontas (86.376068ms)
+(node:12792) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:12792) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+▶ contatos
+  ✔ cria com vários e-mails e telefones normalizados, etiquetas e campos personalizados (49.416612ms)
+  ✔ valida e-mail, telefone, campo personalizado e data (34.611202ms)
+  ✔ busca ignora acentos e acha por e-mail e telefone (37.3907ms)
+  ✔ duplicado por e-mail ou telefone é avisado, e pode ser criado de propósito (23.404826ms)
+  ✔ duplicado fora do alcance não revela o nome (5.477754ms)
+  ✔ alcance: comercial vê os seus; líder vê os da equipe; outra equipe e outra empresa não veem (49.881092ms)
+  ✔ comercial não atribui contato a outra pessoa; líder atribui dentro da equipe (18.530984ms)
+  ✔ visualizador lê e não escreve; excluir exige permissão (13.57215ms)
+  ✔ edição registra na linha do tempo só os nomes dos campos (17.521732ms)
+  ✔ mesclagem preserva histórico, negócios e notas, e fica auditada (104.306719ms)
+  ✔ consentimento por canal com origem e data; opt-out entra na supressão (25.930551ms)
+  ✔ primeira origem nunca é sobrescrita; a última acompanha (16.173804ms)
+  ✔ paginação e ordenação (110.582944ms)
+✔ contatos (3699.594123ms)
+▶ funis e negócios
+  ✔ funil novo nasce com as etapas padrão e só administrador configura (17.399416ms)
+  ✔ negócio começa na primeira etapa, com histórico (10.84228ms)
+  ✔ previsão de fechamento volta como data simples (AAAA-MM-DD) em todo lugar (44.310287ms)
+  ✔ etapa com campo obrigatório barra a mudança e diz o que falta (43.531928ms)
+  ✔ regra de transição limita os destinos (28.664821ms)
+  ✔ perda exige motivo quando há motivos cadastrados; ganho fecha com data (35.484743ms)
+  ✔ itens de produto definem o valor (28.60569ms)
+  ✔ quadro: totais por etapa e alcance do comercial (25.700495ms)
+  ✔ participante vê o negócio do colega (21.969718ms)
+  ✔ comercial não troca o responsável; gestor troca e fica auditado (27.10042ms)
+  ✔ troca de responsável em massa: conta antes, transfere, avisa e fica auditada (107.852802ms)
+  ✔ notas: autor edita; gestor edita a nota de outra pessoa (fica no histórico); colega não (45.19829ms)
+  ✔ funil restrito some da interface, da API e da exportação (98.637278ms)
+  ✔ etapa com negócios não é removida (5.859005ms)
+  ✔ outra empresa não usa funil nem negócio daqui (13.002635ms)
+✔ funis e negócios (555.115791ms)
+▶ leads e distribuição
+  ✔ rodízio distribui por igual mesmo com entradas simultâneas (322.670126ms)
+  ✔ lead de outra origem não entra no rodízio do site (10.706579ms)
+  ✔ contato existente é reaproveitado e a origem fica registrada (22.048955ms)
+  ✔ qualificar cria o negócio ligado ao lead e ao contato (33.98835ms)
+  ✔ comercial não vê nem atribui lead do colega (26.093555ms)
+  ✔ descartar pede motivo e pode ser desfeito (23.575425ms)
+✔ leads e distribuição (448.573473ms)
+▶ tarefas e agenda
+  ✔ recorrência semanal mantém o horário local e respeita a contagem (21.890682ms)
+  ✔ editar "esta e as seguintes" desloca a série; excluir as seguintes encerra (63.675292ms)
+  ✔ série sem fim é estendida pelo despachante (375.158034ms)
+  ✔ tarefas por prazo: atrasadas, hoje, próximos 7 dias e sem data (40.904093ms)
+  ✔ lembrete vira notificação uma vez; concluir atualiza o último contato (103.991563ms)
+  ✔ tarefas de colega não aparecem; outra empresa não abre (22.61804ms)
+✔ tarefas e agenda (628.688009ms)
+▶ arquivos
+  ✔ aceita pelo conteúdo e entrega só por endereço assinado (22.430991ms)
+  ✔ recusa HTML, executável e extensão falsa (15.899996ms)
+  ✔ arquivo de registro fora do alcance ou de outra empresa devolve 404 (13.310286ms)
+  ✔ endereço vencido não serve; arquivo removido some (17.721844ms)
+✔ arquivos (80.174159ms)
+▶ importação e exportação
+  ✔ CSV de 10 mil linhas com erro por linha, duplicados e etiquetas (146561.289439ms)
+  ✔ importação retomada depois de queda não repete linhas (4012.955003ms)
+  ✔ Pipedrive: pessoas e negócios exportados entram sem erro, com telefones e e-mails arrumados (288.83394ms)
+  ✔ transferir negócio para outro funil, na etapa escolhida (inclusive ganho ou perdido volta a andar) (55.195632ms)
+  ✔ funis arquivados: listar, renomear, desarquivar, nome livre de novo; limpar negócios e excluir com negócios (127.213521ms)
+  ✔ comercial não importa nem exporta (5.30787ms)
+  ✔ exportação respeita o alcance e fica registrada (748.677742ms)
+✔ importação e exportação (151800.092304ms)
+▶ privacidade do titular
+  ✔ exporta tudo e anonimiza, com auditoria; exige permissão e 2FA (60.430125ms)
+✔ privacidade do titular (60.668187ms)
+▶ painel
+  ✔ números batem com a consulta direta e respeitam o alcance (71.128558ms)
+✔ painel (71.290829ms)
+▶ números do WhatsApp
+  ✔ JID de pessoa vira E.164; grupo, lista e canal não (0.829417ms)
+  ✔ celular brasileiro com e sem o nono dígito (0.883047ms)
+✔ números do WhatsApp (2.947364ms)
+▶ avisos da Evolution
+  ✔ mensagem de texto, legenda, localização e o número alternativo (LID) (1.264624ms)
+  ✔ mensagens embrulhadas (temporária, ver uma vez, outro aparelho) e tipos menos comuns (0.91184ms)
+  ✔ reação, grupo e evento desconhecido são ignorados (0.228063ms)
+  ✔ estado de entrega e de conexão (0.329661ms)
+✔ avisos da Evolution (3.087414ms)
+▶ proteção de rede do SMTP da empresa
+  ✔ endereços internos são recusados (5.218373ms)
+  ✔ texto do e-mail não vira HTML (0.346873ms)
+✔ proteção de rede do SMTP da empresa (5.913341ms)
+✔ acha e-mail e telefone no texto da mensagem (1.875777ms)
+✔ nome provisório do Instagram e divisão do nome (1.48398ms)
+▶ recorrência
+  ✔ mantém o horário de parede na mudança de horário de verão (2.2334ms)
+  ✔ mensal no dia 31 cai no último dia dos meses curtos (0.513211ms)
+  ✔ anual em 29 de fevereiro cai em 28 nos anos comuns (0.456577ms)
+  ✔ semanal em vários dias, a cada duas semanas, até uma data (0.551331ms)
+  ✔ sem fim para no horizonte e retoma de onde parou (0.60479ms)
+  ✔ regras inválidas são recusadas (0.266975ms)
+✔ recorrência (6.070403ms)
+▶ dados de contato
+  ✔ telefone em E.164, com DDD do Brasil por padrão (4.750256ms)
+  ✔ e-mail, domínio e aniversário (0.654884ms)
+✔ dados de contato (5.741953ms)
+▶ campos personalizados
+  ✔ converte e valida cada tipo (0.946144ms)
+  ✔ obrigatório na criação e ao limpar; vazio remove (0.381848ms)
+✔ campos personalizados (1.617048ms)
+▶ CSV
+  ✔ lê UTF-8 com BOM e Windows-1252, com ; ou , (3.227162ms)
+  ✔ sugere o destino pelo cabeçalho (0.797328ms)
+✔ CSV (4.218971ms)
+▶ relatório de voz
+  ✔ ouviram até o final, desligaram cedo, retenção e faixas (0.614509ms)
+  ✔ caixa postal fora das contas e "pessoa com certeza" (0.263499ms)
+  ✔ sem duração da mensagem: não calcula "até o final" (0.146432ms)
+  ✔ prazo das novas tentativas e duração do texto falado (0.203848ms)
+✔ relatório de voz (1.490763ms)
+▶ Velip: ctid e resultado
+  ✔ ctid de 15 caracteres e as chaves para achar a ligação (1.987875ms)
+✔ Velip: ctid e resultado (2.086287ms)
+▶ WhatsApp pelo resultado da ligação
+  ✔ escolhe a mensagem pelo resultado final (0.157492ms)
+✔ WhatsApp pelo resultado da ligação (0.241057ms)
+▶ etiquetas pelo resultado da ligação
+  ✔ atendeu, caixa postal, não atendeu e falha (0.188369ms)
+✔ etiquetas pelo resultado da ligação (0.274619ms)
+✔ palavra-chave: qualquer, contém (palavra inteira, sem acento) e exata (1.697045ms)
+✔ variáveis no texto e respostas (0.597708ms)
+✔ clique no botão leva a execução e o botão (0.852621ms)
+✔ fluxo inicial do comentário: resposta pública, privado com botão "Quero", sem erros (8.733078ms)
+✔ avisos: janela fechada no comentário, bloco solto, gatilho errado, publicação não escolhida (1.558709ms)
+✔ desenho inválido é recusado: dois gatilhos, seta para bloco inexistente (1.220803ms)
+✔ WhatsApp: transmissão começa pelo modelo; blocos só do Instagram dão erro; janela fechada antes do clique (2.634063ms)
+✔ QR code: opções numeradas, links no fim e escolha pelo número, nome ou palavra (1.145624ms)
+✔ sorteio: escolhe o caminho pelo peso (0.260834ms)
+✔ QR code: campanha começa por mensagem (sem modelo), até 10 opções e exemplo pronto (2.409937ms)
+✔ opções: sim e não do jeito que as pessoas escrevem; a IA decide o resto (44.688547ms)
+✔ Conversa com IA: bloco, saídas e avisos (3.483147ms)
+✔ IA da empresa: o mesmo pedido pela OpenAI ou pelo Claude (22.924203ms)
+✔ palavra-chave repetida entre fluxos (0.455064ms)
+✔ Conversa com IA: oferece só os horários livres e marca o escolhido (7.500704ms)
+✔ telefones do Pipedrive e do Excel viram +DDI (8.087912ms)
+✔ e-mails de preenchimento, valores e datas (1.035169ms)
+▶ importação: achar o contato e o que muda
+  ✔ ordem ID, e-mail, telefone, nome; dúvida vai para revisão (1.659296ms)
+  ✔ vazio não apaga, "só completar" não troca, nome estranho não troca um nome bom (1.819332ms)
+✔ importação: achar o contato e o que muda (3.844006ms)
+✔ Greenn: lê venda e contrato, decide a ação e recusa corpo inválido (2.079665ms)
+✔ Greenn: fim do período no horário de Brasília e segredo comparado por inteiro (0.826151ms)
+✔ plano: sem plano não há limite; recurso ausente é negado; número nulo é ilimitado (0.18891ms)
+✔ as paletas prontas passam nas regras de contraste (1.968069ms)
+✔ link do YouTube vira o código do vídeo (1.136407ms)
+✔ configuração vazia vem completa e com os avisos para publicar (2.829295ms)
+✔ horários fixos no fuso da empresa (Brasília) (36.02616ms)
+✔ just in time e na hora do clique (0.431831ms)
+✔ fase da sala: esperando, passando no segundo certo, replay e encerrada (0.4747ms)
+✔ teste A/B: sorteio entre as variantes ativas e o que fica vazio vem da oferta (1.266778ms)
+✔ público do ao vivo minuto a minuto (0.250784ms)
+✔ HOTP confere com os vetores da RFC 4226 (1.840832ms)
+✔ TOTP confere com os vetores da RFC 6238 (0.250394ms)
+✔ verifyTotp aceita um passo de diferença e recusa dois (0.510987ms)
+✔ base32 vai e volta, e o otpauth leva o segredo (1.128051ms)
+✔ SecretBox cifra, decifra, recusa adulteração e troca de contexto (1.254665ms)
+✔ tokens e códigos de recuperação (0.756252ms)
+✔ regra de senha (0.338037ms)
+✔ bloqueio progressivo (0.191786ms)
+✔ perfis padrão respeitam o alcance de cada permissão (0.568964ms)
+✔ só o administrador tem as permissões que exigem 2FA (0.341252ms)
+✔ linhas da matriz conferidas uma a uma (0.258359ms)
+✔ união de perfis fica com o maior alcance (0.306057ms)
+✔ contraste segue a fórmula da WCAG (0.343947ms)
+✔ o tema da WTA sai igual ao padrão (0.635899ms)
+✔ cor escura recebe texto branco; cor clara recebe texto escuro (0.613517ms)
+✔ cor quase branca serve no tema escuro, mas não no claro (0.58238ms)
+✔ formato inválido é recusado (0.183399ms)
+✔ toda cor válida gera tema com contraste ou é recusada com explicação (34.721091ms)
+(node:14120) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ motor (testes portados do WTA Forms)
+  ✔ contato é a primeira pergunta e vira lead só com nome + WhatsApp (3.089685ms)
+  ✔ migração move o contato para o início em formulários antigos (0.639776ms)
+  ✔ vira lead e qualificado ao informar WhatsApp válido (0.531946ms)
+  ✔ telefone inválido não gera lead (0.494646ms)
+  ✔ regra do documento: parcela >= 1000 OU reserva >= 50 mil, E não "apenas pesquisando" (0.756692ms)
+  ✔ tela final: qualificado → agenda, não qualificado → obrigado (0.8369ms)
+  ✔ aviso condicional do cônjuge (0.264991ms)
+  ✔ salto condicional e pergunta suprimida (0.578462ms)
+  ✔ pontuação e classificação (0.399731ms)
+  ✔ WhatsApp colado em qualquer formato (0.394041ms)
+  ✔ telefones brasileiros e internacionais (0.752975ms)
+  ✔ payload para CRM traz respostas por chave, contato e UTMs (1.201135ms)
+✔ motor (testes portados do WTA Forms) (3103.562265ms)
+▶ motor: mesmo resultado que o WTA Forms
+  ✔ evaluate, próximo passo, textos, variáveis e payload idênticos (239.586547ms)
+✔ motor: mesmo resultado que o WTA Forms (239.753435ms)
+▶ formulários do CRM
+  ✔ importar do WTA Forms: o mesmo formulário, sem webhooks nem tokens (57.253722ms)
+  ✔ rascunho não abre; publicado abre no endereço dos formulários (27.583351ms)
+  ✔ respostas parciais: lead no contato, atualização a cada pergunta, qualificado só ao terminar (160.558146ms)
+  ✔ não qualificado vai para a tela de obrigado; sem contato não vira lead (41.117646ms)
+  ✔ link curto, pausar e tirar do ar (84.485498ms)
+  ✔ novo a partir do modelo e limite de formulários do plano (22.459875ms)
+✔ formulários do CRM (393.952976ms)
+▶ formulários do CRM: destino no CRM
+  ✔ configura o destino: funil, etapas, responsável, etiquetas, campos e Calendly (108.41622ms)
+  ✔ uma pessoa = um contato e um negócio, atualizados a cada resposta (2602.521457ms)
+(node:14120) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+  ✔ contato que já existe (mesmo WhatsApp) é reaproveitado, com o nome do cadastro (35.322699ms)
+  ✔ parou no meio: etiqueta e gatilho depois dos minutos do formulário (80.865358ms)
+✔ formulários do CRM: destino no CRM (2827.533057ms)
+▶ formulários do CRM: painel de edição
+  ✔ rascunho salvo, publicar alterações e descartar (33.930889ms)
+  ✔ duplicar leva a configuração e o destino no CRM (sem link curto e sem token) (14.60958ms)
+  ✔ imagens e vídeos das telas: endereço público, sem SVG (29.266316ms)
+✔ formulários do CRM: painel de edição (78.170718ms)
+▶ formulários do CRM: rastreamento e integrações
+  ✔ configura webhooks e a API de Conversões (token e cabeçalhos cifrados) (67.580138ms)
+  ✔ PageView pela API de Conversões com o mesmo ID do pixel (29.417706ms)
+  ✔ cada evento vai aos webhooks e ao Meta, em ordem, sem duplicar (109.798159ms)
+  ✔ "Enviar teste" e exemplo dos dados (11.572492ms)
+✔ formulários do CRM: rastreamento e integrações (218.696233ms)
+▶ formulários do CRM: respostas e análise
+  ✔ lista com busca, período e contagens (43.09217ms)
+  ✔ detalhe: respostas, origem, linha do tempo e envios (13.097077ms)
+  ✔ reenviar às integrações (21.416942ms)
+  ✔ planilha (CSV) com os filtros, sem fórmulas (8.148598ms)
+  ✔ análise do período (18.49063ms)
+  ✔ excluir a resposta (o contato continua) (19.402071ms)
+✔ formulários do CRM: respostas e análise (124.045666ms)
+▶ formulários do CRM: agendamento só com a reunião marcada
+  ✔ Calendly sem o evento, ou com reunião que não existe, não conta como agendado (73.695154ms)
+✔ formulários do CRM: agendamento só com a reunião marcada (73.866912ms)
+▶ formulários do CRM: token do Calendly com permissões escolhidas
+  ✔ token sem users:read é aceito pelas reuniões do próprio usuário (24.517326ms)
+✔ formulários do CRM: token do Calendly com permissões escolhidas (24.6706ms)
+▶ formulários do CRM: agenda do CRM e lembrete antes do compromisso
+  ✔ tela final com a agenda do CRM: horários livres do responsável (24.329499ms)
+  ✔ reserva: compromisso na Agenda, agendado, sem marcar o mesmo horário duas vezes (107.992073ms)
+  ✔ automação "antes do compromisso" com data e hora na mensagem (41.534386ms)
+✔ formulários do CRM: agenda do CRM e lembrete antes do compromisso (174.177674ms)
+▶ formulários do CRM: apagar todas as respostas antes da campanha
+  ✔ zera respostas, envios e visitas; o formulário e os contatos continuam (39.902966ms)
+✔ formulários do CRM: apagar todas as respostas antes da campanha (40.085995ms)
+✔ estado do formulário para a sigla do endereço do contato (0.415801ms)
+(node:14666) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ formulários: leitura do envio
+  ✔ formulário HTML simples / Elementor simples (nomes dos campos em português) (2.956919ms)
+  ✔ Elementor (dados avançados), Typeform e Tally (0.99845ms)
+  ✔ WTA Forms: respostas já formatadas, situação e o identificador da resposta (0.735002ms)
+  ✔ campo isca e e-mail sem nome de campo conhecido (0.236127ms)
+✔ formulários: leitura do envio (3111.952161ms)
+▶ formulários: endereço exclusivo, sem chave e sem n8n
+  ✔ cria o formulário (só quem administra integrações) e o endereço aparece sempre (39.795595ms)
+  ✔ envio em JSON: contato, negócio na etapa, etiqueta, origem e as respostas na nota (69.983817ms)
+  ✔ resposta enviada aos poucos (WTA Forms): um contato, um negócio e uma nota atualizada (133.144199ms)
+  ✔ formulário HTML enviado pelo navegador: página de obrigado (ou a página escolhida) (54.505646ms)
+  ✔ erros claros, robô, desativado e novo endereço (177.342198ms)
+✔ formulários: endereço exclusivo, sem chave e sem n8n (475.422411ms)
+(node:15208) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ telefones para comparar com o Google (3088.006515ms)
+✔ credencial do Google de cada empresa: cifrada, só dela, só administrador (57.92951ms)
+✔ Google Agenda: conecta, envia compromissos do CRM e traz os eventos do Google (282.370707ms)
+(node:15208) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+✔ Google Contatos: só administrador, liga os que já existem e envia os novos sem duplicar (117.042967ms)
+✔ trocar a conta Google da agenda tira do CRM os eventos da conta anterior (84.662911ms)
+✔ autorização recusada pelo Google fica registrada; desconectar tira os eventos do Google da agenda (27.27496ms)
+(node:15749) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:15749) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+▶ Importação inteligente (atualiza sem duplicar)
+  ✔ prévia e importação: ID, e-mail, telefone e nome completo; novo; campos vazios preservados; dúvidas vão para revisão (175.027298ms)
+  ✔ 8. importar o mesmo arquivo de novo não cria nada nem repete telefone, e-mail ou etiqueta (125.646394ms)
+  ✔ revisão: escolher o contato certo ou ignorar (34.328148ms)
+  ✔ uma importação de contatos por vez (31.011827ms)
+✔ Importação inteligente (atualiza sem duplicar) (3580.259292ms)
+▶ Reverter importação
+  ✔ 13–16. criados vão para a lixeira, atualizados voltam, o que mudou depois vira conflito (68.615603ms)
+✔ Reverter importação (68.848264ms)
+▶ Exclusão em lote por etiqueta e lixeira
+  ✔ 11–12, 17. só os criados pela importação; os antigos com a etiqueta ficam; restaurar volta com telefone e etiqueta (177.784409ms)
+✔ Exclusão em lote por etiqueta e lixeira (178.152591ms)
+▶ Milhares de linhas
+  ✔ 18. 3 mil contatos: importar, importar de novo sem duplicar e reverter tudo (93579.858374ms)
+✔ Milhares de linhas (93580.241203ms)
+▶ Campos obrigatórios ao marcar ganho
+  ✔ administradora, grupo e cota, objetivo, aniversário, data e valor: a janela de ganho grava tudo junto (127.002467ms)
+  ✔ "não sei agora" fecha sem o aniversário e cria a tarefa; opção repetida (acento/maiúscula) não entra (66.302945ms)
+  ✔ campo de texto vira lista de opções (os textos já gravados viram opções) (58.507474ms)
+✔ Campos obrigatórios ao marcar ganho (252.131897ms)
+▶ mover todos os negócios de uma etapa
+  ✔ conta, move os em andamento e não marca o evento para automações quando pedido (81.42692ms)
+✔ mover todos os negócios de uma etapa (81.584332ms)
+(node:16687) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:16687) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+✔ resultado da call: concluir pede o resultado, reabrir apaga (3125.526522ms)
+✔ indicadores comerciais: contatados, calls, vendas na call e no follow-up, conversão (318.067645ms)
+(node:17228) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ fluxos do Instagram
+  ✔ a conta ativa os avisos que os fluxos usam (comentários, live, menções, reações, cliques) (54.04366ms)
+  ✔ comentário "eu quero": responde no comentário e no privado; clique, pergunta, condição e ação (237.623726ms)
+  ✔ palavra no direct com botão (o Instagram recusa o modelo: vai como resposta rápida) e espera de 5 minutos (130.579304ms)
+  ✔ menção e resposta a story, reação e comentário em live (174.994503ms)
+  ✔ no comentário, o direct só abre pelo clique: texto direto falha com o motivo; publicação escolhida (62.448562ms)
+  ✔ publicar com erro é barrado; rascunho não mexe no publicado; pausar, duplicar, excluir (116.562923ms)
+  ✔ publicações, biblioteca de mídia (bloco de mídia manda o arquivo) e contatos com a janela aberta (108.716834ms)
+✔ fluxos do Instagram (3994.388684ms)
+(node:17770) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ investimento lançado à mão: criar, mudar, apagar e quem pode (3187.625777ms)
+✔ Meta Ads: liga a conta, importa o gasto por dia e atualiza (174.305735ms)
+(node:17770) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+✔ KPIs por período: funil, no-show, custos, ROAS e conversão (186.975562ms)
+✔ KPIs fiéis: um painel por funil, conferência e tirar da conta (397.355026ms)
+✔ desligar a conta da Meta tira o gasto importado (13.58497ms)
+✔ KPIs por anúncio: investimento da Meta, leads pelo ad_id ou pelo nome e custos (70.688037ms)
+(node:18313) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ WhatsApp oficial (Cloud API)
+  ✔ cadastrar: token errado mostra o erro; certo conecta e mostra o endereço dos avisos (63.944201ms)
+  ✔ a Meta verifica o endereço; aviso sem assinatura certa é recusado (13.867508ms)
+  ✔ mensagem recebida cria o contato e a conversa; a resposta sai pela Cloud API e o status volta (98.203294ms)
+  ✔ imagem recebida é baixada da Meta e fica no histórico (34.020755ms)
+(node:18313) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+  ✔ fora das 24 h: texto livre é recusado; modelo criado, aprovado e enviado (86.118701ms)
+  ✔ sincronizar traz os modelos da Meta; outra empresa não vê; excluir apaga lá e aqui (30.671445ms)
+  ✔ campanha pelo WhatsApp oficial sai com o modelo e as variáveis de cada contato (256.051793ms)
+✔ WhatsApp oficial (Cloud API) (3651.086566ms)
+▶ modelos com mídia e botões de link
+  ✔ cabeçalho de imagem vai para a Meta como arquivo de exemplo; o envio leva o link da imagem (84.403378ms)
+  ✔ modelo com imagem trazido da Meta usa o exemplo guardado lá (41.960767ms)
+✔ modelos com mídia e botões de link (126.804383ms)
+▶ registro do número e chaves
+  ✔ com o PIN, o número é registrado na Cloud API; PIN errado mostra o erro (23.743488ms)
+✔ registro do número e chaves (23.924514ms)
+▶ Instagram
+  ✔ cadastrar e receber: o contato nasce com o @ do Instagram (42.830754ms)
+  ✔ responder dentro de 24 h; depois disso o Instagram não deixa (30.150626ms)
+  ✔ aviso assinado com a segunda chave (app do Instagram) também vale (28.491953ms)
+  ✔ o contato do Instagram ganha o nome do perfil e o e-mail e telefone que a pessoa escreveu (62.982279ms)
+  ✔ mídia do direct: áudio, arquivo buscado de novo, reels; responder com áudio gravado (345.283887ms)
+  ✔ o token do Instagram é renovado sozinho antes dos 60 dias (81.720856ms)
+✔ Instagram (591.96505ms)
+▶ WhatsApp oficial pelo QR code da Meta (coexistência)
+  ✔ a plataforma configura o app da Meta; a empresa conecta pelo QR code; ecos, histórico e clique do anúncio; a compra volta para a Meta (166.992091ms)
+✔ WhatsApp oficial pelo QR code da Meta (coexistência) (167.196249ms)
+(node:18893) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ o padrão é exigir; só "false" ou "0" desliga (2935.356135ms)
+✔ administrador sem 2FA abre as áreas administrativas e a plataforma (131.974465ms)
+✔ quem ativou a 2FA continua precisando do código para entrar (78.272546ms)
+(node:19435) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ status da operação
+  ✔ volume, tempo de resposta, fila e atendentes (184.931618ms)
+  ✔ cada um vê o seu alcance; outra empresa não vê nada (48.478471ms)
+✔ status da operação (3378.680936ms)
+(node:19435) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+▶ ações agendadas
+  ✔ agendar uma mensagem; sai no horário em nome de quem agendou (147.489135ms)
+  ✔ mudar o horário e cancelar só antes de sair; a lista junta tarefas e automações (91.848636ms)
+✔ ações agendadas (239.810056ms)
+(node:19978) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ empresas na plataforma
+  ✔ edita nome e contato e reenvia o convite do administrador (24.662971ms)
+  ✔ exclui só com o identificador digitado; a empresa da WTA não sai (120.752694ms)
+✔ empresas na plataforma (3212.206225ms)
+▶ planos e limites
+  ✔ plano com limites; a empresa vê o próprio plano e o uso (23.196784ms)
+  ✔ o limite de usuários barra o convite além do plano (17.513653ms)
+  ✔ domínio próprio só no plano que permite (165.166971ms)
+  ✔ plano em uso não é excluído (5.481294ms)
+✔ planos e limites (211.918651ms)
+▶ marca e acesso pelo domínio
+  ✔ paletas prontas passam no contraste; menu claro demais é recusado (27.578505ms)
+  ✔ logotipo enviado aparece por endereço público; formato errado é recusado (26.319032ms)
+  ✔ no domínio verificado, a tela de login recebe a marca e o login entra direto na empresa (43.956055ms)
+✔ marca e acesso pelo domínio (98.404955ms)
+▶ Greenn
+  ✔ segredo errado: 404; o endereço aparece para o superadministrador (6.360775ms)
+  ✔ venda paga cria a empresa com o plano, convida o comprador, e repetir não duplica (66.40468ms)
+  ✔ reembolso suspende na hora; nova compra reativa (17.746486ms)
+  ✔ assinatura: paga vale até o fim do contrato; cancelada vale até o fim e depois suspende (145.637458ms)
+  ✔ produto sem plano, aguardando pagamento e corpo inválido ficam só registrados (11.328476ms)
+✔ Greenn (264.455869ms)
+(node:20520) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ Data do fechamento
+  ✔ ganho com a data em que fechou de verdade: o relatório conta naquele mês (64.417145ms)
+  ✔ corrigir a data de um negócio já fechado (54.520924ms)
+  ✔ fechar vários de uma vez com a data certa; os que não dá voltam com o motivo (92.130462ms)
+✔ Data do fechamento (3344.761021ms)
+▶ Pós-venda
+  ✔ configuração: padrão sugerido, só o administrador salva e confere o que falta (27.786444ms)
+(node:20520) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+  ✔ X dias depois do ganho: avisa a equipe por WhatsApp e no CRM, e repete a cada Y dias até o limite (253.726309ms)
+  ✔ tela: lista quem contatar com a mensagem pronta; "Feito" tira da lista (64.707443ms)
+  ✔ "a partir de": negócios antigos não entram (16.997166ms)
+✔ Pós-venda (363.765419ms)
+✔ as migrações desta versão são encontradas (2784.01167ms)
+(node:21060) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ migração pendente deixa a API fora de serviço até ser aplicada (259.412394ms)
+(node:21581) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ Transcrição das notas de áudio
+  ✔ texto do whisper fica limpo, sem marcas como [Música] ou (risos) (0.900269ms)
+  ✔ no próprio servidor: a nota nasce "transcrevendo" e ganha o texto (103.112175ms)
+  ✔ chave da OpenAI: só o administrador configura, é conferida e fica cifrada (63.211598ms)
+  ✔ campanha: 2 versões da mensagem pela IA da empresa, com as mesmas variáveis (19.594633ms)
+  ✔ pela OpenAI: transcrever de novo uma nota antiga usa a chave da empresa (75.663618ms)
+  ✔ falha na OpenAI marca "não foi possível" e dá para tentar de novo (152.788214ms)
+  ✔ remover a chave volta para o servidor (7.33799ms)
+✔ Transcrição das notas de áudio (3527.737237ms)
+(node:22179) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:22179) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+▶ Avisos de cada operadora (formato único)
+  ✔ Twilio/Telnyx, Plivo, Infobip, central SIP, Zenvia e API própria (2.807586ms)
+✔ Avisos de cada operadora (formato único) (3218.472993ms)
+▶ Campanha de voz
+  ✔ operadora: só o administrador cadastra; o token fica cifrado e não volta (43.181965ms)
+  ✔ áudio gravado na hora vira MP3 na biblioteca (113.090759ms)
+  ✔ teste: confere as credenciais, liga de verdade e só fica "testada" quando atendem (115.139451ms)
+  ✔ público por telefone: vale fixo e celular; quem não tem telefone fica de fora (15.015382ms)
+  ✔ cria, confere o que falta e liga para o público (163.271356ms)
+  ✔ atendeu e apertou 1: etiqueta, aviso ao responsável e WhatsApp; atendida marca a etiqueta de sucesso (110.474132ms)
+  ✔ não atendeu: sai o SMS pela operadora; o relatório mostra o resultado de cada ligação (25.739976ms)
+  ✔ endereço de aviso adulterado ou de outra operadora: 404 (6.362237ms)
+  ✔ não dá para excluir a operadora com campanha em andamento (5.626954ms)
+✔ Campanha de voz (598.954215ms)
+▶ Zenvia, central SIP e API própria
+  ✔ Zenvia: liga com o número nacional e o resultado é consultado pelo despachante (116.712231ms)
+  ✔ central própria (Asterisk): confere a ARI e avisa por GET com a tecla e o fim (88.988728ms)
+  ✔ API própria: manda o pedido com o endereço de retorno (16.422551ms)
+✔ Zenvia, central SIP e API própria (222.546966ms)
+▶ Velip
+  ✔ cadastro com o token, conferência e catálogo (vozes e áudios da conta) (25.018008ms)
+  ✔ campanha: o áudio vai uma vez para a Velip; teclas, novas tentativas e horário por DDD (191.901661ms)
+  ✔ sem aviso: o despachante pergunta à Velip pelo resultado; o SMS de "não atendeu" sai pela Velip (95.144277ms)
+  ✔ texto falado (TTS) com <NOME> e transferência para a fila, com gravação (56.137533ms)
+  ✔ novas tentativas: "não atendeu" espera a última tentativa; o SMS só sai se ninguém atendeu; relatório (251.299084ms)
+  ✔ relatório: duração estimada do texto falado; só para campanhas de voz (7.035586ms)
+  ✔ Velip com novas tentativas e sem aviso: acha o resultado pela lista (ctid de 15 caracteres), atendeu e manda o WhatsApp (182.053087ms)
+  ✔ ligações encerradas sem aviso da operadora: "Buscar os resultados" confere de novo, sem WhatsApp atrasado (162.846885ms)
+  ✔ WhatsApp pelo resultado: uma mensagem para quem atendeu, outra para caixa postal; caixa postal marcada por padrão (206.402798ms)
+  ✔ nova tentativa sai da fila se o contato recebeu por outra campanha; pausar segura o WhatsApp; editar o WhatsApp com a campanha rodando (303.497172ms)
+  ✔ recursos da Velip com outra operadora: avisa que não dá (4.956311ms)
+✔ Velip (1487.186097ms)
+(node:22807) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ Webinários
+  ✔ cria, configura, valida e publica com link exclusivo (58.408573ms)
+  ✔ página pública: inscrição e sala no link, sem segredos do CRM (11.14897ms)
+  ✔ inscrição vira contato com etiqueta e gatilho; sala no ponto da sessão (81.524155ms)
+  ✔ chat da sessão, comentário aprovado volta em outra sessão e equipe fala no chat (1159.178756ms)
+  ✔ suporte com a IA da empresa e resposta da equipe (48.99552ms)
+  ✔ clique na oferta leva os dados ao checkout; compra na Greenn aparece na sala e nas métricas (82.303411ms)
+  ✔ quem não compareceu ganha a etiqueta quando a sessão acaba (65.111642ms)
+  ✔ automação com gatilho de webinário (11.3144ms)
+  ✔ pausado: a página avisa e não aceita inscrição (11.925984ms)
+✔ Webinários (4629.256242ms)
+(node:23350) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ fluxos do WhatsApp oficial
+  ✔ criar o fluxo de transmissão: começa pelo modelo; só publica com modelo aprovado e botões ligados (108.289905ms)
+(node:23350) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+  ✔ transmissão: a campanha com o fluxo manda o modelo com o dado de cada botão (349.364104ms)
+  ✔ o clique no botão do modelo continua o fluxo: etiqueta, pergunta com validação e resposta final (119.643526ms)
+  ✔ escrever o nome do botão vale como clique; botão da mensagem interativa continua o caminho (76.294255ms)
+  ✔ resultados: disparos, cliques por botão e quem tocou na campanha (22.283789ms)
+  ✔ palavra-chave: mensagem com a palavra começa o fluxo para quem escreveu (106.17367ms)
+✔ fluxos do WhatsApp oficial (3889.861043ms)
+(node:23892) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ Conversa com IA nos fluxos (Claude)
+  ✔ IA da empresa: escolher o Claude confere a chave e guarda cifrada (58.426518ms)
+  ✔ a IA escreve a primeira mensagem, conversa e, no objetivo, segue pela saída "Objetivo atingido" (195.884915ms)
+  ✔ pediu alguém da equipe: a IA avisa e o fluxo segue pela saída da equipe, com o resumo (86.3968ms)
+  ✔ primeira mensagem escrita, limite de respostas e IA fora do ar seguem pela saída "Limite" (199.634504ms)
+  ✔ alguém da equipe respondendo pelo celular para a conversa com IA (61.254314ms)
+  ✔ a mesma palavra-chave não pode estar em dois fluxos do mesmo número (47.563897ms)
+  ✔ Agenda do CRM: a IA oferece horários livres e marca a reunião escolhida (173.446472ms)
+  ✔ Calendly: a IA oferece os horários do Calendly e manda o link do horário escolhido (121.833157ms)
+✔ Conversa com IA nos fluxos (Claude) (4042.55663ms)
+(node:24413) [FSTDEP022] FastifyWarning: The router options for maxParamLength property access is deprecated. Please use "options.routerOptions" instead for accessing router options. The router options will be removed in `fastify@6`.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ Fluxos no WhatsApp por QR code
+  ✔ o número de QR code aparece para os fluxos e o fluxo novo já vem com um exemplo pronto (40.980431ms)
+  ✔ palavra-chave: mensagem com opções numeradas e "digitando…"; o número escolhe o caminho (154.863808ms)
+  ✔ aceita o nome ou uma palavra da opção; resposta fora das opções pede de novo (até 2 vezes) (214.74114ms)
+  ✔ com a saída "Outra resposta" ligada, segue por ela; a equipe respondendo pelo celular para o fluxo (141.043696ms)
+(node:24413) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+  ✔ campanha com fluxo pelo QR code: manda a primeira mensagem para a base e a resposta continua (385.816889ms)
+✔ Fluxos no WhatsApp por QR code (4057.001508ms)
+▶ Palavra-chave, teste no próprio celular e conversa completa
+  ✔ palavra-chave exata ("#01") começa o fluxo mesmo com outro fluxo esperando resposta (89.20844ms)
+  ✔ mensagem para si mesmo no celular conectado também testa o fluxo (36.413425ms)
+  ✔ diagnóstico: o que aconteceu com cada mensagem que chegou (29.20476ms)
+  ✔ endereço privado (@lid): aprende o número e mostra também o que foi mandado pelo celular (30.983ms)
+  ✔ sincronizar com o celular: traz para a conversa o que o aviso não trouxe, em ordem (36.845348ms)
+✔ Palavra-chave, teste no próprio celular e conversa completa (223.33856ms)
+▶ Nome do contato e primeira_resposta no fluxo
+  ✔ pergunta que guarda a resposta no nome do contato; ação "Atualizar o nome" (115.159404ms)
+  ✔ primeira_resposta: vazia segue o lembrete; com valor (respondeu durante a espera) segue o agradecimento (271.842696ms)
+✔ Nome do contato e primeira_resposta no fluxo (387.378458ms)
+▶ Nome do contato novo vindo do WhatsApp
+  ✔ nome do perfil vira nome e sobrenome; conversa começada pelo nosso celular busca o nome na Evolution (472.041672ms)
+✔ Nome do contato novo vindo do WhatsApp (472.236884ms)
+▶ Buscar nomes no WhatsApp (uma vez, devagar)
+  ✔ completa só os contatos sem nome, cada um uma vez; não repete a busca (198.329211ms)
+✔ Buscar nomes no WhatsApp (uma vez, devagar) (198.522259ms)
+▶ Fluxo com espera em segundos e "digitando…"
+  ✔ espera antes da primeira mensagem e entre mensagens, com "digitando…" no QR code (3245.180001ms)
+✔ Fluxo com espera em segundos e "digitando…" (3245.545769ms)
+ℹ tests 481
+ℹ suites 105
+ℹ pass 481
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 447463.325397
