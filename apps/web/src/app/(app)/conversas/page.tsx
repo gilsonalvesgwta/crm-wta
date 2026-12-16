@@ -247,7 +247,7 @@ function Conversations() {
           )}
         </section>
         <section aria-label="Conversa" className={`flex min-w-0 flex-col ${f.c ? '' : 'max-lg:hidden'}`}>
-          {f.c ? <Thread key={f.c} id={f.c} onBack={() => setF({ c: '' })} onActivity={load} canHide={canHide} onHide={(id, hidden) => void bulk(hidden, [id])} />
+          {f.c ? <Thread key={f.c} id={f.c} accountId={f.acc || undefined} onBack={() => setF({ c: '' })} onActivity={load} canHide={canHide} onHide={(id, hidden) => void bulk(hidden, [id])} />
             : <p className="m-auto p-6 text-center text-[13px] text-muted">Escolha uma conversa na lista ou comece uma nova.</p>}
         </section>
       </div>
@@ -257,7 +257,8 @@ function Conversations() {
   );
 }
 
-function Thread({ id, onBack, onActivity, canHide, onHide }: {
+function Thread({ id, accountId, onBack, onActivity, canHide, onHide }: {
+  accountId?: string;
   id: string; onBack: () => void; onActivity: () => void; canHide: boolean; onHide: (id: string, hidden: boolean) => void;
 }) {
   const { can, me } = useSession();
@@ -367,7 +368,7 @@ function Thread({ id, onBack, onActivity, canHide, onHide }: {
           <p className="text-[12px] text-muted">Esta conversa é de {conv.assignee.name}.</p>
         ) : null}
       </header>
-      <MessageThread contactId={c.id} contactName={c.name} conversation={{ id: conv.id, channel }} canSend onActivity={onActivity}
+      <MessageThread contactId={c.id} contactName={c.name} conversation={{ id: conv.id, channel }} canSend onActivity={onActivity} preferAccountId={accountId}
         height="h-[calc(100dvh-420px)] min-h-[340px]" target={fullTarget} />
     </>
   );
