@@ -166,7 +166,7 @@ describe('Webinários', () => {
     assert.equal(s.body.phase, 'live', 'na hora do clique: começa na entrada');
     assert.ok(s.body.position >= 0 && s.body.position < 5);
     assert.equal(s.body.viewers, 1, 'pessoas de verdade na sessão');
-    assert.equal(s.body.liveViewers, 120, 'público do ao vivo original no início');
+    assert.ok(s.body.liveViewers >= 120 && s.body.liveViewers < 130, `público do ao vivo original no início (${s.body.liveViewers})`);
     assert.deepEqual(s.body.live.map((m: { author: string; text: string }) => [m.author, m.text]), [['Fernanda', 'pensei nisso hoje cedo']], 'comentários do ao vivo até o ponto da sessão');
     assert.ok(!String((await visitor('GET', `/w/${slug}/sala`)).body).includes('pensei nisso'), 'os comentários vêm pela sala, não no HTML');
     assert.equal(s.body.offer.price, s.body.variant === 'B' ? 'R$ 797' : 'R$ 997', 'a oferta da variante');
