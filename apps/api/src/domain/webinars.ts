@@ -295,7 +295,8 @@ export function publicView(c: WebinarConfig, variantKey: string) {
     room: c.room,
     registration: c.registration,
     chat: { enabled: c.chat.enabled, allowComments: c.chat.allowComments },
-    offer: offerFor(c, variantKey),
+    // O link do checkout só vai no clique (com os dados da pessoa).
+    offer: (({ url: _url, ...o }) => o)(offerFor(c, variantKey)),
     support: { enabled: c.support.enabled },
     purchaseNotices: c.purchaseNotices.enabled,
     replay: { enabled: c.replay.enabled, hours: c.replay.hours },
