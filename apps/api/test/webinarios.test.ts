@@ -139,6 +139,8 @@ describe('Webinários', () => {
     assert.equal((await visitor('GET', `/w/${slug}/sala`)).status, 200);
     assert.equal((await visitor('GET', '/w/nao-existe')).status, 404);
     assert.equal((await visitor('GET', '/api/w/assets/room.js')).status, 200);
+    // A tela de espera e os botões começam escondidos de verdade (o CSS não pode mostrar o que tem hidden).
+    assert.match(String((await visitor('GET', '/api/w/assets/room.css')).body), /\[hidden\]\{display:none!important\}/);
   });
 
   let reg: { id: string; token: string };
