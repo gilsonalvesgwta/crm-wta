@@ -12,6 +12,20 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Webinários automáticos (16 dez 2026)
+
+- Menu **Webinários**: link exclusivo por webinário (`forms.wtatech.com.br/w/{link}`), página de inscrição (título, promessa, tópicos, imagem, nome/e-mail/WhatsApp, escolha da sessão) e sala.
+- **Vídeo** no YouTube (não listado; player sem controles, cortado e travado) ou no **Bunny Stream** (HLS em player próprio). Ninguém volta, avança ou acelera; quem entra atrasado entra no ponto em que a sessão está. Replay com pausa (sem avançar) por X horas.
+- **Horários**: fixos (dias da semana ou datas, vários horários, tolerância para entrar atrasado), *just in time* (a cada N minutos) ou na hora do clique; fuso da empresa.
+- **Sala**: formatos Clássica, Meet e Live (9:16, chat por cima no celular), selo configurável ("Transmissão agora", "Replay"…), número real de pessoas na sessão, cores, logo, idioma (PT/EN/ES), botão para ativar o som.
+- **Chat**: comentários das pessoas (ou "Comentários desativados"), mensagens programadas da equipe no minuto exato (com fixar e colar várias de uma vez), mensagem da equipe na hora para as sessões passando, e comentários **reais** de turmas anteriores aprovados pela equipe voltando no mesmo minuto (com o primeiro nome e o símbolo ↺). Não há audiência nem compras inventadas.
+- **Suporte** particular: a IA da empresa (OpenAI ou Claude) responde com as informações cadastradas; o resto vai para a aba Suporte do painel.
+- **Oferta** no minuto escolhido (some quando quiser), preço riscado, parcelas, contador (opcional) e link do checkout com nome, e-mail, WhatsApp e UTMs; **teste A/B/C/D** com sorteio por inscrito. Avisos de **compras reais** do webinário (Greenn) na sala.
+- **CRM**: cada inscrito vira contato (sem duplicar), negócio opcional no funil, etiquetas por etapa (inscreveu, entrou, clicou na oferta, comprou, não compareceu, saiu antes da oferta) e gatilhos de automação "Webinário: …" (por webinário ou todos). Compra aprovada na Greenn marca a inscrição.
+- **Métricas**: inscritos, presença (ao vivo e replay), chegaram na oferta, clicaram, compraram, faturamento, retenção minuto a minuto, comparação das variantes e sessões; lista de inscritos com origem.
+- **Rastreamento**: Pixel do Meta (PageView, Lead, ViewContent, InitiateCheckout), GTM e GA4.
+- Migração 0055 (só cria `webinars`, `webinar_registrations`, `webinar_messages`, `webinar_minutes`, funções de busca pública e do despachante, e acrescenta os gatilhos de webinário em `app.automation_scan_events`). Sem mudança na stack: o endereço usa o roteador dos formulários.
+
 ### Conversa com IA marca horário, palavra-chave única e aviso de vencimento da Meta (15 dez 2026)
 
 - **Conversa com IA › Marcar horário**: Agenda do CRM (quem atende, duração, dias à frente, dias da semana, horário, antecedência, título e local) ou **Calendly** (tipo de evento da conta da empresa). A IA recebe só horários livres de verdade (até 3 por dia, em até 5 dias) e, quando a pessoa escolhe, a Agenda do CRM marca a reunião na hora (ligada ao contato e ao negócio aberto, conferindo de novo que o horário está livre); no Calendly, a pessoa recebe o link do próprio horário com nome e e-mail preenchidos. Saída **Marcou horário**, com `{{compromisso_data}}`, `{{compromisso_hora}}` e `{{compromisso_link}}`. Horário fora da lista não marca.

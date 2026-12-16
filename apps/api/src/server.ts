@@ -20,7 +20,10 @@ export async function createApp(cfg: Config, opts: { logger?: boolean } = {}): P
     // o que não começa com /api é a página pública do formulário.
     rewriteUrl: (req: { url?: string }) => {
       const url = req.url ?? '/';
-      return url === '/api' || url.startsWith('/api/') || url.startsWith('/api?') ? url : `/api/p/page${url === '/' ? '' : url}`;
+      if (url === '/api' || url.startsWith('/api/') || url.startsWith('/api?')) return url;
+      // Webinários: /w/{link} e /w/{link}/sala.
+      if (url.startsWith('/w/')) return `/api/w/page${url.slice(2)}`;
+      return `/api/p/page${url === '/' ? '' : url}`;
     },
     logger: opts.logger === false || cfg.LOG_LEVEL === 'silent' ? false : { level: cfg.LOG_LEVEL },
   });

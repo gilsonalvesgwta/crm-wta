@@ -23,6 +23,7 @@ type Trigger =
   | { type: 'contact.created' | 'lead.created' | 'deal.created' | 'deal.won' | 'deal.lost' | 'message.received' }
   | { type: FormTrigger; formId?: string | null }
   | { type: GreennTrigger; productId?: string | null }
+  | { type: WebinarTrigger; webinarId?: string | null }
   | { type: 'deal.stage_changed'; stageId?: string | null }
   | { type: 'birthday'; time: string }
   | { type: 'deal.inactive'; days: number }
@@ -55,6 +56,8 @@ type FormTrigger = 'form.lead_created' | 'form.answered' | 'form.qualified' | 'f
 const isFormTrigger = (t: string): t is FormTrigger => t.startsWith('form.');
 type GreennTrigger = 'greenn.paid' | 'greenn.waiting_payment' | 'greenn.refused' | 'greenn.refunded' | 'greenn.subscription_active' | 'greenn.subscription_canceled' | 'greenn.abandoned';
 const isGreennTrigger = (t: string): t is GreennTrigger => t.startsWith('greenn.');
+type WebinarTrigger = 'webinar.registered' | 'webinar.attended' | 'webinar.offer_clicked' | 'webinar.purchased' | 'webinar.missed' | 'webinar.left_early';
+const isWebinarTrigger = (t: string): t is WebinarTrigger => t.startsWith('webinar.');
 
 const TRIGGERS: { type: Trigger['type']; label: string }[] = [
   { type: 'contact.created', label: 'Contato novo' },
@@ -81,6 +84,12 @@ const TRIGGERS: { type: Trigger['type']; label: string }[] = [
   { type: 'greenn.subscription_active', label: 'Greenn: assinatura ativa (paga ou em teste)' },
   { type: 'greenn.subscription_canceled', label: 'Greenn: assinatura cancelada ou atrasada' },
   { type: 'greenn.abandoned', label: 'Greenn: carrinho abandonado' },
+  { type: 'webinar.registered', label: 'Webinário: inscreveu' },
+  { type: 'webinar.attended', label: 'Webinário: entrou na sala' },
+  { type: 'webinar.offer_clicked', label: 'Webinário: clicou na oferta (e ainda não comprou)' },
+  { type: 'webinar.purchased', label: 'Webinário: comprou' },
+  { type: 'webinar.missed', label: 'Webinário: não compareceu' },
+  { type: 'webinar.left_early', label: 'Webinário: saiu antes da oferta' },
 ];
 const ACTIONS: { type: Action['type']; label: string }[] = [
   { type: 'send_whatsapp', label: 'Enviar WhatsApp' },
@@ -304,6 +313,7 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
   const allStages = (pipelines ?? []).flatMap((p) => p.stages.map((s) => ({ ...s, pipeline: p.name, pipelineId: p.id })));
   const isDeal = d.trigger.type.startsWith('deal.') || isFormTrigger(d.trigger.type);
   const forms = useLoad(() => api<{ items: { id: string; name: string }[] }>('GET', '/api/v1/forms').then((r) => r.items).catch(() => []), []);
+  const webinars = useLoad(() => api<{ items: { id: string; name: string }[] }>('GET', '/api/v1/webinars').then((r) => r.items).catch(() => []), []);
   const greennProducts = useLoad(() => api<{ products?: { id: string; name: string | null }[] }>('GET', '/api/v1/greenn-sales').then((r) => r.products ?? []).catch(() => []), []);
 
   const setAction = (i: number, a: Action) => setD({ ...d, actions: d.actions.map((x, j) => (j === i ? a : x)) });
@@ -343,7 +353,7 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
           <Select label="Acontecimento" value={d.trigger.type}
             onChange={(e) => {
               const t = e.target.value as Trigger['type'];
-              const trigger: Trigger = t === 'activity.before' ? { type: t, minutes: 1440, activityType: 'meeting' } : t === 'birthday' ? { type: t, time: '09:00' } : t === 'deal.inactive' ? { type: t, days: 3 } : t === 'deal.stage_changed' ? { type: t, stageId: null } : isFormTrigger(t) ? { type: t, formId: null } : isGreennTrigger(t) ? { type: t, productId: null } : { type: t } as Trigger;
+              const trigger: Trigger = t === 'activity.before' ? { type: t, minutes: 1440, activityType: 'meeting' } : t === 'birthday' ? { type: t, time: '09:00' } : t === 'deal.inactive' ? { type: t, days: 3 } : t === 'deal.stage_changed' ? { type: t, stageId: null } : isFormTrigger(t) ? { type: t, formId: null } : isGreennTrigger(t) ? { type: t, productId: null } : isWebinarTrigger(t) ? { type: t, webinarId: null } : { type: t } as Trigger;
               setD({ ...d, trigger, actions: t.startsWith('deal.') || isFormTrigger(t) || t === 'activity.before' ? d.actions : d.actions.filter((a) => a.type !== 'move_stage') });
             }}>
             {TRIGGERS.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}
@@ -359,6 +369,13 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
               onChange={(e) => setD({ ...d, trigger: { type: d.trigger.type as FormTrigger, formId: e.target.value || null } })}>
               <option value="">Qualquer formulário</option>
               {(forms.data ?? []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+            </Select>
+          ) : null}
+          {isWebinarTrigger(d.trigger.type) ? (
+            <Select label="Webinário" value={(d.trigger as { webinarId?: string | null }).webinarId ?? ''}
+              onChange={(e) => setD({ ...d, trigger: { type: d.trigger.type as WebinarTrigger, webinarId: e.target.value || null } })}>
+              <option value="">Qualquer webinário</option>
+              {(webinars.data ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </Select>
           ) : null}
           {isGreennTrigger(d.trigger.type) ? (

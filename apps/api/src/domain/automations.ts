@@ -6,7 +6,8 @@ const uuid = z.string().uuid({ message: 'Escolha um item da lista.' });
 
 export const FORM_TRIGGERS = ['form.lead_created', 'form.answered', 'form.qualified', 'form.not_qualified', 'form.completed', 'form.scheduled', 'form.abandoned'] as const;
 export const GREENN_TRIGGERS = ['greenn.paid', 'greenn.waiting_payment', 'greenn.refused', 'greenn.refunded', 'greenn.subscription_active', 'greenn.subscription_canceled', 'greenn.abandoned'] as const;
-export const EVENT_TRIGGERS = ['contact.created', 'lead.created', 'deal.created', 'deal.stage_changed', 'deal.won', 'deal.lost', 'message.received', ...FORM_TRIGGERS, ...GREENN_TRIGGERS] as const;
+export const WEBINAR_TRIGGERS = ['webinar.registered', 'webinar.attended', 'webinar.offer_clicked', 'webinar.purchased', 'webinar.missed', 'webinar.left_early'] as const;
+export const EVENT_TRIGGERS = ['contact.created', 'lead.created', 'deal.created', 'deal.stage_changed', 'deal.won', 'deal.lost', 'message.received', ...FORM_TRIGGERS, ...GREENN_TRIGGERS, ...WEBINAR_TRIGGERS] as const;
 
 export const trigger = z.discriminatedUnion('type', [
   z.object({ type: z.literal('contact.created') }),
@@ -24,6 +25,8 @@ export const trigger = z.discriminatedUnion('type', [
     productId: z.string().trim().regex(/^[0-9A-Za-z_-]{1,40}$/, { message: 'Use o código do produto na Greenn (números).' }).nullable().optional()
       .or(z.literal('').transform(() => null)),
   })),
+  // Webinários: de um webinário (webinarId) ou de todos.
+  ...WEBINAR_TRIGGERS.map((t) => z.object({ type: z.literal(t), webinarId: uuid.nullable().optional() })),
   z.object({ type: z.literal('birthday'), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Use HH:MM.' }).default('09:00') }),
   z.object({ type: z.literal('deal.inactive'), days: z.number().int().min(1, { message: 'Mínimo 1 dia.' }).max(365) }),
   // X minutos antes de um compromisso da Agenda (reunião, ligação, visita ou qualquer um com horário).
