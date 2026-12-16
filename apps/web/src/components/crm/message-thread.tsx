@@ -327,7 +327,10 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
   const laneLocked = lane !== null && lane !== 'all' && lane !== 'removed' && sendable(lane) && lanes.length > 1;
   const laneGone = lane !== null && lane !== 'all' && !sendable(lane) && lanes.length > 1;
   // A pessoa escreveu por último para outro número (ainda conectado): avisa antes de mandar pelo número errado.
-  const mismatch = !!accountId && !!lastIn?.account && sendable(lastIn.account.id) && lastIn.account.id !== accountId ? lastIn.account : null;
+  // Só compara números do mesmo canal (escolher e-mail para quem falou no WhatsApp é uma escolha consciente).
+  const chosen = accounts?.find((a) => a.id === accountId);
+  const mismatch = chosen && lastIn?.account && sendable(lastIn.account.id) && lastIn.account.id !== chosen.id
+    && lastIn.channel === channelOfKind(chosen.kind) ? lastIn.account : null;
 
   const account = accounts?.find((a) => a.id === accountId);
   const isEmail = account?.kind === 'email_smtp';
@@ -469,7 +472,7 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
             {mismatch && !laneLocked ? (
               <div role="alert" className="flex flex-wrap items-center gap-2 rounded-[6px] border border-warn bg-warn/10 px-3 py-2 text-[13px]">
                 <span><b>Atenção:</b> {contactName?.split(/\s+/)[0] || 'a pessoa'} escreveu por último para <b>{mismatch.name}</b>. Você vai enviar por <b>{account?.name}</b>.</span>
-                <button type="button" className="font-semibold text-primary underline" onClick={() => { setAccountId(mismatch.id); setTo(''); setTpl(null); setTplOpen(false); }}>Usar {mismatch.name}</button>
+                <button type="button" className="font-semibold text-ink underline" onClick={() => { setAccountId(mismatch.id); setTo(''); setTpl(null); setTplOpen(false); }}>Usar {mismatch.name}</button>
               </div>
             ) : null}
             <div className="flex flex-wrap gap-2">
