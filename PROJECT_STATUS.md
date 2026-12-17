@@ -12,6 +12,11 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### {{email}} e {{telefone}} em campanhas e fluxos (17 dez 2026)
+
+- Campanhas (inclusive valores das variáveis de modelo do WhatsApp oficial), ligações e fluxos agora preenchem {{email}} (e-mail principal do contato, ex.: login de infoproduto) e {{telefone}}. Automações já tinham.
+- Na conversa, cada "Valor de {{n}}" do modelo tem atalhos Nome / E-mail / Telefone com os dados do contato.
+
 ### Conversas separadas por número (16 dez 2026)
 
 - Na conversa, quando o contato falou por mais de um número (WhatsApp por QR, oficial, coexistência…), aparecem abas por número (e "Número removido" para conexões excluídas) e "Todos". Abre no número por onde a pessoa escreveu por último (ou no escolhido no filtro da lista).

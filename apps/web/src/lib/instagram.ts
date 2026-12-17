@@ -131,12 +131,14 @@ export const VARIABLES: { key: string; label: string }[] = [
   { key: 'nome', label: 'Primeiro nome' },
   { key: 'nome_completo', label: 'Nome completo' },
   { key: 'usuario', label: '@ da pessoa' },
+  { key: 'email', label: 'E-mail do contato' },
   { key: 'comentario', label: 'Comentário ou mensagem' },
 ];
 export const WA_VARIABLES: { key: string; label: string }[] = [
   { key: 'nome', label: 'Primeiro nome' },
   { key: 'nome_completo', label: 'Nome completo' },
   { key: 'telefone', label: 'Telefone da pessoa' },
+  { key: 'email', label: 'E-mail do contato (ex.: login de acesso)' },
   { key: 'mensagem', label: 'Mensagem que disparou' },
   { key: 'resposta', label: 'Última resposta da pessoa' },
   { key: 'primeira_resposta', label: 'Primeira resposta da pessoa (vazia se ainda não respondeu)' },

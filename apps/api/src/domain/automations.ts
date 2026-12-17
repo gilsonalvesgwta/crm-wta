@@ -144,3 +144,10 @@ export function noticePhone(raw: string): string | null {
   if (!raw.trim().startsWith('+') && (d.length === 10 || d.length === 11)) d = `55${d}`;
   return d.length >= 8 && d.length <= 15 ? `+${d}` : null;
 }
+
+/** Telefone para mensagem: +55 47 99999-0000 (outros países como estão). */
+export function phoneLabel(e164: string | null): string {
+  if (!e164) return '';
+  const m = /^\+55(\d{2})(\d{4,5})(\d{4})$/.exec(e164);
+  return m ? `+55 ${m[1]} ${m[2]}-${m[3]}` : e164;
+}

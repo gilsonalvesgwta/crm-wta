@@ -5,7 +5,7 @@ import type { Actor } from '../access/actor.js';
 import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
-import { greeting, render } from '../domain/automations.js';
+import { greeting, phoneLabel, render } from '../domain/automations.js';
 import type { ExtraWhen, KeyAction, VoiceSettings } from '../domain/campaigns.js';
 import { normalizePhone } from '../domain/contact-data.js';
 import { cleanFirstName, cleanName } from '../domain/names.js';
@@ -36,6 +36,7 @@ type Recipient = {
   id: string; contact_id: string; address: string; campaign_id: string; call_status: CallStatus | null; call_digits: string | null;
   call_ended_at: Date | null; call_extras: Record<string, string>; voice: VoiceSettings; file_id: string | null; voice_provider_id: string | null;
   success_tag_id: string | null; success_tags: string[]; tenant_name: string; tenant_timezone: string; name: string; first_name: string | null; owner_membership_id: string | null; owner_name: string | null;
+  email: string | null; phone: string | null;
   call_attempts: number; campaign_status: string;
 };
 
@@ -43,6 +44,7 @@ type Recipient = {
 function recipientVars(rec: Recipient) {
   const hi = greeting(rec.tenant_timezone || 'America/Sao_Paulo');
   return { nome: cleanName(rec.name), primeiro_nome: cleanFirstName(rec.first_name, rec.name), empresa: rec.tenant_name, responsavel: rec.owner_name,
+    email: rec.email ?? '', telefone: phoneLabel(rec.phone ?? null),
     saudacao: hi, cumprimento: hi };
 }
 
@@ -406,6 +408,7 @@ export class VoiceService {
     return (await q.query<Recipient>(
       `select r.id, r.contact_id, r.address, r.campaign_id, r.call_status, r.call_digits, r.call_ended_at, r.call_extras, r.call_attempts, k.status as campaign_status,
               k.voice, k.file_id, k.voice_provider_id, k.success_tag_id, ${SUCCESS_TAGS('k')} as success_tags, t.name as tenant_name, t.timezone as tenant_timezone, c.name, c.first_name, c.owner_membership_id,
+              (select e.email from contact_emails e where e.contact_id = c.id order by e.is_primary desc, e.created_at limit 1) as email, (select ph.e164 from contact_phones ph where ph.contact_id = c.id order by ph.is_primary desc, ph.created_at limit 1) as phone,
               (select u.name from memberships m join users u on u.id = m.user_id where m.id = c.owner_membership_id) as owner_name
          from campaign_recipients r join campaigns k on k.id = r.campaign_id join tenants t on t.id = r.tenant_id join contacts c on c.id = r.contact_id
         where r.id = $1`, [rid])).rows[0] ?? null;

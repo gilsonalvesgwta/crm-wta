@@ -8,7 +8,7 @@ import { readInstagramActivity, readInstagramWebhook } from '../domain/meta.js';
 import { phoneVariants, toEvolutionNumber } from '../domain/whatsapp.js';
 import { Evolution } from '../infra/evolution.js';
 import { cleanName, nameProblem } from '../domain/names.js';
-import { greeting } from '../domain/automations.js';
+import { greeting, phoneLabel } from '../domain/automations.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
 import { Meta, MetaError, type MetaHost } from '../infra/meta.js';
@@ -1126,8 +1126,8 @@ export class IgFlowEngine {
 
   /** Variáveis do texto: dados do contato, do comentário e respostas guardadas. */
   private async render(tenantId: string, run: RunRow, tpl: string): Promise<string> {
-    const c = run.contact_id ? await this.db.app({ tenantId, userId: null }, async (q) => (await q.query<{ first_name: string; name: string; custom: Record<string, unknown>; username: string | null }>(
-      `select c.first_name, c.name, c.custom, (select h.username from contact_handles h where h.contact_id = c.id and h.kind = 'instagram' and h.username is not null limit 1) as username
+    const c = run.contact_id ? await this.db.app({ tenantId, userId: null }, async (q) => (await q.query<{ first_name: string; name: string; custom: Record<string, unknown>; username: string | null; email: string | null; phone: string | null }>(
+      `select c.first_name, c.name, c.custom, (select e.email from contact_emails e where e.contact_id = c.id order by e.is_primary desc, e.created_at limit 1) as email, (select ph.e164 from contact_phones ph where ph.contact_id = c.id order by ph.is_primary desc, ph.created_at limit 1) as phone, (select h.username from contact_handles h where h.contact_id = c.id and h.kind = 'instagram' and h.username is not null limit 1) as username
          from contacts c where c.id = $1`, [run.contact_id])).rows[0]) : undefined;
     const first = c?.first_name?.startsWith('@') || c?.first_name?.startsWith('Instagram ') || c?.first_name?.startsWith('+') ? '' : (c?.first_name ?? '').split(/\s+/)[0] ?? '';
     const custom = Object.fromEntries(Object.entries(c?.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)]));
@@ -1138,7 +1138,7 @@ export class IgFlowEngine {
       : '';
     return renderText(tpl, {
       ...custom, ...run.vars, saudacao: hi, cumprimento: hi,
-      nome: first, primeiro_nome: first, nome_completo: c?.name ?? '', usuario: username ? `@${username}` : '', comentario: run.context.text ?? '',
+      nome: first, primeiro_nome: first, nome_completo: c?.name ?? '', email: c?.email ?? '', telefone: phoneLabel(c?.phone ?? null), usuario: username ? `@${username}` : '', comentario: run.context.text ?? '',
       ...(run.channel === 'whatsapp' ? { telefone: `+${run.ig_user_id}`, mensagem: run.context.text ?? '' } : {}),
     }).trim();
   }

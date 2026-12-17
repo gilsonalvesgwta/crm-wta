@@ -572,6 +572,14 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
                                 <input value={tpl.params[i] ?? ''} placeholder={tpl.t.examples[i] ?? ''}
                                   onChange={(e) => { const p = [...tpl.params]; p[i] = e.target.value; setTpl({ ...tpl, params: p }); }}
                                   className="h-9 rounded-[6px] border border-line-strong bg-surface px-2.5 text-sm font-normal" />
+                                {/* Atalhos: preenche com os dados do contato (ex.: e-mail = login do produto). */}
+                                <span className="flex flex-wrap gap-1">
+                                  {([['Nome', (contactName ?? '').split(/\s+/)[0] ?? ''], ['E-mail', target.emails[0] ?? ''], ['Telefone', target.phones[0] ?? '']] as const)
+                                    .filter(([, v]) => v).map(([l, v]) => (
+                                      <button key={l} type="button" onClick={() => { const p = [...tpl.params]; p[i] = v; setTpl({ ...tpl, params: p }); }}
+                                        className="rounded-full border border-line px-2 py-0.5 text-[11px] font-normal text-muted hover:text-ink">{l}</button>
+                                    ))}
+                                </span>
                               </label>
                             ))}
                           </div>

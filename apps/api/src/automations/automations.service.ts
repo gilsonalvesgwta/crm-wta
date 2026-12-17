@@ -3,7 +3,7 @@ import type { Actor } from '../access/actor.js';
 import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
-import { dealActionsAllowed, greeting, noticePhone, render, type Action, type Filters, type RuleInput, type Trigger } from '../domain/automations.js';
+import { dealActionsAllowed, greeting, noticePhone, phoneLabel, render, type Action, type Filters, type RuleInput, type Trigger } from '../domain/automations.js';
 import { greennMethodLabel } from '../domain/greenn.js';
 import { resolvePublicHost } from '../domain/net-guard.js';
 import { Problem } from '../http/problem.js';
@@ -491,8 +491,4 @@ export function saleVars(ev: { kind: string; data: Record<string, unknown> } | n
   };
 }
 
-export function phoneLabel(e164: string | null): string {
-  if (!e164) return '';
-  const m = /^\+55(\d{2})(\d{4,5})(\d{4})$/.exec(e164);
-  return m ? `+55 ${m[1]} ${m[2]}-${m[3]}` : e164;
-}
+export { phoneLabel };

@@ -4,7 +4,7 @@ import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
 import { OPT_OUT_HINT, type Audience, type CampaignInput, type DealGroup, type VoiceSettings } from '../domain/campaigns.js';
-import { greeting, render } from '../domain/automations.js';
+import { greeting, phoneLabel, render } from '../domain/automations.js';
 import { templateVariables } from '../domain/meta.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
@@ -771,7 +771,7 @@ export class CampaignsService {
       }
       size = Math.max(1, Math.min(size, leftHour, leftDay));
     }
-    const picked = await this.db.app(ctx, async (q) => (await q.query<{ id: string; contact_id: string; address: string; name: string; first_name: string; owner_name: string | null }>(
+    const picked = await this.db.app(ctx, async (q) => (await q.query<{ id: string; contact_id: string; address: string; name: string; first_name: string; owner_name: string | null; email: string | null; phone: string | null }>(
       // CTE materializada: com "id in (select … limit n for update skip locked)" o Postgres pode
       // refazer a subconsulta e pegar mais que n linhas, dependendo do plano.
       `with pick as materialized (
@@ -782,6 +782,8 @@ export class CampaignsService {
         from pick, contacts c
        where r.id = pick.id and c.id = r.contact_id
        returning r.id, r.contact_id, r.address, c.name, c.first_name, (r.call_retry_at is not null) as retry,
+                 (select e.email from contact_emails e where e.contact_id = c.id order by e.is_primary desc, e.created_at limit 1) as email,
+                 (select ph.e164 from contact_phones ph where ph.contact_id = c.id order by ph.is_primary desc, ph.created_at limit 1) as phone,
                  (select u.name from memberships m join users u on u.id = m.user_id where m.id = c.owner_membership_id) as owner_name`,
       [campaignId, size])).rows);
 
@@ -857,6 +859,7 @@ export class CampaignsService {
       }
       // Nome que não parece nome ("sem nome", números, frase) fica vazio: a mensagem usa a alternativa de {{primeiro_nome|cliente}}.
       const vars = { nome: cleanName(r.name), primeiro_nome: cleanFirstName(r.first_name, r.name), empresa: k.tenant_name, responsavel: r.owner_name,
+        email: r.email ?? '', telefone: phoneLabel(r.phone ?? null),
         saudacao: greeting(k.timezone), cumprimento: greeting(k.timezone) };
       // Versões da mensagem: cada contato recebe uma, sorteada (menos cara de envio em massa).
       const versions = [k.body ?? '', ...(k.template_id ? [] : (k.body_variants ?? []).filter(Boolean))];

@@ -140,7 +140,7 @@ export function Simulator({ open, graph, onClose, channel = 'instagram' }: { ope
 
   function simulate() {
     const text = needsText ? input.trim() : t.type === 'reaction' ? '❤️' : t.type === 'wa_broadcast' ? '' : '(marcou você no story)';
-    vars.current = { nome: 'Maria', primeiro_nome: 'Maria', nome_completo: 'Maria Silva', usuario: '@maria.silva', comentario: text, telefone: '+55 11 99999-0000', mensagem: text };
+    vars.current = { nome: 'Maria', primeiro_nome: 'Maria', nome_completo: 'Maria Silva', usuario: '@maria.silva', email: 'maria@email.com', comentario: text, telefone: '+55 11 99999-0000', mensagem: text };
     const out: Msg[] = t.type === 'wa_broadcast' ? [{ from: 'note', text: 'Campanha enviada para Maria.' }] : [{ from: 'them', text, public: COMMENT_TRIGGERS.includes(t.type) }];
     setStarted(true);
     if (KEY_TRIGGERS.includes(t.type) && !keywordMatches(t, text)) {
