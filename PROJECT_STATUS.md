@@ -12,6 +12,10 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Fluxo "Quando a pessoa chega por um anúncio" (17 dez 2026)
+
+- Novo gatilho de fluxo do WhatsApp oficial (migração 0057): começa quando a primeira mensagem vem de um anúncio de clique para o WhatsApp (aviso "referral" da Meta). Qualquer anúncio ou só os IDs escolhidos (o escolhido vale antes). Recomeça a cada novo clique; {{anuncio}} traz o título do anúncio. Não vale no número por QR code.
+
 ### {{email}} e {{telefone}} em campanhas e fluxos (17 dez 2026)
 
 - Campanhas (inclusive valores das variáveis de modelo do WhatsApp oficial), ligações e fluxos agora preenchem {{email}} (e-mail principal do contato, ex.: login de infoproduto) e {{telefone}}. Automações já tinham.

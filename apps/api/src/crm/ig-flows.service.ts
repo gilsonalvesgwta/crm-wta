@@ -140,6 +140,7 @@ export class IgFlowsService {
     return this.db.app(tenantCtx(actor), async (q) => {
       const acc = await this.account(q, b.accountId, channel);
       const qr = acc.kind === 'whatsapp_evolution';
+      if (qr && b.triggerType === 'wa_ad') throw Problem.badRequest('Só no WhatsApp oficial.', [{ field: 'triggerType', message: 'O número por QR code não recebe o aviso de que a pessoa veio do anúncio: escolha um número oficial.' }]);
       const id = (await q.query<{ id: string }>(
         `insert into ig_flows (tenant_id, channel_account_id, name, trigger_type, draft, created_by, updated_by, channel)
          values (app.tenant_id(), $1, $2, $3, $4, $5, $5, $6) returning id`,

@@ -1,4 +1,4 @@
-import { AtSign, Heart, Megaphone, MessageCircle, MessageSquareText, Radio, Reply } from 'lucide-react';
+import { AtSign, BadgeDollarSign, Heart, Megaphone, MessageCircle, MessageSquareText, Radio, Reply } from 'lucide-react';
 import type { TriggerType } from '@/lib/instagram';
 import { TRIGGER_TONE } from './tabs';
 
@@ -11,6 +11,7 @@ const ICONS: Record<TriggerType, typeof MessageCircle> = {
   reaction: Heart,
   wa_broadcast: Megaphone,
   wa_keyword: MessageSquareText,
+  wa_ad: BadgeDollarSign,
 };
 
 export function TriggerIcon({ type, size = 36 }: { type: TriggerType; size?: number }) {

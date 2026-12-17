@@ -389,7 +389,8 @@ export class MetaService {
             handled++;
             // Fluxos do WhatsApp: clique em botão, resposta de pergunta ou palavra-chave (depois de a mensagem estar no histórico).
             await this.flows.onWhatsapp(acc.tenant_id, { id: a.id, external_id: a.external_id!, secret: a.secret!, config: a.config },
-              { id: ev.id, from: ev.from, text: ev.text, payload: ev.payload ?? null })
+              { id: ev.id, from: ev.from, text: ev.text, payload: ev.payload ?? null,
+                referral: ev.referral ? { sourceId: ev.referral.sourceId, headline: ev.referral.headline } : null })
               .catch((err: unknown) => this.log.error(`fluxos do WhatsApp: ${String(err)}`));
           }
         } catch (err) {

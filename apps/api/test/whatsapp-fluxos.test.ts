@@ -268,4 +268,25 @@ describe('fluxos do WhatsApp oficial', () => {
     await hook(wa('5521977776666', { type: 'text', text: { body: 'preço' } }, 'Edu'));
     assert.equal(sentTo('5521977776666').length, 0);
   });
+
+  test('anúncio: quem chega pelo anúncio escolhido começa o fluxo; sem anúncio ou outro anúncio, não', async () => {
+    const c = await admin.post('/api/v1/whatsapp/flows', { accountId: cloud, name: 'Anúncio Louvor', triggerType: 'wa_ad' });
+    assert.equal(c.status, 201, JSON.stringify(c.body));
+    const draft = {
+      nodes: [
+        { id: 'trigger', type: 'trigger', position: { x: 0, y: 0 }, data: { type: 'wa_ad', posts: 'chosen', postIds: ['120000000099'], frequency: 'every' } },
+        { id: 'n1', type: 'text', position: { x: 380, y: 0 }, data: { text: 'Oi, {{nome}}! Você veio do anúncio {{anuncio}}.', buttons: [] } },
+      ],
+      edges: [{ id: 'e1', source: 'trigger', sourceHandle: 'next', target: 'n1' }],
+    };
+    assert.equal((await admin.patch(`/api/v1/whatsapp/flows/${c.body.id}`, { draft })).status, 200);
+    assert.equal((await admin.post(`/api/v1/whatsapp/flows/${c.body.id}/publish`)).status, 200);
+    const ref = (id: string) => ({ source_url: 'https://fb.me/x', source_id: id, source_type: 'ad', headline: 'Louvor Fácil', ctwa_clid: `clid${++n}` });
+    await hook(wa('5521966665555', { type: 'text', text: { body: 'Olá! Quero saber mais' }, referral: ref('120000000099') }, 'Gabi Lima'));
+    assert.equal(sentTo('5521966665555').at(-1)?.text?.body, 'Oi, Gabi! Você veio do anúncio Louvor Fácil.');
+    await hook(wa('5521955554444', { type: 'text', text: { body: 'Olá! Quero saber mais' }, referral: ref('120000000001') }, 'Hugo'));
+    assert.equal(sentTo('5521955554444').length, 0);
+    await hook(wa('5521944443333', { type: 'text', text: { body: 'Olá! Quero saber mais' } }, 'Ivo'));
+    assert.equal(sentTo('5521944443333').length, 0);
+  });
 });

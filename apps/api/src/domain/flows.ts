@@ -7,8 +7,8 @@ import { z } from 'zod';
  */
 
 export const IG_TRIGGERS = ['comment', 'live_comment', 'dm_keyword', 'story_reply', 'story_mention', 'reaction'] as const;
-/** WhatsApp oficial: transmissão (campanha que manda um modelo) e palavra-chave na mensagem. */
-export const WA_TRIGGERS = ['wa_broadcast', 'wa_keyword'] as const;
+/** WhatsApp oficial: transmissão (campanha que manda um modelo), palavra-chave na mensagem e chegada por anúncio (clique para o WhatsApp). */
+export const WA_TRIGGERS = ['wa_broadcast', 'wa_keyword', 'wa_ad'] as const;
 export const TRIGGERS = [...IG_TRIGGERS, ...WA_TRIGGERS] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
 export type FlowChannel = 'instagram' | 'whatsapp';
@@ -27,6 +27,7 @@ export const TRIGGER_NAME: Record<TriggerType, string> = {
   reaction: 'Reação a mensagem',
   wa_broadcast: 'Quando você envia uma transmissão',
   wa_keyword: 'Palavra na mensagem do WhatsApp',
+  wa_ad: 'Quando a pessoa chega por um anúncio',
 };
 
 /** Gatilhos que vêm de um comentário: a conversa privada só abre pela resposta no privado. */
@@ -261,6 +262,8 @@ export function flowIssues(g: FlowGraph, opts: { qr?: boolean } = {}): FlowIssue
     add(trig.id, 'warning', 'Adicione pelo menos uma palavra-chave, ou escolha "qualquer".');
   }
   if (t.type === 'comment' && t.posts === 'chosen' && !t.postIds.length) add(trig.id, 'error', 'Escolha ao menos uma publicação, ou "qualquer post ou reels".');
+  if (t.type === 'wa_ad' && t.posts === 'chosen' && !t.postIds.length) add(trig.id, 'error', 'Informe o ID de ao menos um anúncio, ou escolha "qualquer anúncio".');
+  if (t.type === 'wa_ad' && qr) add(trig.id, 'error', 'Só no WhatsApp oficial: o número conectado por QR code não recebe o aviso de que a pessoa veio do anúncio.');
   if (!g.edges.some((e) => e.source === trig.id)) add(trig.id, 'warning', 'Ligue o gatilho ao primeiro passo.');
   if (t.type === 'wa_broadcast' && !qr) {
     const first = nextNode(g, trig.id, 'next');

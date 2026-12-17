@@ -137,12 +137,22 @@ export function TextVars({ label, value, onChange, max, rows = 4, placeholder, h
 
 // ---- Gatilho -----------------------------------------------------------------------
 
+/** IDs dos anúncios: o texto fica livre enquanto digita; vale ao sair do campo. */
+function AdIds({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const [txt, setTxt] = useState(value.join(', '));
+  const commit = () => { const ids = [...new Set(txt.split(/[\s,;]+/).map((x) => x.replace(/\D/g, '')).filter((x) => x.length >= 5 && x.length <= 40))].slice(0, 20); onChange(ids); setTxt(ids.join(', ')); };
+  return (
+    <Field label="IDs dos anúncios (separe por vírgula)" value={txt} inputMode="numeric" onChange={(e) => setTxt(e.target.value)} onBlur={commit}
+      hint="Com mais de um fluxo de anúncio, o do anúncio escolhido vale antes do “qualquer anúncio”." />
+  );
+}
+
 function TriggerSettings({ d, accountId, upd }: { d: NodeData['trigger']; accountId: string; upd: Upd<NodeData['trigger']> }) {
   const wa = useContext(ChannelCtx) === 'whatsapp';
   const [kw, setKw] = useState('');
   const isComment = COMMENT_TRIGGERS.includes(d.type);
   const usesKeywords = KEYWORD_TRIGGERS.includes(d.type);
-  const total = d.type === 'comment' ? 3 : usesKeywords ? 2 : 1;
+  const total = d.type === 'comment' || d.type === 'wa_ad' ? (usesKeywords ? 3 : 2) : usesKeywords ? 2 : 1;
   if (d.type === 'wa_broadcast') {
     return (
       <>
@@ -166,6 +176,18 @@ function TriggerSettings({ d, accountId, upd }: { d: NodeData['trigger']; accoun
             <Choice checked={d.posts === 'chosen'} onSelect={() => upd({ posts: 'chosen' })} title="Só nos posts que eu escolher" desc="Até 20 publicações." />
           </div>
           {d.posts === 'chosen' ? <PostPicker accountId={accountId} value={d.postIds} onChange={(postIds) => upd({ postIds })} /> : null}
+        </Section>
+      ) : null}
+      {d.type === 'wa_ad' ? (
+        <Section step={++step} total={total} title="De quais anúncios?">
+          <p className="text-[13px] text-muted">Começa quando a pessoa clica num anúncio de “Enviar mensagem” para este WhatsApp e manda a primeira mensagem. Pelas regras da Meta, as mensagens dos 3 dias seguintes não são cobradas (inclusive modelos).</p>
+          <div role="radiogroup" aria-label="Anúncios" className="flex flex-col gap-2">
+            <Choice checked={d.posts === 'any'} onSelect={() => upd({ posts: 'any' })} title="Qualquer anúncio" desc="Todo anúncio que leva para este WhatsApp." />
+            <Choice checked={d.posts === 'chosen'} onSelect={() => upd({ posts: 'chosen' })} title="Só nos anúncios que eu escolher" desc="Pelo ID do anúncio (Gerenciador de Anúncios › coluna “Identificação do anúncio”)." />
+          </div>
+          {d.posts === 'chosen' ? (
+<AdIds value={d.postIds} onChange={(postIds) => upd({ postIds })} />
+          ) : null}
         </Section>
       ) : null}
       {usesKeywords ? (

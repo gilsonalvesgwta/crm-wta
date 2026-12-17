@@ -329,6 +329,7 @@ function NodeBody({ node }: { node: FlowNode }) {
       const d = node.data;
       const where = d.type === 'comment' ? (d.posts === 'any' ? 'Qualquer post ou reels' : `${d.postIds.length} publicação(ões) escolhida(s)`) : null;
       if (d.type === 'wa_broadcast') return <p className="text-muted">Quando a campanha com este fluxo for enviada (Campanhas › Nova)</p>;
+      if (d.type === 'wa_ad') return <p className="text-muted">{d.posts === 'chosen' ? `Clique em ${d.postIds.length} anúncio(s) escolhido(s)` : 'Clique em qualquer anúncio de WhatsApp'}</p>;
       return (
         <>
           {where ? <p className="text-muted">{where}</p> : null}
