@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowDownRight, ArrowUpRight, Ban, CircleDollarSign, Megaphone, MessageCircle, MousePointerClick, PackagePlus, Receipt, ShoppingBag, Target, Undo2, Users } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Ban, CircleDollarSign, Megaphone, PiggyBank, MessageCircle, MousePointerClick, PackagePlus, Receipt, ShoppingBag, Target, Undo2, Users } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { money } from '@/lib/crm';
@@ -70,14 +70,14 @@ function Delta({ now, before, lowerIsBetter = false }: { now: number | null; bef
   );
 }
 
-function Stat({ label, value, help, icon, delta, foot }: { label: string; value: string; help: string; icon: ReactNode; delta?: ReactNode; foot?: ReactNode }) {
+function Stat({ label, value, help, icon, delta, foot, tone }: { label: string; value: string; help: string; icon: ReactNode; delta?: ReactNode; foot?: ReactNode; tone?: 'ok' | 'bad' }) {
   return (
-    <div className="flex flex-col gap-2 rounded-[12px] border border-line bg-surface p-4">
+    <div className={`flex flex-col gap-2 rounded-[12px] border p-4 ${tone === 'bad' ? 'border-bad/40 bg-bad-soft/40' : tone === 'ok' ? 'border-ok/40 bg-ok-soft/40' : 'border-line bg-surface'}`}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-[13px] font-medium text-muted">{label}</p>
         <span aria-hidden className="flex size-8 items-center justify-center rounded-[8px] bg-surface-2 text-muted">{icon}</span>
       </div>
-      <p className="text-2xl font-semibold tracking-[-0.02em] tabular-nums">{value}</p>
+      <p className={`text-2xl font-semibold tracking-[-0.02em] tabular-nums ${tone === 'bad' ? 'text-bad' : tone === 'ok' ? 'text-ok' : ''}`}>{value}</p>
       <div className="flex flex-wrap items-center gap-2">{delta}{foot ? <span className="text-[12px] text-muted">{foot}</span> : null}</div>
       <p className="text-[12px] leading-snug text-muted">{help}</p>
     </div>
@@ -100,7 +100,7 @@ function DailyChart({ days }: { days: Metrics['daily'] }) {
       <div aria-hidden className="relative h-48">
         <div className="absolute inset-0 flex items-end gap-[2px]">
           {days.map((d) => (
-            <div key={d.day} className="group relative flex h-full flex-1 flex-col justify-end" title={`${dayLabel(d.day)}: ${brl(d.netCents)} líquido · ${int(d.sales)} vendas${d.spendCents ? ` · investimento ${brl(d.spendCents)}` : ''}`}>
+            <div key={d.day} className="group relative mx-auto flex h-full max-w-[56px] flex-1 flex-col justify-end" title={`${dayLabel(d.day)}: ${brl(d.netCents)} líquido · ${int(d.sales)} vendas${d.spendCents ? ` · investimento ${brl(d.spendCents)}` : ''}`}>
               <div className="rounded-t-[3px] bg-primary/30" style={{ height: `${((d.grossCents - d.netCents) / max) * 100}%` }} />
               <div className={`${d.grossCents - d.netCents > 0 ? '' : 'rounded-t-[3px]'} bg-primary transition-opacity group-hover:opacity-80`} style={{ height: `${(d.netCents / max) * 100}%`, minHeight: d.netCents > 0 ? 2 : 0 }} />
             </div>
@@ -114,7 +114,7 @@ function DailyChart({ days }: { days: Metrics['daily'] }) {
         ) : null}
       </div>
       <div aria-hidden className="mt-1.5 flex gap-[2px] text-[11px] text-muted">
-        {days.map((d, i) => <span key={d.day} className="flex-1 text-center tabular-nums">{i % every === 0 ? dayLabel(d.day) : ''}</span>)}
+        {days.map((d, i) => <span key={d.day} className="mx-auto max-w-[56px] flex-1 text-center tabular-nums">{i % every === 0 ? dayLabel(d.day) : ''}</span>)}
       </div>
       <table className="sr-only">
         <caption>Faturamento por dia</caption>
@@ -148,6 +148,8 @@ export function InfoproductDashboard() {
   })).filter((x) => x.cents > 0) : [];
   const compTotal = composition.reduce((n, x) => n + x.cents, 0);
   const unclassified = !!m && m.products.length > 1 && m.products.every((x) => x.role === 'main');
+  const netProfit = k ? k.netCents - k.spendCents : 0, grossProfit = k ? k.grossCents - k.spendCents : 0;
+  const prevNetProfit = p ? p.netCents - p.spendCents : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -187,28 +189,44 @@ export function InfoproductDashboard() {
                 </div>
                 <p className="mt-3 text-[12px] text-muted">O que ficou das vendas do período depois de tirar reembolsos e contestações.</p>
               </div>
+              <Stat label="Investimento em anúncios" value={brl(k.spendCents)} icon={<Megaphone size={16} />}
+                delta={k.spendCents ? <Delta now={k.spendCents} before={p.spendCents} lowerIsBetter /> : undefined}
+                foot={k.spendCents ? `${brl(k.cpaCents)} por pedido` : 'nada lançado no período'}
+                help="Quanto foi gasto em anúncios no período (lance no fim da página ou conecte a conta de anúncios)." />
+              <Stat label="Lucro líquido" value={brl(netProfit)} icon={<PiggyBank size={16} />} tone={netProfit < 0 ? 'bad' : k.spendCents ? 'ok' : undefined}
+                delta={<Delta now={netProfit} before={prevNetProfit} />}
+                foot={`Lucro bruto ${brl(grossProfit)}`}
+                help="Líquido = faturamento líquido − anúncios. Bruto = faturamento bruto − anúncios. Taxas da Greenn e impostos não entram." />
+            </section>
+
+            <section aria-label="Indicadores" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Stat label="Pedidos" value={int(k.orders)} icon={<ShoppingBag size={16} />} delta={<Delta now={k.orders} before={p.orders} />}
                 foot={`${int(k.sales)} vendas · ${int(k.buyers)} compradores`}
                 help="Compras do mesmo cliente em até 30 min (produto + order bump + upsell) contam como um pedido." />
               <Stat label="Ticket médio" value={brl(k.avgTicketCents)} icon={<Receipt size={16} />} delta={<Delta now={k.avgTicketCents} before={p.avgTicketCents} />}
                 help="Faturamento bruto dividido pelo número de pedidos." />
-            </section>
-
-            <section aria-label="Indicadores" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Stat label="Order bump" value={pct(k.bumpRate)} icon={<PackagePlus size={16} />} delta={<Delta now={k.bumpRate} before={p.bumpRate} />}
-                foot={`${int(k.bumpOrders)} de ${int(k.mainOrders)} pedidos`} help="Dos pedidos com o produto principal, quantos levaram o order bump junto." />
-              <Stat label="Upsell" value={pct(k.upsellRate)} icon={<Target size={16} />} delta={<Delta now={k.upsellRate} before={p.upsellRate} />}
-                foot={`${int(k.upsellOrders)} pedidos`} help="Dos pedidos com o produto principal, quantos compraram o upsell ou downsell." />
-              <Stat label="Reembolso" value={pct(k.refundRate, 1)} icon={<Undo2 size={16} />} delta={<Delta now={k.refundRate} before={p.refundRate} lowerIsBetter />}
-                foot={`${int(k.refunds)} reembolsos · ${int(k.chargebacks)} contestações`} help="Das vendas do período, quantas foram devolvidas ou contestadas no cartão." />
               {k.spendCents > 0 ? (
                 <Stat label="ROAS" value={k.roas === null ? '—' : `${k.roas.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}x`} icon={<CircleDollarSign size={16} />}
-                  delta={<Delta now={k.roas} before={p.roas} />} foot={`investimento ${brl(k.spendCents)} · ${brl(k.cpaCents)} por pedido`}
+                  delta={<Delta now={k.roas} before={p.roas} />} foot={`${brl(k.cpaCents)} de anúncio por pedido`}
                   help="Quantos reais líquidos voltaram para cada real investido em anúncios." />
               ) : (
                 <Stat label="ROAS" value="—" icon={<CircleDollarSign size={16} />} foot="sem investimento lançado"
                   help="Lance o investimento em anúncios no fim da página para ver o retorno e o custo por pedido." />
               )}
+              <Stat label="Reembolso" value={pct(k.refundRate, 1)} icon={<Undo2 size={16} />} delta={<Delta now={k.refundRate} before={p.refundRate} lowerIsBetter />}
+                foot={`${int(k.refunds)} reembolsos · ${int(k.chargebacks)} contestações`} help="Das vendas do período, quantas foram devolvidas ou contestadas no cartão." />
+            </section>
+
+            <section aria-label="Ofertas e clientes" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Stat label="Order bump" value={pct(k.bumpRate)} icon={<PackagePlus size={16} />} delta={<Delta now={k.bumpRate} before={p.bumpRate} />}
+                foot={`${int(k.bumpOrders)} de ${int(k.mainOrders)} pedidos`} help="Dos pedidos com o produto principal, quantos levaram o order bump junto." />
+              <Stat label="Upsell" value={pct(k.upsellRate)} icon={<Target size={16} />} delta={<Delta now={k.upsellRate} before={p.upsellRate} />}
+                foot={`${int(k.upsellOrders)} pedidos`} help="Dos pedidos com o produto principal, quantos compraram o upsell ou downsell." />
+              <Stat label="Compradores" value={int(k.buyers)} icon={<Users size={16} />} delta={<Delta now={k.buyers} before={p.buyers} />}
+                help="Pessoas diferentes que compraram no período." />
+              <Stat label="Carrinho abandonado" value={int(m.abandoned.total)} icon={<Ban size={16} />}
+                foot={`${int(m.abandoned.recovered)} compraram depois (${pct(m.abandoned.rate)})`}
+                help="Quem começou a compra e não terminou. Ótimo público para chamar no WhatsApp." />
             </section>
 
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -298,14 +316,9 @@ export function InfoproductDashboard() {
                   </ul>
                 )}
               </Panel>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Stat label="Carrinho abandonado" value={int(m.abandoned.total)} icon={<Ban size={16} />}
-                  foot={`${int(m.abandoned.recovered)} compraram depois (${pct(m.abandoned.rate)})`}
-                  help="Quem começou a compra e não terminou. Ótimo público para chamar no WhatsApp." />
-                <Stat label="Compradores" value={int(k.buyers)} icon={<Users size={16} />} delta={<Delta now={k.buyers} before={p.buyers} />}
-                  help="Pessoas diferentes que compraram no período." />
+              <div className="flex flex-col gap-3">
                 {m.campaigns.length ? (
-                  <div className="rounded-[12px] border border-line bg-surface p-4 sm:col-span-2">
+                  <div className="rounded-[12px] border border-line bg-surface p-4">
                     <p className="mb-2 text-[13px] font-medium text-muted">Campanhas (UTM da venda)</p>
                     <ul className="flex flex-col gap-1.5 text-sm">
                       {m.campaigns.map((c, i) => (
@@ -316,7 +329,11 @@ export function InfoproductDashboard() {
                       ))}
                     </ul>
                   </div>
-                ) : null}
+                ) : (
+                  <div className="rounded-[12px] border border-dashed border-line p-4 text-[13px] text-muted">
+                    Campanhas (UTM): aparecem aqui quando a Greenn mandar a UTM da venda no aviso.
+                  </div>
+                )}
               </div>
             </div>
 
