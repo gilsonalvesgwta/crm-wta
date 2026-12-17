@@ -278,7 +278,7 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
 
   const fieldErr = (k: string) => (showErrors ? errs[k] : undefined) ?? err?.fieldError(k);
   const tenantName = me.tenants.find((t) => t.id === me.tenantId)?.name ?? 'sua empresa';
-  const sampleVars = { nome: 'Maria Souza', primeiro_nome: 'Maria', empresa: tenantName, responsavel: me.user.name, saudacao: greetingNow(), cumprimento: greetingNow() };
+  const sampleVars = { nome: 'Maria Souza', primeiro_nome: 'Maria', empresa: tenantName, responsavel: me.user.name, email: 'maria@email.com', telefone: '+55 11 99999-0000', saudacao: greetingNow(), cumprimento: greetingNow() };
   const sample = renderTemplate(d.body, sampleVars);
   const [genBusy, setGenBusy] = useState(false);
   const [genMsg, setGenMsg] = useState<{ tone: 'error' | 'warning' | 'success'; text: string } | null>(null);

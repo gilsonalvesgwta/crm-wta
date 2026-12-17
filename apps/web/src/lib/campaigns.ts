@@ -120,6 +120,8 @@ export const CAMPAIGN_VARIABLES: { key: string; label: string }[] = [
   { key: 'primeiro_nome', label: 'Primeiro nome' },
   { key: 'empresa', label: 'Nome da sua empresa' },
   { key: 'responsavel', label: 'Responsável pelo contato' },
+  { key: 'email', label: 'E-mail do contato (ex.: login de acesso)' },
+  { key: 'telefone', label: 'Telefone do contato' },
   { key: 'saudacao', label: 'Bom dia, Boa tarde ou Boa noite (pela hora do envio)' },
 ];
 

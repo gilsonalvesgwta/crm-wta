@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, History, Paperclip, Pencil, Plus, Trash2, X, Zap } 
 import { ApiError, api, apiUpload } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { dateTime } from '@/lib/admin-types';
-import type { SendAccount } from '@/lib/messages';
+import { fillTemplate, templateVariables, type SendAccount, type WaTemplate } from '@/lib/messages';
 import { useSession } from '@/components/shell/session';
 import { usePipelines, useTags } from '@/components/crm/data';
 import { Panel } from '@/components/ui/panel';
@@ -29,7 +29,7 @@ type Trigger =
   | { type: 'deal.inactive'; days: number }
   | { type: 'activity.before'; minutes: number; activityType: 'meeting' | 'call' | 'visit' | 'any' };
 type Action =
-  | { type: 'send_whatsapp'; accountId: string; text: string }
+  | { type: 'send_whatsapp'; accountId: string; text: string; templateId?: string | null; templateParams?: string[] }
   | { type: 'send_email'; accountId: string; subject: string; text: string }
   | { type: 'create_task'; title: string; dueInDays: number; activityType: string }
   | { type: 'add_tag'; tagId: string }
@@ -495,7 +495,9 @@ function ActionFields({ a, onChange, accounts, tags, stages }: {
             {list.map((x) => <option key={x.id} value={x.id}>{x.name}{x.address ? ` · ${x.address}` : ''}</option>)}
           </Select>
           {a.type === 'send_email' ? <Field label="Assunto" value={a.subject} onChange={(e) => onChange({ ...a, subject: e.target.value })} /> : null}
-          <Textarea whatsapp label="Texto" rows={3} value={a.text} onChange={(e) => onChange({ ...a, text: e.target.value })} />
+          {a.type === 'send_whatsapp' && list.find((x) => x.id === a.accountId)?.kind === 'whatsapp_cloud'
+            ? <WaTemplateFields a={a} onChange={onChange} />
+            : <Textarea whatsapp label="Texto" rows={3} value={a.text} onChange={(e) => onChange({ ...a, text: e.target.value })} />}
         </div>
       );
     }
@@ -645,6 +647,49 @@ function NotifyTeamFields({ a, onChange, accounts }: { a: Extract<Action, { type
         ) : null}
         {upErr ? <p className="text-[13px] text-bad">{upErr}</p> : null}
       </div>
+    </div>
+  );
+}
+
+/** WhatsApp oficial: modelo aprovado e o valor de cada {{1}}, {{2}}… (pode usar {{produto}}, {{email}}, {{primeiro_nome}}…). */
+function WaTemplateFields({ a, onChange }: { a: Extract<Action, { type: 'send_whatsapp' }>; onChange: (a: Action) => void }) {
+  const [items, setItems] = useState<WaTemplate[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    api<{ items: WaTemplate[] }>('GET', `/api/v1/whatsapp-templates?accountId=${a.accountId}&approved=1`)
+      .then((r) => { if (live) setItems(r.items); }).catch(() => { if (live) setItems([]); });
+    return () => { live = false; };
+  }, [a.accountId]);
+  const t = items?.find((x) => x.id === a.templateId) ?? null;
+  const n = t ? templateVariables(t.body) : 0;
+  const params = a.templateParams ?? [];
+  const set = (i: number, v: string) => { const p = [...params]; p[i] = v; onChange({ ...a, templateParams: p }); };
+  return (
+    <div className="flex flex-col gap-3">
+      <Select label="Modelo aprovado" value={a.templateId ?? ''} onChange={(e) => {
+        const nt = items?.find((x) => x.id === e.target.value);
+        onChange({ ...a, templateId: e.target.value || null,
+          templateParams: nt ? Array.from({ length: templateVariables(nt.body) }, (_, i) => params[i] ?? (i === 0 ? '{{primeiro_nome}}' : '')) : [] });
+      }}>
+        <option value="">{items === null ? 'Carregando…' : items.length ? 'Escolha o modelo' : 'Nenhum modelo aprovado neste número'}</option>
+        {(items ?? []).map((x) => <option key={x.id} value={x.id}>{x.name} ({x.language})</option>)}
+      </Select>
+      {t && n ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-[13px] font-medium">Valor de cada variável</legend>
+          <p className="text-[12px] text-muted">Use os dados do contato e da compra: {'{{primeiro_nome}}'}, {'{{email}}'}, {'{{telefone}}'}, {'{{produto}}'}, {'{{valor_compra}}'}, {'{{codigo_venda}}'} (estes três nos gatilhos da Greenn).</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {Array.from({ length: n }, (_, i) => (
+              <Field key={i} label={`Valor de {{${i + 1}}}`} value={params[i] ?? ''} placeholder={t.examples[i] ?? ''} onChange={(e) => set(i, e.target.value)} />
+            ))}
+          </div>
+        </fieldset>
+      ) : null}
+      {t ? <p className="whitespace-pre-wrap rounded-[8px] bg-surface-2 px-3 py-2 text-[13px]">{fillTemplate(t.body, params)}</p> : null}
+      <Textarea whatsapp label="Mensagem livre (opcional)" rows={3} value={a.text} onChange={(e) => onChange({ ...a, text: e.target.value })}
+        hint={a.templateId
+          ? 'Se o cliente escreveu para este número nas últimas 24 h, vai esta mensagem no lugar do modelo. Senão, vai o modelo.'
+          : 'Sem modelo, só funciona como resposta (gatilho "mensagem recebida"): a Meta só aceita mensagem livre até 24 h depois da última mensagem do cliente.'} />
     </div>
   );
 }
