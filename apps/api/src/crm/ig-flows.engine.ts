@@ -45,6 +45,8 @@ type RunContext = {
   lastMessageId?: string | null;
   /** Conversa com IA em andamento: as mensagens trocadas e quantas respostas a IA já mandou. */
   aiChat?: { nodeId: string; turns: ChatTurn[]; replies: number } | null;
+  /** Chegou por anúncio de clique para o WhatsApp: título e ID do anúncio. */
+  ad?: { sourceId: string | null; headline: string | null } | null;
 };
 type Step = { go: string } | { wait: 'click' | 'reply' | 'delay'; wakeAt: Date } | { stop: 'done' | 'failed'; error?: string };
 
@@ -149,7 +151,7 @@ export class IgFlowEngine {
    * Mensagem recebida no WhatsApp oficial (já guardada no histórico): clique num
    * botão, resposta de uma pergunta ou palavra-chave de um fluxo.
    */
-  async onWhatsapp(tenantId: string, acc: IgAccount, ev: { id: string; from: string; text: string | null; payload?: string | null }): Promise<string> {
+  async onWhatsapp(tenantId: string, acc: IgAccount, ev: { id: string; from: string; text: string | null; payload?: string | null; referral?: { sourceId: string | null; headline: string | null } | null }): Promise<string> {
     const ctx = { tenantId, userId: null };
     const wa = ev.from.replace(/\D/g, '');
     if (!/^[0-9]{8,15}$/.test(wa)) return 'nenhum fluxo: número inválido';
@@ -161,7 +163,10 @@ export class IgFlowEngine {
     try {
       let outcome: string;
       let qrOutcome: string | null = null;
+      let adOutcome: string | null = null;
       if (ev.payload && parsePayload(ev.payload)) outcome = await this.click(tenantId, acc, wa, ev.payload);
+      // Chegou por um anúncio (clique para o WhatsApp): o fluxo "Quando a pessoa chega por um anúncio" começa (recomeça).
+      else if (ev.referral && (adOutcome = await this.triggerWa(tenantId, acc, wa, ev.text ?? '', ev.referral)) !== null) outcome = adOutcome;
       // Palavra-chave exata de um fluxo ativo recomeça o fluxo, mesmo com outro esperando resposta.
       else if (ev.text && await this.exactKeyword(tenantId, acc, ev.text)) outcome = await this.triggerWa(tenantId, acc, wa, ev.text);
       else if (isQr(acc) && (qrOutcome = await this.choose(tenantId, acc, ids, ev.text ?? '')) !== null) outcome = qrOutcome as string;
@@ -312,17 +317,22 @@ export class IgFlowEngine {
     });
   }
 
-  private async triggerWa(tenantId: string, acc: IgAccount, wa: string, text: string): Promise<string> {
+  /** Sem `ad`: palavra-chave (sempre devolve o resultado). Com `ad`: fluxos de anúncio; null se nenhum serve (segue o caminho normal). */
+  private async triggerWa(tenantId: string, acc: IgAccount, wa: string, text: string): Promise<string>;
+  private async triggerWa(tenantId: string, acc: IgAccount, wa: string, text: string, ad: { sourceId: string | null; headline: string | null }): Promise<string | null>;
+  private async triggerWa(tenantId: string, acc: IgAccount, wa: string, text: string, ad?: { sourceId: string | null; headline: string | null }): Promise<string | null> {
     const ctx = { tenantId, userId: null };
     const picked = await this.db.app(ctx, async (q) => {
       const flows = (await q.query<{ id: string; name: string; published: unknown; version: number }>(
-        `select id, name, published, version from ig_flows where channel_account_id = $1 and trigger_type = 'wa_keyword' and status = 'active'
-          order by published_at desc`, [acc.id])).rows;
+        `select id, name, published, version from ig_flows where channel_account_id = $1 and trigger_type = $2 and status = 'active'
+          order by published_at desc`, [acc.id, ad ? 'wa_ad' : 'wa_keyword'])).rows;
       let best: { id: string; name: string; graph: FlowGraph; version: number; score: number } | null = null;
       for (const f of flows) {
         const parsed = graphSchema.safeParse(f.published);
         if (!parsed.success) continue;
-        const score = keywordScore(triggerOf(parsed.data), text);
+        const t = triggerOf(parsed.data);
+        // Anúncio escolhido vale mais que "qualquer anúncio".
+        const score = ad ? (t.posts === 'chosen' ? (ad.sourceId && t.postIds.includes(ad.sourceId) ? 2 : 0) : 1) : keywordScore(t, text);
         if (score > 0 && (!best || score > best.score)) best = { id: f.id, name: f.name, graph: parsed.data, version: f.version, score };
       }
       if (!best) return null;
@@ -340,7 +350,7 @@ export class IgFlowEngine {
         `update ig_flow_runs set status = 'canceled', finished_at = now(), last_error = 'Recomeçou pelo gatilho'
           where (flow_id = $1 or channel_account_id = $3) and ig_user_id = any($2::text[]) and status in ('waiting', 'running')`,
         [best.id, phoneVariants(`+${wa}`).map((v) => v.replace(/\D/g, '')), acc.id]);
-      const context: RunContext = { trigger: 'wa_keyword', text: text.slice(0, 1000), lastInboundAt: new Date().toISOString() };
+      const context: RunContext = { trigger: ad ? 'wa_ad' : 'wa_keyword', text: text.slice(0, 1000), lastInboundAt: new Date().toISOString(), ad: ad ?? null };
       const run = (await q.query<{ id: string }>(
         `insert into ig_flow_runs (tenant_id, flow_id, flow_version, channel_account_id, contact_id, ig_user_id, status, node_id, context)
          values (app.tenant_id(), $1, $2, $3, $4, $5, 'running', $6, $7) returning id`,
@@ -348,8 +358,8 @@ export class IgFlowEngine {
       await this.event(q, best.id, run.id, null, 'triggered', { text: text.slice(0, 200) });
       return { ...best, runId: run.id, repeated: false as const };
     });
-    if (!picked) return 'nenhum fluxo para este gatilho';
-    if (picked.repeated) return `fluxo "${picked.name}": a pessoa já passou por ele`;
+    if (!picked) return ad ? null : 'nenhum fluxo para este gatilho';
+    if (picked.repeated) return ad ? null : `fluxo "${picked.name}": a pessoa já passou por ele`;
     await this.advance(tenantId, acc, picked.runId!, 'next');
     return `fluxo "${picked.name}"`;
   }
@@ -1139,7 +1149,7 @@ export class IgFlowEngine {
     return renderText(tpl, {
       ...custom, ...run.vars, saudacao: hi, cumprimento: hi,
       nome: first, primeiro_nome: first, nome_completo: c?.name ?? '', email: c?.email ?? '', telefone: phoneLabel(c?.phone ?? null), usuario: username ? `@${username}` : '', comentario: run.context.text ?? '',
-      ...(run.channel === 'whatsapp' ? { telefone: `+${run.ig_user_id}`, mensagem: run.context.text ?? '' } : {}),
+      ...(run.channel === 'whatsapp' ? { telefone: `+${run.ig_user_id}`, mensagem: run.context.text ?? '', anuncio: run.context.ad?.headline ?? '' } : {}),
     }).trim();
   }
 

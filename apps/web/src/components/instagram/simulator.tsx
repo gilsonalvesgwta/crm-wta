@@ -18,7 +18,7 @@ type Wait = { kind: 'click' | 'reply' | 'cond' | 'option' | 'ai'; nodeId: string
 const START_LABEL: Record<string, string> = {
   comment: 'Comentário da pessoa', live_comment: 'Comentário na live', dm_keyword: 'Mensagem no direct',
   story_reply: 'Resposta ao story', story_mention: 'Menção em story', reaction: 'Reação a mensagem',
-  wa_broadcast: 'Envio da campanha', wa_keyword: 'Mensagem no WhatsApp',
+  wa_broadcast: 'Envio da campanha', wa_keyword: 'Mensagem no WhatsApp', wa_ad: 'Mensagem vinda do anúncio',
 };
 
 /** Prévia do fluxo: roda o desenho na tela, sem mandar nada ao Instagram. */

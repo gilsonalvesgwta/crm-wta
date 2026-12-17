@@ -2,7 +2,7 @@
 // O desenho é o mesmo grafo que a API guarda (apps/api/src/domain/flows.ts).
 
 export type FlowChannel = 'instagram' | 'whatsapp';
-export type TriggerType = 'comment' | 'live_comment' | 'dm_keyword' | 'story_reply' | 'story_mention' | 'reaction' | 'wa_broadcast' | 'wa_keyword';
+export type TriggerType = 'comment' | 'live_comment' | 'dm_keyword' | 'story_reply' | 'story_mention' | 'reaction' | 'wa_broadcast' | 'wa_keyword' | 'wa_ad';
 export type NodeType = 'trigger' | 'comment_reply' | 'private_reply' | 'text' | 'template' | 'media' | 'wait' | 'question' | 'ai_chat' | 'condition' | 'random' | 'action';
 /** Onde o fluxo roda: Instagram, WhatsApp oficial ou WhatsApp por QR code. */
 export type FlowMode = 'instagram' | 'cloud' | 'qr';
@@ -87,12 +87,13 @@ export const TRIGGERS: { type: TriggerType; title: string; desc: string }[] = [
 export const WA_TRIGGERS: { type: TriggerType; title: string; desc: string }[] = [
   { type: 'wa_broadcast', title: 'Quando você envia uma campanha', desc: 'A campanha manda a primeira mensagem para a sua base; a resposta de cada pessoa continua a conversa.' },
   { type: 'wa_keyword', title: 'Palavra na mensagem', desc: 'Alguém manda uma palavra-chave para o seu WhatsApp.' },
+  { type: 'wa_ad', title: 'Quando a pessoa chega por um anúncio', desc: 'Alguém clica no seu anúncio de WhatsApp (Facebook ou Instagram) e manda a primeira mensagem. Só no WhatsApp oficial; a conversa não tem custo de mensagens.' },
 ];
 export const TRIGGER_TITLE = Object.fromEntries([...TRIGGERS, ...WA_TRIGGERS].map((t) => [t.type, t.title])) as Record<TriggerType, string>;
 export const COMMENT_TRIGGERS: TriggerType[] = ['comment', 'live_comment'];
 export const KEYWORD_TRIGGERS: TriggerType[] = ['comment', 'live_comment', 'dm_keyword', 'story_reply', 'wa_keyword'];
 
-export const channelOfTrigger = (t: TriggerType): FlowChannel => (t === 'wa_broadcast' || t === 'wa_keyword' ? 'whatsapp' : 'instagram');
+export const channelOfTrigger = (t: TriggerType): FlowChannel => (t === 'wa_broadcast' || t === 'wa_keyword' || t === 'wa_ad' ? 'whatsapp' : 'instagram');
 
 /** Onde ficam as telas e a API de cada canal. */
 export const FLOW_BASE: Record<FlowChannel, { api: string; path: string; name: string }> = {
@@ -140,6 +141,7 @@ export const WA_VARIABLES: { key: string; label: string }[] = [
   { key: 'telefone', label: 'Telefone da pessoa' },
   { key: 'email', label: 'E-mail do contato (ex.: login de acesso)' },
   { key: 'mensagem', label: 'Mensagem que disparou' },
+  { key: 'anuncio', label: 'Título do anúncio (gatilho de anúncio)' },
   { key: 'resposta', label: 'Última resposta da pessoa' },
   { key: 'primeira_resposta', label: 'Primeira resposta da pessoa (vazia se ainda não respondeu)' },
   { key: 'ia_resumo', label: 'Resumo da conversa com IA' },
