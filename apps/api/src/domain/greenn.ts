@@ -141,7 +141,8 @@ export function greennSaleKind(e: GreennEvent): string | null {
   return null;
 }
 
-export type GreennExtras = { amountCents: number | null; method: string | null; phone: string | null; name: string | null; email: string | null };
+export type GreennUtm = { source: string | null; medium: string | null; campaign: string | null; content: string | null };
+export type GreennExtras = { amountCents: number | null; method: string | null; phone: string | null; name: string | null; email: string | null; utm: GreennUtm };
 
 /** Valor, forma de pagamento e o contato (também do carrinho abandonado, que pode vir sem e-mail). */
 export function greennExtras(body: unknown): GreennExtras {
@@ -161,7 +162,35 @@ export function greennExtras(body: unknown): GreennExtras {
     phone: (str(person.cellphone) ?? str(person.phone))?.slice(0, 40) ?? null,
     name: str(person.name)?.slice(0, 200) ?? null,
     email: email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email.slice(0, 254) : null,
+    utm: findUtm(body),
   };
+}
+
+/**
+ * UTM da venda, onde quer que o checkout mande (utm_source… em qualquer nível do aviso,
+ * ou numa lista de {key, value}). Sem UTM: tudo vazio.
+ */
+export function findUtm(body: unknown): GreennUtm {
+  const out: GreennUtm = { source: null, medium: null, campaign: null, content: null };
+  const keys: Record<string, keyof GreennUtm> = { utm_source: 'source', utm_medium: 'medium', utm_campaign: 'campaign', utm_content: 'content' };
+  const take = (k: string, v: unknown) => {
+    const f = keys[k.toLowerCase()];
+    const s = str(v);
+    if (f && s && !out[f]) out[f] = s.slice(0, 200);
+  };
+  const walk = (v: unknown, depth: number) => {
+    if (depth > 5 || v === null || typeof v !== 'object') return;
+    if (Array.isArray(v)) { for (const x of v.slice(0, 50)) walk(x, depth + 1); return; }
+    const o = v as Record<string, unknown>;
+    // Lista de metadados: { key: "utm_source", value: "facebook" }.
+    const k = str(o.key) ?? str(o.name) ?? str(o.meta_key);
+    if (k) take(k, o.value ?? o.meta_value);
+    for (const [kk, vv] of Object.entries(o)) {
+      if (typeof vv === 'object') walk(vv, depth + 1); else take(kk, vv);
+    }
+  };
+  walk(body, 0);
+  return out;
 }
 
 const METHODS: Record<string, string> = {

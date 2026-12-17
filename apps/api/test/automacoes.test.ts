@@ -441,4 +441,63 @@ describe('vendas na Greenn', () => {
     await admin.req('PATCH', `/api/v1/automations/${entrega}`, { active: false });
     await admin.req('PATCH', `/api/v1/automations/${outro}`, { active: false });
   });
+
+  test('métricas de infoproduto: bruto, líquido, pedidos com order bump, reembolso, pagamento, UTM e nicho', async () => {
+    // Nicho: começa em consórcio; o administrador muda para infoproduto e a sessão mostra.
+    assert.equal((await admin.get('/api/v1/auth/me')).body.niche, 'consorcio');
+    assert.equal((await admin.req('PATCH', '/api/v1/tenant', { niche: 'infoproduto' })).body.niche, 'infoproduto');
+    assert.equal((await admin.get('/api/v1/auth/me')).body.niche, 'infoproduto');
+    assert.equal((await admin.req('PATCH', '/api/v1/tenant', { niche: 'padaria' })).status, 422);
+
+    const on = await admin.req('PUT', '/api/v1/greenn-sales', { active: true });
+    const path = new URL(on.body.webhook.url).pathname;
+    const greenn = new Browser(app, '10.80.9.2');
+    const ana = { name: 'Ana Reis', email: 'ana@cliente.test', cellphone: '+5521966665555' };
+    const post = async (body: Record<string, unknown>) => (await greenn.req('POST', path, body)).body.action as string;
+    assert.equal(await post({ type: 'lead', product: { id: 777, name: 'Curso Riqueza a Dois' }, lead: ana }), 'greenn.abandoned');
+    assert.equal(await post(sale({ sale: { id: 6001, total: '97.00', method: 'PIX' }, client: ana })), 'greenn.paid');
+    assert.equal(await post(sale({ product: { id: 888, name: 'Planilha Bônus', type: 'TRANSACTION' }, sale: { id: 6002, total: '27.00', method: 'PIX' }, client: ana })), 'greenn.paid');
+    const caio = { name: 'Caio Melo', email: 'caio@cliente.test', cellphone: '+5521955554444' };
+    assert.equal(await post(sale({ currentStatus: 'refused', sale: { id: 6003, total: '197.00', method: 'CREDIT_CARD' }, client: caio })), 'greenn.refused');
+    const metas = [{ meta_key: 'utm_source', meta_value: 'facebook' }, { meta_key: 'utm_campaign', meta_value: 'black-friday' }];
+    assert.equal(await post(sale({ sale: { id: 6004, total: '197.00', method: 'CREDIT_CARD' }, saleMetas: metas, client: caio })), 'greenn.paid');
+    assert.equal(await post(sale({ currentStatus: 'chargedback', sale: { id: 6004, total: '197.00', method: 'CREDIT_CARD' }, client: caio })), 'greenn.refunded');
+
+    // Papel do produto: a planilha é order bump (só quem administra produtos).
+    const roles = (await admin.get('/api/v1/sales-metrics/products')).body.items as { id: string; role: string }[];
+    assert.deepEqual(roles.map((x) => x.id).sort(), ['777', '888']);
+    assert.equal((await sales.req('PUT', '/api/v1/sales-metrics/products/888', { role: 'order_bump' })).status, 403);
+    assert.equal((await admin.req('PUT', '/api/v1/sales-metrics/products/888', { role: 'order_bump' })).status, 200);
+    assert.equal((await admin.req('PUT', '/api/v1/sales-metrics/products/000', { role: 'upsell' })).status, 404);
+
+    const from = new Date(Date.now() - 3600_000).toISOString(), to = new Date(Date.now() + 60_000).toISOString();
+    // Investimento em anúncios: R$ 100 por dia em cada dia do período (fuso da empresa).
+    const spDay = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(iso));
+    const nDays = spDay(from) === spDay(to) ? 1 : 2;
+    await f.admin.query(`insert into ad_spend (tenant_id, platform, first_day, last_day, amount_cents) values ($1, 'meta', $2, $3, $4)`,
+      [f.tenantA, spDay(from), spDay(to), 10000 * nDays]);
+    const r = await admin.get(`/api/v1/sales-metrics?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const k = r.body.kpis;
+    // Vendas pagas: 5551 (reembolsada), 5552, 6001, 6002 (bump) e 6004 (contestada).
+    assert.deepEqual([k.sales, k.grossCents, k.refundedCents, k.netCents], [5, 51500, 29400, 22100]);
+    assert.deepEqual([k.orders, k.buyers, k.avgTicketCents], [4, 4, 12875], 'produto + order bump do mesmo comprador = um pedido');
+    assert.deepEqual([k.refunds, k.chargebacks, k.refundRate], [1, 1, 0.4]);
+    assert.deepEqual([k.mainOrders, k.bumpOrders, k.bumpRate], [4, 1, 0.25]);
+    assert.deepEqual([k.spendCents, k.cpaCents], [10000 * nDays, 2500 * nDays]);
+    assert.equal(k.roas, 22100 / (10000 * nDays));
+    const pay = Object.fromEntries((r.body.payments as { method: string; attempts: number; paid: number }[]).map((x) => [x.method, [x.attempts, x.paid]]));
+    assert.deepEqual(pay, { PIX: [4, 4], CREDIT_CARD: [2, 1] });
+    assert.deepEqual(r.body.abandoned, { total: 1, recovered: 1, rate: 1 });
+    assert.deepEqual(r.body.campaigns, [{ source: 'facebook', campaign: 'black-friday', sales: 1, grossCents: 19700 }]);
+    assert.equal(r.body.origins.find((o: { origin: string }) => o.origin === 'page').sales, 5);
+    assert.equal(r.body.products.find((p: { id: string }) => p.id === '888').role, 'order_bump');
+    assert.equal(r.body.daily.reduce((n: number, d: { grossCents: number }) => n + d.grossCents, 0), 51500);
+    // Só o produto principal.
+    const only = await admin.get(`/api/v1/sales-metrics?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&productId=777`);
+    assert.equal(only.body.kpis.sales, 4);
+    // Vendedor (só os próprios números) não vê os números da empresa.
+    assert.equal((await sales.get(`/api/v1/sales-metrics?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)).status, 403);
+    await admin.req('PUT', '/api/v1/greenn-sales', { active: false });
+  });
 });

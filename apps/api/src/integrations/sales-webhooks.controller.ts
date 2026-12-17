@@ -1,9 +1,11 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { Actor } from '../access/actor.js';
 import { CurrentActor, ExternalWebhook, Public, Require } from '../access/decorators.js';
 import { parse } from '../http/validate.js';
 import { SalesWebhooksService } from './sales-webhooks.service.js';
+import { SalesMetricsService } from './sales-metrics.service.js';
+import { Problem } from '../http/problem.js';
 
 const uuid = z.string().uuid({ message: 'Escolha um item da lista.' });
 const settings = z.object({
@@ -54,5 +56,38 @@ export class SalesWebhooksPublicController {
   @HttpCode(200)
   receive(@Param('token') token: string, @Body() b: unknown) {
     return this.svc.receive(token, b);
+  }
+}
+
+const metricsQuery = z.object({
+  from: z.string().datetime({ offset: true }),
+  to: z.string().datetime({ offset: true }),
+  productId: z.string().regex(/^[0-9A-Za-z_-]{1,40}$/).optional(),
+});
+const roleBody = z.object({ role: z.enum(['main', 'order_bump', 'upsell', 'downsell']) });
+
+/** Métricas de infoproduto (vendas da Greenn): números da empresa toda. */
+@Controller('v1/sales-metrics')
+export class SalesMetricsController {
+  constructor(@Inject(SalesMetricsService) private readonly svc: SalesMetricsService) {}
+
+  @Require('reports:view', 'tenant')
+  @Get()
+  metrics(@CurrentActor() a: Actor, @Query() qs: unknown) {
+    const f = parse(metricsQuery, qs);
+    return this.svc.metrics(a, { from: new Date(f.from), to: new Date(f.to), productId: f.productId ?? null });
+  }
+
+  @Require('reports:view', 'tenant')
+  @Get('products')
+  async products(@CurrentActor() a: Actor) {
+    return { items: await this.svc.productRoles(a) };
+  }
+
+  @Require('products:admin', 'tenant')
+  @Put('products/:id')
+  role(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
+    if (!/^[0-9A-Za-z_-]{1,40}$/.test(id)) throw Problem.notFound();
+    return this.svc.setProductRole(a, id, parse(roleBody, b).role);
   }
 }

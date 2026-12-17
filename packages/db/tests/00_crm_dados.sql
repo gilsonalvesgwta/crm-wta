@@ -166,6 +166,7 @@ begin
   insert into sales_webhooks (id, tenant_id, created_by) values (t.id(p_tenant, 66), p_tenant, p_member);
   insert into sales_events (tenant_id, webhook_id, fingerprint, kind, status, product_id, product_name, customer_email, contact_id)
   values (p_tenant, t.id(p_tenant, 66), 'fp-' || p_tenant::text, 'greenn.paid', 'paid', '1234', 'Curso', 'comprador@cliente.test', t.id(p_tenant, 2));
+  insert into sales_products (tenant_id, product_id, role) values (p_tenant, '1234', 'main');
   insert into whatsapp_ad_clicks (id, tenant_id, channel_account_id, contact_id, ctwa_clid, source_id)
   values (t.id(p_tenant, 67), p_tenant, t.id(p_tenant, 18), t.id(p_tenant, 2), 'clid-' || p_tenant::text, '120000000001');
   insert into meta_conversions (tenant_id, click_id, event_name, source, source_id, value_cents)

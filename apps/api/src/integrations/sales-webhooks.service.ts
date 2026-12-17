@@ -175,11 +175,12 @@ export class SalesWebhooksService {
     // Registra (uma vez só por aviso).
     const evId = await this.db.app(ctx, async (q) => (await q.query<{ id: string }>(
       `insert into sales_events (tenant_id, webhook_id, fingerprint, kind, event_type, status, product_id, product_name, sale_id, contract_id,
-                                 amount_cents, method, customer_name, customer_email, customer_phone)
-       values (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                                 amount_cents, method, customer_name, customer_email, customer_phone, utm_source, utm_medium, utm_campaign, utm_content)
+       values (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
        on conflict (tenant_id, fingerprint) do nothing returning id`,
       [id, fp, kind, e.type, e.status?.slice(0, 40) ?? null, e.productId, e.productName?.slice(0, 300) ?? null, e.saleId, e.contractId,
-        x.amountCents, x.method, (e.customer?.name || x.name)?.slice(0, 200) || null, email, phone ?? x.phone])).rows[0]?.id ?? null);
+        x.amountCents, x.method, (e.customer?.name || x.name)?.slice(0, 200) || null, email, phone ?? x.phone,
+        x.utm.source, x.utm.medium, x.utm.campaign, x.utm.content])).rows[0]?.id ?? null);
     if (!evId) { await note(null); return { ok: true, action: 'repetido' }; }
 
     const finish = async (result: string, contactId: string | null, error: string | null = null) => {

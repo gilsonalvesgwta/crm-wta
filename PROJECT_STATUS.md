@@ -12,6 +12,12 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Nicho da empresa e painel de infoproduto (17 dez 2026)
+
+- Configurações › Empresa › Tipo de negócio (migração 0058): consórcio (padrão, igual a antes), infoproduto ou outro. Trocar não apaga dados.
+- Infoproduto: o Início abre na aba "Vendas" (vendas da Greenn): faturamento líquido/bruto, pedidos (compras do mesmo comprador em até 30 min = 1 pedido), ticket médio, taxa de order bump e upsell, reembolso/contestação, ROAS e custo por pedido (investimento de Indicadores), faturamento por dia, origem da venda (anúncio → WhatsApp, conversa no WhatsApp, página), produtos com papel (principal, order bump, upsell, downsell), conversão por forma de pagamento, carrinho abandonado recuperado e UTM da venda (quando a Greenn mandar). Comparação com o período anterior.
+- API: GET /api/v1/sales-metrics, GET /api/v1/sales-metrics/products, PUT /api/v1/sales-metrics/products/:id (produtos:admin).
+
 ### Fluxo "Quando a pessoa chega por um anúncio" (17 dez 2026)
 
 - Novo gatilho de fluxo do WhatsApp oficial (migração 0057): começa quando a primeira mensagem vem de um anúncio de clique para o WhatsApp (aviso "referral" da Meta). Qualquer anúncio ou só os IDs escolhidos (o escolhido vale antes). Recomeça a cada novo clique; {{anuncio}} traz o título do anúncio. Não vale no número por QR code.
