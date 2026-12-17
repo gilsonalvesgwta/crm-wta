@@ -150,6 +150,9 @@ export function InfoproductDashboard() {
   const unclassified = !!m && m.products.length > 1 && m.products.every((x) => x.role === 'main');
   const netProfit = k ? k.netCents - k.spendCents : 0, grossProfit = k ? k.grossCents - k.spendCents : 0;
   const prevNetProfit = p ? p.netCents - p.spendCents : null;
+  const cac = k && k.spendCents > 0 && k.buyers ? Math.round(k.spendCents / k.buyers) : null;
+  const prevCac = p && p.spendCents > 0 && p.buyers ? Math.round(p.spendCents / p.buyers) : null;
+  const perSale = k && k.spendCents > 0 && k.sales ? Math.round(k.spendCents / k.sales) : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -222,8 +225,10 @@ export function InfoproductDashboard() {
                 foot={`${int(k.bumpOrders)} de ${int(k.mainOrders)} pedidos`} help="Dos pedidos com o produto principal, quantos levaram o order bump junto." />
               <Stat label="Upsell" value={pct(k.upsellRate)} icon={<Target size={16} />} delta={<Delta now={k.upsellRate} before={p.upsellRate} />}
                 foot={`${int(k.upsellOrders)} pedidos`} help="Dos pedidos com o produto principal, quantos compraram o upsell ou downsell." />
-              <Stat label="Compradores" value={int(k.buyers)} icon={<Users size={16} />} delta={<Delta now={k.buyers} before={p.buyers} />}
-                help="Pessoas diferentes que compraram no período." />
+              <Stat label="CAC (custo por cliente)" value={cac === null ? '—' : brl(cac)} icon={<Users size={16} />}
+                delta={cac !== null ? <Delta now={cac} before={prevCac} lowerIsBetter /> : undefined}
+                foot={k.spendCents ? `${brl(perSale)} por venda · ${brl(k.cpaCents)} por pedido · ${int(k.buyers)} clientes` : 'sem investimento lançado'}
+                help="Investimento em anúncios dividido pelo número de clientes que compraram no período." />
               <Stat label="Carrinho abandonado" value={int(m.abandoned.total)} icon={<Ban size={16} />}
                 foot={`${int(m.abandoned.recovered)} compraram depois (${pct(m.abandoned.rate)})`}
                 help="Quem começou a compra e não terminou. Ótimo público para chamar no WhatsApp." />
