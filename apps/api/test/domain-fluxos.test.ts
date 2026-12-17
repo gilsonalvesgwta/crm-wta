@@ -23,7 +23,10 @@ test('palavra-chave: qualquer, contém (palavra inteira, sem acento) e exata', (
 
 test('variáveis no texto e respostas', () => {
   assert.equal(renderText('Oi, {{nome}}! Seu e-mail: {{ email }}', { nome: 'Ana', email: 'a@b.com' }), 'Oi, Ana! Seu e-mail: a@b.com');
-  assert.equal(renderText('Oi, {{nome}} {{desconhecida}}!', { nome: 'Ana' }), 'Oi, Ana !');
+  assert.equal(renderText('Oi, {{nome}} {{desconhecida}}!', { nome: 'Ana' }), 'Oi, Ana!');
+  // Nome vazio (cadastro que não parece nome): sem "Oi, !" e com a alternativa quando escrita.
+  assert.equal(renderText('Oi, {{nome}}! Que bom ter você aqui!', { nome: '' }), 'Oi! Que bom ter você aqui!');
+  assert.equal(renderText('Oi, {{nome|amigo}}!', { nome: '' }), 'Oi, amigo!');
   assert.equal(checkAnswer('email', ' Ana@Empresa.com '), 'ana@empresa.com');
   assert.equal(checkAnswer('email', 'ana@'), null);
   assert.equal(checkAnswer('phone', '(11) 98765-4321'), '11987654321');

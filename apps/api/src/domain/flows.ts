@@ -432,7 +432,17 @@ export function keywordScore(t: Pick<TriggerData, 'match' | 'keywords'>, raw: st
 
 /** Variáveis do texto: {{nome}}, {{nome_completo}}, {{usuario}}, {{comentario}} e as respostas guardadas. */
 export function renderText(tpl: string, vars: Record<string, string | null | undefined>): string {
-  return tpl.replace(/\{\{\s*([a-z0-9_]{1,40})\s*\}\}/gi, (_m, k: string) => vars[k.toLowerCase()] ?? '').replace(/[ \t]{2,}/g, ' ');
+  // {{nome|amigo}}: usa "amigo" quando o valor está vazio (nome que não parece nome fica vazio).
+  let emptied = false;
+  const out = tpl.replace(/\{\{\s*([a-z0-9_]{1,40})\s*(?:\|([^{}]*))?\}\}/gi, (_m, k: string, alt: string | undefined) => {
+    const v = (vars[k.toLowerCase()] ?? '').trim();
+    if (v) return v;
+    const fb = (alt ?? '').trim();
+    if (!fb) emptied = true;
+    return fb;
+  }).replace(/[ \t]{2,}/g, ' ');
+  // Variável vazia não deixa "Oi, ! Que bom" nem "Oi , tudo bem?".
+  return emptied ? out.replace(/,[ \t]*([!?.;:])/g, '$1').replace(/[ \t]+([,.!?;:])/g, '$1') : out;
 }
 
 /** Valida e arruma a resposta de uma pergunta; nulo se não serve. */

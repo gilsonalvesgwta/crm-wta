@@ -139,7 +139,7 @@ export function render(template: string, vars: Record<string, string | null | un
     return fallback;
   });
   // Variável que ficou vazia não deixa "Olá , tudo bem?".
-  return (emptied ? out.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.!?;:])/g, '$1') : out).replace(/[ \t]+\n/g, '\n');
+  return (emptied ? out.replace(/[ \t]{2,}/g, ' ').replace(/,[ \t]*([!?.;:])/g, '$1').replace(/[ \t]+([,.!?;:])/g, '$1') : out).replace(/[ \t]+\n/g, '\n');
 }
 
 /** Telefone do aviso no formato +DDI (números do Brasil sem o 55 ganham o 55). */

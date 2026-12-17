@@ -3,7 +3,9 @@
 // e a mensagem usa a alternativa escrita em {{primeiro_nome|cliente}}.
 
 const PLACEHOLDERS = /^(sem ?nome|sem-nome|s\/ ?nome|nome|desconhecido|nao informado|não informado|cliente|contato|teste|test|null|undefined|n\/a|na|usuario|usuário|whatsapp|wpp|zap|lead|novo contato|\.+|-+|_+|\?+)$/i;
-const PHRASE_WORDS = /\b(deus|jesus|cristo|senhor|fiel|gloria|glória|amem|amém|aben[cç]oad[oa]s?|gratid[aã]o|vendas|loja|empresa|oficial|atendimento|suporte|comercial|delivery|store|shop|ltda|eireli)\b/i;
+const PHRASE_WORDS = /\b(deus|jesus|cristo|senhor|fiel|gloria|glória|amem|amém|aben[cç]oad[oa]s?|aben[cç]oe|gratid[aã]o|vendas|loja|empresa|oficial|atendimento|suporte|comercial|delivery|store|shop|ltda|eireli)\b/i;
+/** Palavras de frase ("Preciso de Milagres", "Sou de Jesus", "Fé em Deus"): não são nome de gente. */
+const SENTENCE_WORDS = /\b(preciso|precisamos|quero|queremos|milagres?|bencaos?|oracao|oracoes|orando|obrigad[oa]s?|amor|familia|vida|sou|somos|eu|minha|meu|nossa|nosso|todos|sempre|nunca|feliz|felicidade|esperanca|vencedor[a]?|guerreir[oa]|filh[oa] do rei|servo|serva|adorador[a]?|louvor|ministerio|igreja|crente|salvo|salva|livre|aqui|agora|hoje)\b/i;
 
 const strip = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -23,7 +25,9 @@ export function nameProblem(raw: string | null | undefined): string | null {
   if (!/\p{L}/u.test(s)) return 'sem letras';
   const letters = s.match(/\p{L}/gu)?.length ?? 0;
   if ((strip(s).match(/[a-z]/gi)?.length ?? 0) < letters / 2) return 'não é do nosso alfabeto';
-  if (PHRASE_WORDS.test(strip(s))) return 'parece frase ou empresa';
+  if (PHRASE_WORDS.test(strip(s)) || SENTENCE_WORDS.test(strip(s))) return 'parece frase ou empresa';
+  // Exclamação, interrogação ou reticências: frase ("Preciso de Milagres!!!", "Tudo bem?").
+  if (/[!?¡¿…]|\.{2,}/.test(s)) return 'parece frase';
   if (s.split(' ').length > 5 || s.length > 50) return 'longo demais';
   if (/[@#$%&*=+<>{}[\]\\/|]/.test(s)) return 'tem símbolos';
   return null;

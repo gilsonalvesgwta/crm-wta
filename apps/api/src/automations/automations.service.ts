@@ -6,6 +6,7 @@ import { CONFIG, type Config } from '../config.js';
 import { templateVariables } from '../domain/meta.js';
 import { dealActionsAllowed, greeting, noticePhone, phoneLabel, render, type Action, type Filters, type RuleInput, type Trigger } from '../domain/automations.js';
 import { greennMethodLabel } from '../domain/greenn.js';
+import { cleanFirstName } from '../domain/names.js';
 import { resolvePublicHost } from '../domain/net-guard.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
@@ -291,7 +292,8 @@ export class AutomationsService {
   private vars(ctx: Ctx): Record<string, string> {
     return {
       nome: ctx.contact?.name ?? '',
-      primeiro_nome: ctx.contact?.first_name ?? '',
+      // Cadastro que não parece nome ("Preciso de Milagres!!!") fica vazio: use {{primeiro_nome|cliente}}.
+      primeiro_nome: cleanFirstName(ctx.contact?.first_name, ctx.contact?.name),
       empresa: ctx.tenantName,
       saudacao: greeting(ctx.timezone || 'America/Sao_Paulo'),
       cumprimento: greeting(ctx.timezone || 'America/Sao_Paulo'),
