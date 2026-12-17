@@ -61,6 +61,7 @@ export const MESSAGE_COLUMNS = `
   ${memberJson('m.sent_by')} as "sentBy",
   (select json_build_object('id', r.id, 'name', r.name) from automation_rules r where r.id = m.automation_rule_id) as automation,
   (select json_build_object('id', k.id, 'name', k.name) from campaigns k where k.id = m.campaign_id) as campaign,
+  (select json_build_object('id', g.id, 'name', g.name) from ig_flows g where g.id = m.ig_flow_id) as flow,
   (select json_build_object('id', f.id, 'name', f.original_name, 'contentType', f.content_type, 'sizeBytes', f.size_bytes)
      from files f where f.id = m.file_id and f.deleted_at is null) as file`;
 

@@ -138,7 +138,7 @@ function Bubble({ m, extra }: { m: Message; extra?: ReactNode }) {
         <p className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
           {m.channel === 'email' ? <Mail size={13} aria-hidden /> : m.channel === 'instagram' ? <AtSign size={13} aria-hidden /> : <MessageCircle size={13} aria-hidden />}
           <span>{CHANNEL_NAME[m.channel]}{m.account ? ` · ${m.account.name}` : ''}</span>
-          {out ? <span>· {m.automation ? `automação "${m.automation.name}"` : m.campaign ? `campanha "${m.campaign.name}"` : m.sentBy?.name ?? 'pelo celular'}</span> : null}
+          {out ? <span>· {m.automation ? `automação "${m.automation.name}"` : m.flow ? `fluxo "${m.flow.name}"` : m.campaign ? `campanha "${m.campaign.name}"` : m.sentBy?.name ?? 'pelo celular'}</span> : null}
         </p>
         {m.subject ? <p className="font-semibold">{m.subject}</p> : null}
         {m.file || MEDIA_ACTION[m.kind] ? <MessageMedia m={m} out={out} />
