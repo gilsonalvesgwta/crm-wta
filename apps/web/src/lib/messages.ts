@@ -9,6 +9,8 @@ export type Message = {
   sentBy: { id: string; name: string } | null;
   automation?: { id: string; name: string } | null;
   campaign?: { id: string; name: string } | null;
+  /** Mandada por um fluxo (WhatsApp oficial ou Instagram). */
+  flow?: { id: string; name: string } | null;
   file: { id: string; name: string; contentType: string; sizeBytes: number } | null;
 };
 
