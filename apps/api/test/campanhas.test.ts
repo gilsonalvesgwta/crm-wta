@@ -391,6 +391,12 @@ describe('corrigir a mensagem com a campanha pausada e nome estranho no cadastro
     assert.equal(nameProblem('Loja do Zé'), 'parece frase ou empresa');
     assert.equal(nameProblem('Pedro 99'), 'tem números');
     assert.equal(cleanFirstName('REINALDO', 'REINALDO LIMA'), 'Reinaldo');
+    // Frase no lugar do nome (WhatsApp): não vira "Oi, Preciso!".
+    assert.equal(cleanFirstName('Preciso', 'Preciso de Milagres!!!'), '');
+    assert.equal(nameProblem('Eu sou de Jesus'), 'parece frase ou empresa');
+    assert.equal(nameProblem('Tudo bem?'), 'parece frase');
+    assert.equal(cleanFirstName('Maria', 'Maria das Graças'), 'Maria');
+    assert.equal(cleanFirstName('Vitória', 'Vitória Souza'), 'Vitória');
     assert.equal(cleanFirstName(null, 'maria da silva'), 'Maria');
   });
 

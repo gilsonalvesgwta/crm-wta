@@ -7,7 +7,7 @@ import {
 import { readInstagramActivity, readInstagramWebhook } from '../domain/meta.js';
 import { phoneVariants, toEvolutionNumber } from '../domain/whatsapp.js';
 import { Evolution } from '../infra/evolution.js';
-import { cleanName, nameProblem } from '../domain/names.js';
+import { cleanFirstName, cleanName, nameProblem } from '../domain/names.js';
 import { greeting, phoneLabel } from '../domain/automations.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
@@ -1139,7 +1139,9 @@ export class IgFlowEngine {
     const c = run.contact_id ? await this.db.app({ tenantId, userId: null }, async (q) => (await q.query<{ first_name: string; name: string; custom: Record<string, unknown>; username: string | null; email: string | null; phone: string | null }>(
       `select c.first_name, c.name, c.custom, (select e.email from contact_emails e where e.contact_id = c.id order by e.is_primary desc, e.created_at limit 1) as email, (select ph.e164 from contact_phones ph where ph.contact_id = c.id order by ph.is_primary desc, ph.created_at limit 1) as phone, (select h.username from contact_handles h where h.contact_id = c.id and h.kind = 'instagram' and h.username is not null limit 1) as username
          from contacts c where c.id = $1`, [run.contact_id])).rows[0]) : undefined;
-    const first = c?.first_name?.startsWith('@') || c?.first_name?.startsWith('Instagram ') || c?.first_name?.startsWith('+') ? '' : (c?.first_name ?? '').split(/\s+/)[0] ?? '';
+    // Nome que não parece nome ("Preciso de Milagres!!!", "@fulano", número) fica vazio: use {{nome|amigo}} no texto.
+    const raw = c?.first_name?.startsWith('@') || c?.first_name?.startsWith('Instagram ') || c?.first_name?.startsWith('+') ? '' : c?.first_name ?? '';
+    const first = cleanFirstName(raw, c?.name ?? null);
     const custom = Object.fromEntries(Object.entries(c?.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)]));
     const username = c?.username ?? run.context.username ?? null;
     // {{saudacao}}: "Bom dia", "Boa tarde" ou "Boa noite" na hora do envio (fuso da empresa).
