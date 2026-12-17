@@ -16,6 +16,7 @@ Atualizado em 9 de novembro de 2026.
 
 - Campanhas (inclusive valores das variáveis de modelo do WhatsApp oficial), ligações e fluxos agora preenchem {{email}} (e-mail principal do contato, ex.: login de infoproduto) e {{telefone}}. Automações já tinham.
 - Na conversa, cada "Valor de {{n}}" do modelo tem atalhos Nome / E-mail / Telefone com os dados do contato.
+- Automações: "Enviar WhatsApp" pelo número oficial usa modelo aprovado, com o valor de cada {{n}} montado com variáveis (ex.: {{produto}} e {{email}} da compra na Greenn). Mensagem livre no oficial só como resposta (gatilho "mensagem recebida").
 
 ### Conversas separadas por número (16 dez 2026)
 

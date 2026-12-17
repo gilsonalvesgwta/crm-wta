@@ -49,7 +49,11 @@ export type Filters = z.infer<typeof filters>;
 const text = (max: number, what: string) => z.string().trim().min(1, { message: `Escreva ${what}.` }).max(max);
 
 export const action = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('send_whatsapp'), accountId: uuid, text: text(4000, 'a mensagem') }),
+  // WhatsApp oficial: modelo aprovado (obrigatório fora das 24 h), com os valores de {{1}}, {{2}}… usando as variáveis ({{produto}}, {{email}}…).
+  z.object({
+    type: z.literal('send_whatsapp'), accountId: uuid, text: z.string().trim().max(4000).default(''),
+    templateId: uuid.nullable().optional(), templateParams: z.array(z.string().trim().max(1000)).max(20).default([]),
+  }),
   z.object({ type: z.literal('send_email'), accountId: uuid, subject: text(300, 'o assunto'), text: text(20000, 'o texto') }),
   z.object({
     type: z.literal('create_task'), title: text(200, 'o título da tarefa'), dueInDays: z.number().int().min(0).max(365).default(0),

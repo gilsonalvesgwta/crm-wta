@@ -3,6 +3,7 @@ import type { Actor } from '../access/actor.js';
 import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
+import { templateVariables } from '../domain/meta.js';
 import { dealActionsAllowed, greeting, noticePhone, phoneLabel, render, type Action, type Filters, type RuleInput, type Trigger } from '../domain/automations.js';
 import { greennMethodLabel } from '../domain/greenn.js';
 import { resolvePublicHost } from '../domain/net-guard.js';
@@ -95,8 +96,18 @@ export class AutomationsService {
     if (f.tagId && !(await exists('select 1 from tags where id = $1', f.tagId))) errors.push({ field: 'filters.tagId', message: 'Etiqueta não encontrada.' });
     for (const [i, a] of input.actions.entries()) {
       const field = `actions.${i}`;
-      if (a.type === 'send_whatsapp' && !(await exists("select 1 from channel_accounts where id = $1 and kind = 'whatsapp_evolution'", a.accountId))) {
-        errors.push({ field, message: 'Escolha um número de WhatsApp conectado.' });
+      if (a.type === 'send_whatsapp') {
+        const acc = (await q.query<{ kind: string }>("select kind from channel_accounts where id = $1 and kind in ('whatsapp_evolution', 'whatsapp_cloud')", [a.accountId])).rows[0];
+        if (!acc) errors.push({ field, message: 'Escolha um número de WhatsApp conectado.' });
+        else if (a.templateId) {
+          const tpl = (await q.query<{ body: string }>('select body from whatsapp_templates where id = $1 and channel_account_id = $2', [a.templateId, a.accountId])).rows[0];
+          if (!tpl) errors.push({ field, message: 'Modelo não encontrado neste número.' });
+          else if (a.templateParams.slice(0, templateVariables(tpl.body)).filter(Boolean).length < templateVariables(tpl.body)) {
+            errors.push({ field, message: 'Preencha o valor de cada variável do modelo.' });
+          }
+        } else if (acc.kind === 'whatsapp_cloud' && t.type !== 'message.received') {
+          errors.push({ field, message: 'No WhatsApp oficial, escolha um modelo aprovado (mensagem livre só vai como resposta, dentro de 24 h).' });
+        } else if (!a.text) errors.push({ field, message: 'Escreva a mensagem.' });
       }
       if (a.type === 'send_email' && !(await exists("select 1 from channel_accounts where id = $1 and kind = 'email_smtp'", a.accountId))) {
         errors.push({ field, message: 'Escolha uma caixa de e-mail.' });
@@ -394,8 +405,10 @@ export class AutomationsService {
       case 'send_whatsapp':
       case 'send_email': {
         if (!ctx.contact) throw new ActionError('sem contato para enviar');
+        const tplId = a.type === 'send_whatsapp' ? a.templateId ?? null : null;
         const m = await this.messages.sendByAutomation(tenantId, rule.id, ctx.contact.id, {
-          accountId: a.accountId, text: render(a.text, vars), subject: a.type === 'send_email' ? render(a.subject, vars) : null,
+          accountId: a.accountId, text: tplId ? null : render(a.text, vars), subject: a.type === 'send_email' ? render(a.subject, vars) : null,
+          ...(tplId && a.type === 'send_whatsapp' ? { templateId: tplId, templateParams: a.templateParams.map((v) => render(v, vars) || '-') } : {}),
         });
         const sent = m as { status: string; error: string | null; remote: string };
         if (sent.status === 'failed') throw new ActionError(sent.error ?? 'não enviada');
