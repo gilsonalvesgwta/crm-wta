@@ -668,7 +668,7 @@ function WaTemplateFields({ a, onChange }: { a: Extract<Action, { type: 'send_wh
     <div className="flex flex-col gap-3">
       <Select label="Modelo aprovado" value={a.templateId ?? ''} onChange={(e) => {
         const nt = items?.find((x) => x.id === e.target.value);
-        onChange({ ...a, templateId: e.target.value || null, text: '',
+        onChange({ ...a, templateId: e.target.value || null,
           templateParams: nt ? Array.from({ length: templateVariables(nt.body) }, (_, i) => params[i] ?? (i === 0 ? '{{primeiro_nome}}' : '')) : [] });
       }}>
         <option value="">{items === null ? 'Carregando…' : items.length ? 'Escolha o modelo' : 'Nenhum modelo aprovado neste número'}</option>
@@ -686,6 +686,10 @@ function WaTemplateFields({ a, onChange }: { a: Extract<Action, { type: 'send_wh
         </fieldset>
       ) : null}
       {t ? <p className="whitespace-pre-wrap rounded-[8px] bg-surface-2 px-3 py-2 text-[13px]">{fillTemplate(t.body, params)}</p> : null}
+      <Textarea whatsapp label="Mensagem livre (opcional)" rows={3} value={a.text} onChange={(e) => onChange({ ...a, text: e.target.value })}
+        hint={a.templateId
+          ? 'Se o cliente escreveu para este número nas últimas 24 h, vai esta mensagem no lugar do modelo. Senão, vai o modelo.'
+          : 'Sem modelo, só funciona como resposta (gatilho "mensagem recebida"): a Meta só aceita mensagem livre até 24 h depois da última mensagem do cliente.'} />
     </div>
   );
 }

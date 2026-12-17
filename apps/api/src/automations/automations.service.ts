@@ -409,6 +409,8 @@ export class AutomationsService {
         const m = await this.messages.sendByAutomation(tenantId, rule.id, ctx.contact.id, {
           accountId: a.accountId, text: tplId ? null : render(a.text, vars), subject: a.type === 'send_email' ? render(a.subject, vars) : null,
           ...(tplId && a.type === 'send_whatsapp' ? { templateId: tplId, templateParams: a.templateParams.map((v) => render(v, vars) || '-') } : {}),
+          // Oficial com modelo e texto: texto livre se a janela de 24 h está aberta; senão, o modelo.
+          ...(tplId && a.type === 'send_whatsapp' && a.text.trim() ? { text: render(a.text, vars), preferText: true } : {}),
         });
         const sent = m as { status: string; error: string | null; remote: string };
         if (sent.status === 'failed') throw new ActionError(sent.error ?? 'não enviada');

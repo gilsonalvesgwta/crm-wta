@@ -25,6 +25,8 @@ export type SendInput = {
   accountId: string; to?: string | null; text?: string | null; subject?: string | null;
   /** WhatsApp oficial: modelo aprovado e os valores de {{1}}, {{2}}… */
   templateId?: string | null; templateParams?: string[] | null;
+  /** Com modelo e texto: manda o texto se o cliente escreveu nas últimas 24 h (senão, o modelo). */
+  preferText?: boolean | null;
   /** Áudio gravado no CRM: mensagem de voz. */
   voice?: boolean | null;
 };
@@ -344,7 +346,7 @@ export class MessagesService {
         const last = (await q.query<{ at: Date | null }>(
           `select max(created_at) as at from messages where contact_id = $1 and channel_account_id = $2 and direction = 'in'`, [contactId, a.id])).rows[0]!.at;
         const open = !!last && Date.now() - last.getTime() < WINDOW_MS;
-        if (a.kind === 'whatsapp_cloud' && input.templateId) {
+        if (a.kind === 'whatsapp_cloud' && input.templateId && !(input.preferText && open && text)) {
           template = (await q.query<TemplateRow>(
             `select t.name, t.language, t.body, t.header, t.header_format, t.header_file_id, t.header_media_url, t.buttons,
                     (select f.original_name from files f where f.id = t.header_file_id and f.deleted_at is null) as file_name
