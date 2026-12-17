@@ -9,6 +9,7 @@ import { SalesDashboard } from '@/components/crm/sales-dashboard';
 import { KpiDashboard } from '@/components/crm/kpi-dashboard';
 import { MyProspectingCard } from '@/components/crm/prospecting';
 import { OperationDashboard } from '@/components/crm/operation-dashboard';
+import { InfoproductDashboard } from '@/components/crm/infoproduct-dashboard';
 import { money, statusBody, type Activity } from '@/lib/crm';
 import { useSession } from '@/components/shell/session';
 import { useDirectory, usePipelines } from '@/components/crm/data';
@@ -54,6 +55,10 @@ function Home() {
   // KPIs: números da empresa toda, para quem vê relatórios da empresa inteira.
   const kpiAccess = me.permissions['reports:view'] === 'tenant';
   const kpiView = view.visao === 'kpis' && kpiAccess;
+  // Infoproduto: o painel abre nas vendas (Greenn); a visão comercial continua numa aba.
+  const info = me.niche === 'infoproduto' && kpiAccess;
+  const infoView = info && view.visao === '';
+  const commercialKey = info ? 'comercial' : '';
   const { data: dir } = useDirectory();
   const { data: pipelines } = usePipelines();
   const [range, setRange] = useState('mes');
@@ -79,7 +84,7 @@ function Home() {
           <h1 className="text-2xl font-semibold tracking-[-0.02em]">Olá, {first}</h1>
           <p className="text-muted first-letter:uppercase">{tenant ? `${tenant.name} · ` : ''}{today}</p>
         </div>
-        {me.tenantId && !operation && !salesView && !kpiView ? (
+        {me.tenantId && !operation && !salesView && !kpiView && !infoView ? (
           <div className="flex flex-wrap gap-2">
             <select aria-label="Período" value={range} onChange={(e) => setRange(e.target.value)} className="h-10 rounded-[6px] border border-line-strong bg-surface px-2.5 text-sm">
               <option value="mes">Este mês</option><option value="30d">Últimos 30 dias</option><option value="trimestre">Este trimestre</option><option value="ano">Este ano</option>
@@ -108,14 +113,15 @@ function Home() {
 
       {me.tenantId && can('reports:view') ? (
         <div role="group" aria-label="Visão do painel" className="flex gap-1 overflow-x-auto border-b border-line">
-          {([['', 'Visão comercial'], ['indicadores', 'Indicadores comerciais'], ['operacao', 'Operação de atendimento'], ...(kpiAccess ? [['kpis', 'KPIs']] as const : [])] as const).map(([v, label]) => (
+          {([...(info ? [['', 'Vendas']] as const : []), [commercialKey, 'Visão comercial'], ['indicadores', 'Indicadores comerciais'], ['operacao', 'Operação de atendimento'], ...(kpiAccess ? [['kpis', 'KPIs']] as const : [])] as const).map(([v, label]) => (
             <button key={v} type="button" aria-pressed={view.visao === v} onClick={() => setView({ visao: v })}
               className={`h-11 border-b-2 px-3 text-sm ${view.visao === v ? 'border-primary font-semibold text-ink' : 'border-transparent font-medium text-muted hover:text-ink'}`}>{label}</button>
           ))}
         </div>
       ) : null}
 
-      {operation ? <OperationDashboard />
+      {infoView ? <InfoproductDashboard />
+        : operation ? <OperationDashboard />
         : salesView ? <SalesDashboard />
         : kpiView ? <KpiDashboard />
         : !me.tenantId ? <Empty title="Escolha uma empresa">Entre numa empresa para ver os números.</Empty>

@@ -106,6 +106,7 @@ export class AuthController {
       },
       tenantId: actor.tenantId,
       tenants,
+      niche: await this.auth.niche(actor),
       permissions: Object.fromEntries(ALL_PERMISSIONS.filter((p) => actor.permissions.has(p)).map((p) => [p, actor.permissions.get(p)])),
     };
   }

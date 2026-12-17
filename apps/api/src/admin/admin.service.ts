@@ -43,22 +43,22 @@ export class AdminService {
 
   async tenant(actor: Actor) {
     return this.db.app(tenantCtx(actor), async (q) => {
-      const r = await q.query<{ id: string; name: string; slug: string; status: string; timezone: string; locale: string }>(
-        'select id, name, slug, status, timezone, locale from tenants');
+      const r = await q.query<{ id: string; name: string; slug: string; status: string; timezone: string; locale: string; niche: string }>(
+        'select id, name, slug, status, timezone, locale, niche from tenants where id = app.tenant_id()');
       return r.rows[0]!;
     });
   }
 
-  async updateTenant(actor: Actor, patch: { name?: string; timezone?: string; locale?: string }) {
+  async updateTenant(actor: Actor, patch: { name?: string; timezone?: string; locale?: string; niche?: string }) {
     if (patch.timezone && !TIMEZONES.has(patch.timezone)) {
       throw Problem.badRequest('Fuso horário desconhecido.', [{ field: 'timezone', message: 'Escolha um fuso da lista.' }]);
     }
     return this.db.app(tenantCtx(actor), async (q) => {
-      const before = (await q.query('select name, timezone, locale from tenants')).rows[0]!;
-      const r = await q.query<{ id: string; name: string; slug: string; status: string; timezone: string; locale: string }>(
-        `update tenants set name = coalesce($1, name), timezone = coalesce($2, timezone), locale = coalesce($3, locale)
-         where id = app.tenant_id() returning id, name, slug, status, timezone, locale`,
-        [patch.name ?? null, patch.timezone ?? null, patch.locale ?? null]);
+      const before = (await q.query('select name, timezone, locale, niche from tenants where id = app.tenant_id()')).rows[0]!;
+      const r = await q.query<{ id: string; name: string; slug: string; status: string; timezone: string; locale: string; niche: string }>(
+        `update tenants set name = coalesce($1, name), timezone = coalesce($2, timezone), locale = coalesce($3, locale), niche = coalesce($4, niche)
+         where id = app.tenant_id() returning id, name, slug, status, timezone, locale, niche`,
+        [patch.name ?? null, patch.timezone ?? null, patch.locale ?? null, patch.niche ?? null]);
       await audit(q, actor, 'tenant.updated', 'tenant', actor.tenantId, { before, after: patch });
       return r.rows[0]!;
     });

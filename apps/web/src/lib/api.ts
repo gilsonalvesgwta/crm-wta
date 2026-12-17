@@ -56,6 +56,8 @@ export type Me = {
   mfa: { enabled: boolean; verified: boolean; pending: boolean; adminRequired: boolean };
   tenantId: string | null;
   tenants: { id: string; name: string; slug: string }[];
+  /** Nicho da empresa: muda o painel inicial. */
+  niche?: 'consorcio' | 'infoproduto' | 'outro' | null;
   permissions: Record<string, 'own' | 'team' | 'tenant'>;
 };
 

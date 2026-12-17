@@ -125,6 +125,14 @@ export class AuthService {
     return this.db.auth((q) => this.tenantsOf(q, actor.userId));
   }
 
+  /** Nicho da empresa escolhida (muda o painel inicial). */
+  async niche(actor: Actor): Promise<string | null> {
+    if (!actor.tenantId) return null;
+    return this.db.app({ tenantId: actor.tenantId, userId: actor.userId }, async (q) =>
+      (await q.query<{ niche: string }>('select niche from tenants where id = app.tenant_id()')).rows[0]?.niche ?? null)
+      .catch(() => null);
+  }
+
   async selectTenant(actor: Actor, tenantId: string, info: ClientInfo): Promise<void> {
     await this.db.auth(async (q) => {
       try {

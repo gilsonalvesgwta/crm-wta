@@ -12,7 +12,14 @@ import { LoadError, Loading } from '@/components/ui/states';
 import { Badge } from '@/components/ui/badge';
 import { SUB_STATUS, dateBR, limitText } from '@/lib/plans';
 
-type Tenant = { id: string; name: string; slug: string; status: string; timezone: string; locale: string };
+type Niche = 'consorcio' | 'infoproduto' | 'outro';
+type Tenant = { id: string; name: string; slug: string; status: string; timezone: string; locale: string; niche: Niche };
+
+const NICHES: { value: Niche; title: string; desc: string }[] = [
+  { value: 'consorcio', title: 'Consórcio e vendas consultivas', desc: 'Painel do funil de negócios: em negociação, ganhos, reuniões e indicadores comerciais.' },
+  { value: 'infoproduto', title: 'Infoproduto', desc: 'Painel de vendas da Greenn: faturamento líquido, ticket médio, order bump, upsell, reembolso, pagamentos e ROAS.' },
+  { value: 'outro', title: 'Outro tipo de negócio', desc: 'Painel comercial padrão. Você pode trocar quando quiser.' },
+];
 
 export default function CompanyPage() {
   const { reload: reloadSession } = useSession();
@@ -64,6 +71,7 @@ export default function CompanyPage() {
         <Button type="submit" loading={saving} disabled={!form} className="self-start">Salvar</Button>
       </form>
     </Panel>
+    <NichePanel current={data!.niche} onSaved={(t) => { setData(t); void reloadSession(); }} />
     <PlanPanel />
     </div>
   );
@@ -101,6 +109,34 @@ function PlanPanel() {
           </tbody>
         </table>
       ) : null}
+    </Panel>
+  );
+}
+
+/** Tipo de negócio: adapta o painel inicial. Trocar não apaga nada. */
+function NichePanel({ current, onSaved }: { current: Niche; onSaved: (t: Tenant) => void }) {
+  const [busy, setBusy] = useState<Niche | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  async function pick(n: Niche) {
+    if (n === current) return;
+    setBusy(n);
+    setErr(null);
+    try { onSaved(await api<Tenant>('PATCH', '/api/v1/tenant', { niche: n })); }
+    catch (e) { setErr(e instanceof ApiError ? e.title : 'Não foi possível salvar.'); }
+    finally { setBusy(null); }
+  }
+  return (
+    <Panel title="Tipo de negócio" description="O painel inicial se adapta ao seu nicho. Trocar não apaga nenhum dado: só muda o que aparece primeiro.">
+      {err ? <Alert tone="error">{err}</Alert> : null}
+      <div role="radiogroup" aria-label="Tipo de negócio" className="grid gap-3 md:grid-cols-3">
+        {NICHES.map((n) => (
+          <button key={n.value} type="button" role="radio" aria-checked={current === n.value} disabled={!!busy} onClick={() => void pick(n.value)}
+            className={`flex flex-col gap-1 rounded-[12px] border p-4 text-left transition-colors ${current === n.value ? 'border-primary bg-accent-soft' : 'border-line hover:bg-surface-2'}`}>
+            <span className="text-sm font-semibold">{n.title}{busy === n.value ? '…' : ''}</span>
+            <span className="text-[13px] text-muted">{n.desc}</span>
+          </button>
+        ))}
+      </div>
     </Panel>
   );
 }
