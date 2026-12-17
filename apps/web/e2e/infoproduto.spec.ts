@@ -26,12 +26,14 @@ test('infoproduto: escolher o nicho muda o painel inicial para as vendas da Gree
     await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Início' }).click();
     await expect(page.getByRole('button', { name: 'Vendas', exact: true })).toHaveAttribute('aria-pressed', 'true');
     const resumo = page.getByRole('region', { name: 'Resumo do período' });
-    await expect(resumo.getByText('Faturamento líquido')).toBeVisible();
+    await expect(resumo.getByText('Faturamento líquido', { exact: true })).toBeVisible();
     await expect(resumo).toContainText(/R\$\s?224,00/); // 197 + 27 + 197 − 197 reembolsado
     await expect(resumo).toContainText(/Bruto R\$\s?421,00/);
+    // Sem anúncio lançado: lucro = faturamento (líquido 224, bruto 421).
+    await expect(resumo).toContainText(/Lucro bruto R\$\s?421,00/);
     // A planilha vira order bump: 1 de 2 pedidos com o curso levou junto.
     await page.getByLabel('Papel de Planilha de Repertório').selectOption('order_bump');
-    const ind = page.getByRole('region', { name: 'Indicadores' });
+    const ind = page.getByRole('region', { name: 'Ofertas e clientes' });
     await expect(ind).toContainText('50%');
     await expect(ind).toContainText('1 de 2 pedidos');
     await expect(page.getByText('Pix', { exact: true })).toBeVisible();
