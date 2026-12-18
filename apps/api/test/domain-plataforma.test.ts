@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { greennAction, parsePeriodEnd, readGreennEvent, secretMatches } from '../src/domain/greenn.js';
+import { checkoutPhone, findUtm, greennAction, parsePeriodEnd, prefillGreennLinks, readGreennEvent, secretMatches } from '../src/domain/greenn.js';
 import { allows, within } from '../src/domain/plans.js';
 import { PALETTES, buildTheme } from '../src/domain/theme.js';
 
@@ -54,4 +54,22 @@ test('as paletas prontas passam nas regras de contraste', () => {
     const r = buildTheme({ primary: p.primary, sidebar: p.sidebar, mode: p.mode });
     assert.ok('theme' in r, `${p.name}: ${JSON.stringify(r)}`);
   }
+});
+
+test('Greenn: link do checkout abre preenchido (nome, e-mail, celular com o nono dígito)', () => {
+  const who = { name: 'Ana Reis', email: 'ana@cliente.test', phone: '+554788929539' };
+  const out = prefillGreennLinks('Garanta aqui: https://payfast.greenn.com.br/uy95jck/offer/6gMUgV?ch_id=146624&b_id_1=r9ehs5v&b_offer_1=Y8E7Wz.', who);
+  const url = new URL(out.slice('Garanta aqui: '.length, -1));
+  assert.ok(out.endsWith('.'), 'o ponto final continua fora do link');
+  assert.equal(url.searchParams.get('ch_id'), '146624', 'parâmetros da oferta ficam');
+  assert.equal(url.searchParams.get('b_offer_1'), 'Y8E7Wz');
+  assert.deepEqual([url.searchParams.get('fn'), url.searchParams.get('em'), url.searchParams.get('ph')], ['Ana Reis', 'ana@cliente.test', '47988929539']);
+  // O que já está no link não é trocado; dado vazio não entra; outros sites ficam como estão.
+  const kept = new URL(prefillGreennLinks('https://payfast.greenn.com.br/redirect/856952?em=outro@x.com', { name: '', email: 'ana@cliente.test', phone: null }));
+  assert.deepEqual([kept.searchParams.get('em'), kept.searchParams.has('fn'), kept.searchParams.has('ph')], ['outro@x.com', false, false]);
+  assert.equal(prefillGreennLinks('Veja https://exemplo.com/x', who), 'Veja https://exemplo.com/x');
+  assert.equal(checkoutPhone('+5547988929539'), '47988929539');
+  assert.equal(checkoutPhone('+12025550143'), '12025550143');
+  assert.deepEqual(findUtm({ sale: { metas: [{ key: 'utm_source', value: 'facebook' }] }, utm_campaign: 'bf' }),
+    { source: 'facebook', medium: null, campaign: 'bf', content: null });
 });

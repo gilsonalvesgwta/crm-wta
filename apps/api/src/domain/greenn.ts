@@ -209,3 +209,46 @@ export function saleFingerprint(e: GreennEvent, x: GreennExtras): string {
     .update(['venda', e.type, e.status, e.productId, e.saleId, e.contractId, e.periodEnd, e.customer?.email ?? x.email, x.phone].join('|'))
     .digest('hex');
 }
+
+/** Quem vai comprar: o que o checkout da Greenn já abre preenchido. */
+export type CheckoutBuyer = { name?: string | null; email?: string | null; phone?: string | null };
+
+/**
+ * Celular para o checkout: só números, com DDD e o nono dígito (ex.: 47988929539).
+ * Aceita +55 com ou sem o 9 (o WhatsApp às vezes manda sem). Outro país: número completo.
+ */
+export function checkoutPhone(e164: string | null | undefined): string | null {
+  const d = (e164 ?? '').replace(/\D/g, '');
+  if (!d) return null;
+  const br = /^55(\d{2})(\d{8,9})$/.exec(d);
+  if (!br) return d.length >= 8 && d.length <= 15 ? d : null;
+  const [, ddd, rest] = br as unknown as [string, string, string];
+  return rest.length === 8 && /^[6-9]/.test(rest) ? `${ddd}9${rest}` : `${ddd}${rest}`;
+}
+
+/**
+ * Links de checkout da Greenn (payfast.greenn.com.br, greenn.com.br) num texto: acrescenta
+ * nome (fn), e-mail (em) e celular (ph) de quem vai comprar, para o checkout abrir preenchido.
+ * O que já estiver no link fica como está; dado vazio não entra.
+ */
+export function prefillGreennLinks(text: string, who: CheckoutBuyer): string {
+  if (!text || !/greenn\.com\.br/i.test(text)) return text;
+  const fill: [string, string | null][] = [
+    ['fn', who.name?.trim() || null],
+    ['em', who.email?.trim() || null],
+    ['ph', checkoutPhone(who.phone)],
+  ];
+  return text.replace(/https?:\/\/[^\s<>"')\]]+/gi, (raw) => {
+    // Pontuação no fim da frase não faz parte do link.
+    const tail = /[.,;:!?]+$/.exec(raw)?.[0] ?? '';
+    const link = tail ? raw.slice(0, -tail.length) : raw;
+    let u: URL;
+    try { u = new URL(link); } catch { return raw; }
+    if (!/(^|\.)greenn\.com\.br$/i.test(u.hostname) || /^\/ajuda\b/.test(u.pathname)) return raw;
+    let changed = false;
+    for (const [k, v] of fill) {
+      if (v && !u.searchParams.has(k)) { u.searchParams.set(k, v); changed = true; }
+    }
+    return changed ? u.toString() + tail : raw;
+  });
+}

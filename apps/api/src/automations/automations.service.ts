@@ -5,8 +5,8 @@ import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
 import { templateVariables } from '../domain/meta.js';
 import { dealActionsAllowed, greeting, noticePhone, phoneLabel, render, type Action, type Filters, type RuleInput, type Trigger } from '../domain/automations.js';
-import { greennMethodLabel } from '../domain/greenn.js';
-import { cleanFirstName } from '../domain/names.js';
+import { greennMethodLabel, prefillGreennLinks } from '../domain/greenn.js';
+import { cleanFirstName, cleanName } from '../domain/names.js';
 import { resolvePublicHost } from '../domain/net-guard.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
@@ -407,12 +407,14 @@ export class AutomationsService {
       case 'send_whatsapp':
       case 'send_email': {
         if (!ctx.contact) throw new ActionError('sem contato para enviar');
+        // Link de checkout da Greenn abre com nome, e-mail e celular do contato já preenchidos.
+        const withCheckout = (t: string) => prefillGreennLinks(t, { name: cleanName(ctx.contact?.name), email: ctx.contact?.email ?? null, phone: ctx.contact?.phone ?? null });
         const tplId = a.type === 'send_whatsapp' ? a.templateId ?? null : null;
         const m = await this.messages.sendByAutomation(tenantId, rule.id, ctx.contact.id, {
-          accountId: a.accountId, text: tplId ? null : render(a.text, vars), subject: a.type === 'send_email' ? render(a.subject, vars) : null,
+          accountId: a.accountId, text: tplId ? null : withCheckout(render(a.text, vars)), subject: a.type === 'send_email' ? render(a.subject, vars) : null,
           ...(tplId && a.type === 'send_whatsapp' ? { templateId: tplId, templateParams: a.templateParams.map((v) => render(v, vars) || '-') } : {}),
           // Oficial com modelo e texto: texto livre se a janela de 24 h está aberta; senão, o modelo.
-          ...(tplId && a.type === 'send_whatsapp' && a.text.trim() ? { text: render(a.text, vars), preferText: true } : {}),
+          ...(tplId && a.type === 'send_whatsapp' && a.text.trim() ? { text: withCheckout(render(a.text, vars)), preferText: true } : {}),
         });
         const sent = m as { status: string; error: string | null; remote: string };
         if (sent.status === 'failed') throw new ActionError(sent.error ?? 'não enviada');
