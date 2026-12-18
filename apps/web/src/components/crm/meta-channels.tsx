@@ -55,7 +55,7 @@ function WebhookBox({ kind, webhook }: { kind: Kind; webhook: { url: string; ver
 
 type Conversion = {
   id: string; eventName: string; source: 'greenn' | 'deal'; valueCents: number | null; status: 'pending' | 'sent' | 'failed';
-  lastError: string | null; sentAt: string | null; createdAt: string; contactId: string; contactName: string | null; headline: string | null; adId: string | null;
+  lastError: string | null; sentAt: string | null; createdAt: string; contactId: string; contactName: string | null; headline: string | null; adId: string | null; datasetId?: string | null;
 };
 
 /** Compras de quem chegou por anúncio que leva ao WhatsApp oficial, devolvidas à Meta. */
@@ -69,6 +69,12 @@ function MetaConversionsPanel() {
       {error ? <LoadError error={error} retry={reload} /> : !data ? <Loading /> : data.length === 0 ? (
         <p className="text-[13px] text-muted">Nenhuma compra ainda. Só contam os contatos que mandaram a primeira mensagem pelo anúncio depois de o número estar no CRM.</p>
       ) : (
+        <>
+        {[...new Set(data.map((c) => c.datasetId).filter(Boolean))].map((d) => (
+          <p key={d} className="mb-2 rounded-[8px] bg-surface-2 px-3 py-2 text-[13px]">
+            No Gerenciador de Eventos da Meta, as compras ficam no conjunto de dados <b className="select-all tabular-nums">{d}</b> (o da conta do WhatsApp). Pesquise esse número em “Conjuntos de dados”.
+          </p>
+        ))}
         <ul className="flex flex-col">
           {data.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-2 text-[13px] first:border-t-0">
@@ -79,6 +85,7 @@ function MetaConversionsPanel() {
             </li>
           ))}
         </ul>
+        </>
       )}
     </Panel>
   );
