@@ -61,6 +61,11 @@ describe('dados de contato', () => {
     assert.equal(normalizePhone('+1 202 555 0143'), '+12025550143');
     assert.equal(normalizePhone('98765-4321'), null, 'sem DDD não dá para saber');
     assert.equal(normalizePhone('abc'), null);
+    // Do jeito que checkouts e o WhatsApp mandam: 55 sem "+", zero no DDD, sem o nono dígito.
+    assert.equal(normalizePhone('5547988929539'), '+5547988929539');
+    assert.equal(normalizePhone('047988929539'), '+5547988929539');
+    assert.equal(normalizePhone('+55 47 8892-9539'), '+5547988929539');
+    assert.equal(normalizePhone('554788929539'), '+5547988929539');
   });
 
   test('e-mail, domínio e aniversário', () => {

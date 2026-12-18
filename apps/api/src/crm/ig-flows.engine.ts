@@ -8,6 +8,7 @@ import { readInstagramActivity, readInstagramWebhook } from '../domain/meta.js';
 import { phoneVariants, toEvolutionNumber } from '../domain/whatsapp.js';
 import { Evolution } from '../infra/evolution.js';
 import { cleanFirstName, cleanName, nameProblem } from '../domain/names.js';
+import { prefillGreennLinks } from '../domain/greenn.js';
 import { greeting, phoneLabel } from '../domain/automations.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
@@ -1042,7 +1043,9 @@ export class IgFlowEngine {
   }
 
   /** Manda no direct (para a pessoa). No WhatsApp, mensagem com botões de resposta. */
-  private async sendDm(tenantId: string, acc: IgAccount, run: RunRow, nodeId: string, text: string, buttons: FlowButton[]) {
+  private async sendDm(tenantId: string, acc: IgAccount, run: RunRow, nodeId: string, textIn: string, buttonsIn: FlowButton[]) {
+    // Link de checkout da Greenn abre com nome, e-mail e celular da pessoa já preenchidos.
+    const { text, buttons } = await this.withCheckout(tenantId, run, textIn, buttonsIn);
     if (run.channel === 'whatsapp' && isQr(acc)) {
       // QR code: o WhatsApp não mostra botões fora da API oficial; vão como opções numeradas.
       await this.waSend(tenantId, run, { text: qrMessage(text, buttons) }, { typing: true });
@@ -1080,6 +1083,20 @@ export class IgFlowEngine {
     await this.db.app(ctx, (q) => q.query(
       `update ig_flow_runs set context = context || jsonb_build_object('lastMessageId', $2::text) where id = $1`, [run.id, m.id]));
     if (m.status === 'failed') throw new StepError(m.error ?? 'O WhatsApp não aceitou a mensagem.');
+  }
+
+  private async withCheckout(tenantId: string, run: RunRow, text: string, buttons: FlowButton[]): Promise<{ text: string; buttons: FlowButton[] }> {
+    if (!/greenn\.com\.br/i.test(text) && !buttons.some((b) => b.url && /greenn\.com\.br/i.test(b.url))) return { text, buttons };
+    const c = run.contact_id ? await this.db.app({ tenantId, userId: null }, async (q) => (await q.query<{ name: string; email: string | null; phone: string | null }>(
+      `select c.name, (select e.email from contact_emails e where e.contact_id = c.id order by e.is_primary desc, e.created_at limit 1) as email,
+              (select ph.e164 from contact_phones ph where ph.contact_id = c.id order by ph.is_primary desc, ph.created_at limit 1) as phone
+         from contacts c where c.id = $1`, [run.contact_id])).rows[0]) : undefined;
+    const who = {
+      name: cleanName(c?.name) || null,
+      email: c?.email ?? null,
+      phone: run.channel === 'whatsapp' ? `+${run.ig_user_id}` : c?.phone ?? null,
+    };
+    return { text: prefillGreennLinks(text, who), buttons: buttons.map((b) => (b.url ? { ...b, url: prefillGreennLinks(b.url, who) } : b)) };
   }
 
   /**

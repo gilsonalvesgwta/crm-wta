@@ -6,8 +6,24 @@ export function normalizePhone(raw: string, country: CountryCode = 'BR'): string
   if (!trimmed) return null;
   const withPlus = /^00[1-9]/.test(trimmed) ? `+${trimmed.slice(2)}` : trimmed;
   const p = parsePhoneNumberFromString(withPlus, country);
-  if (!p || !p.isValid()) return null;
-  return p.number;
+  if (p && p.isValid()) return p.number;
+  return country === 'BR' ? brazilFallback(trimmed) : null;
+}
+
+/**
+ * Celular do Brasil escrito de jeitos que a biblioteca não reconhece: só números com o 55
+ * na frente sem o "+" (5547988929539), com zero antes do DDD (047…) ou sem o nono
+ * dígito (47 8892-9539, como o WhatsApp às vezes manda). Volta no formato +55DD9XXXXXXXX.
+ */
+function brazilFallback(raw: string): string | null {
+  let d = raw.replace(/\D/g, '').replace(/^0+/, '');
+  if (/^55\d{10,11}$/.test(d)) d = d.slice(2);
+  if (!/^\d{10,11}$/.test(d)) return null;
+  const ddd = d.slice(0, 2);
+  let rest = d.slice(2);
+  if (rest.length === 8 && /^[6-9]/.test(rest)) rest = `9${rest}`;
+  const p = parsePhoneNumberFromString(`+55${ddd}${rest}`);
+  return p && p.isValid() ? p.number : null;
 }
 
 /** Telefone formatado para leitura. */
