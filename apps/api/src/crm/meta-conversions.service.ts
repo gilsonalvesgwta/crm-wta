@@ -126,7 +126,8 @@ export class MetaConversionsService {
       `select m.id, m.event_name as "eventName", m.source, m.source_id as "sourceId", m.value_cents::float8 as "valueCents", m.status,
               m.attempts, m.last_error as "lastError", m.sent_at as "sentAt", m.created_at as "createdAt",
               c.contact_id as "contactId", (select ct.name from contacts ct where ct.id = c.contact_id) as "contactName",
-              c.headline, c.source_id as "adId"
+              c.headline, c.source_id as "adId",
+              (select ca.config->>'datasetId' from channel_accounts ca where ca.id = c.channel_account_id) as "datasetId"
          from meta_conversions m join whatsapp_ad_clicks c on c.id = m.click_id
         order by m.created_at desc limit 50`)).rows);
   }
