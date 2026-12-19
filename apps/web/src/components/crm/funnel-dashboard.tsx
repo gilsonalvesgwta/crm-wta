@@ -202,7 +202,7 @@ export function FunnelDashboard() {
                 ))}
               </nav>
               {picker ? <Picker cols={cols} onChange={saveCols} /> : null}
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={`Tabela de ${LEVEL_NAME[f.level].toLowerCase()}`}>
                 <table className="w-full min-w-[720px] text-sm">
                   <thead>
                     <tr className="border-b border-line text-left text-[12px] text-muted">
@@ -294,8 +294,8 @@ function Picker({ cols, onChange }: { cols: string[]; onChange: (c: string[]) =>
           <fieldset key={g}>
             <legend className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-muted">{g === 'Meta' ? 'Da Meta' : g === 'CRM' ? 'Do CRM' : 'Vendas e retorno'}</legend>
             {METRICS.filter((m) => m.group === g).map((m) => (
-              <label key={m.key} className="flex items-start gap-2 py-0.5 text-[13px]" title={m.help}>
-                <input type="checkbox" checked={cols.includes(m.key)} onChange={() => toggle(m.key)} className="mt-0.5" />
+              <label key={m.key} className="flex min-h-8 items-center gap-2 text-[13px]" title={m.help}>
+                <input type="checkbox" checked={cols.includes(m.key)} onChange={() => toggle(m.key)} className="size-[18px] shrink-0 accent-[var(--primary)]" />
                 <span>{m.label}</span>
               </label>
             ))}

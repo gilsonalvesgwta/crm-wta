@@ -100,7 +100,7 @@ export class FunnelService {
       const t0 = '($1::date)::timestamp at time zone $3', t1 = '($2::date + 1)::timestamp at time zone $3';
       // Vendas pagas no período: o primeiro aviso "pago" de cada venda, com a UTM e o reembolso.
       const sales = (await q.query<{
-        sid: string; product_id: string | null; amount_cents: number | null; buyer: string; contact_id: string | null; paid_at: Date; role: string;
+        sid: string; product_id: string | null; amount_cents: string | number | null; buyer: string; contact_id: string | null; paid_at: Date; role: string;
         refunded: boolean; utm_source: string | null; utm_medium: string | null; utm_campaign: string | null; utm_content: string | null;
       }>(
         `with ev as (select e.*, coalesce(e.sale_id, e.contract_id, e.id::text) as sid from sales_events e
@@ -194,8 +194,9 @@ export class FunnelService {
       for (const { s, at } of attributed) {
         const add = (r: CrmSums) => {
           if (s.role === 'order_bump') r.bumps++; else if (s.role === 'upsell' || s.role === 'downsell') r.upsells++; else r.sales++;
-          r.revenueCents += s.amount_cents ?? 0;
-          if (s.refunded) r.refundedCents += s.amount_cents ?? 0;
+          const cents = Number(s.amount_cents ?? 0);
+          r.revenueCents += cents;
+          if (s.refunded) r.refundedCents += cents;
         };
         const key = at ? keyOf(at) : null;
         if (at && key && pass(at)) {
