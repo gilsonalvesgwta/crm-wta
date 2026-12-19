@@ -394,3 +394,41 @@ test('Funil de campanhas: números da Meta + vendas pela UTM e pelo WhatsApp, or
   assert.equal(ads.body.rows[0].adsetName, 'Conjunto 8');
   assert.equal(ads.body.options.campaigns.length >= 2, true);
 });
+
+test('Imobiliária: escolher o nicho cria funil e campos uma vez; painel com leads por anúncio, visitas, propostas e VGV', async () => {
+  const on = await admin.req('PATCH', '/api/v1/tenant', { niche: 'imobiliaria' });
+  assert.equal(on.status, 200, JSON.stringify(on.body));
+  assert.deepEqual(on.body.setup, { pipelineCreated: true, fieldsCreated: 5 });
+  const again = await admin.req('PATCH', '/api/v1/tenant', { niche: 'imobiliaria' });
+  assert.deepEqual(again.body.setup, { pipelineCreated: false, fieldsCreated: 0 }, 'não duplica');
+  assert.equal((await admin.get('/api/v1/auth/me')).body.niche, 'imobiliaria');
+  const pipe = (await admin.get('/api/v1/pipelines')).body.find((x: { name: string }) => x.name === 'Imobiliária');
+  assert.deepEqual(pipe.stages.map((s: { name: string }) => s.name), ['Novo lead', 'Em atendimento', 'Visita agendada', 'Visita feita', 'Proposta', 'Fechado', 'Perdido']);
+  const st = Object.fromEntries(pipe.stages.map((s: { name: string; id: string }) => [s.name, s.id])) as Record<string, string>;
+
+  // Lead do anúncio (WhatsApp) que visitou, fez proposta e comprou; outro só agendou visita.
+  meta.adRows.length = 0;
+  meta.adRows.push({ date_start: day(1), ad_id: '140000000001', ad_name: 'Apê 2 quartos Centro', adset_id: '140000000010', adset_name: 'Centro 25-45',
+    campaign_id: '140000000100', campaign_name: 'Lançamento Centro', objective: 'OUTCOME_ENGAGEMENT', spend: '300.00', impressions: '9000', inline_link_clicks: '200',
+    actions: [{ action_type: 'onsite_conversion.messaging_conversation_started_7d', value: '40' }] });
+  assert.equal((await admin.post('/api/v1/ads/accounts/meta', { accountId: 'act_5550002', token: TOKEN })).status, 201);
+  const lead = async (name: string) => (await admin.post('/api/v1/contacts', { firstName: name, touch: { source: 'facebook', content: 'Apê 2 quartos Centro', clickIds: { ad_id: '140000000001' } } })).body.id as string;
+  const marta = await lead('Marta Compradora');
+  const joao = await lead('João Visita');
+  const d1 = (await admin.post('/api/v1/deals', { pipelineId: pipe.id, title: 'Apê Centro', contactId: marta, valueCents: 45_000_000, custom: { negocio_imovel: 'compra', bairro: 'Centro' } })).body.id as string;
+  for (const s of ['Visita agendada', 'Visita feita', 'Proposta', 'Fechado']) assert.equal((await admin.post(`/api/v1/deals/${d1}/move`, { stageId: st[s] })).status, 200, s);
+  const d2 = (await admin.post('/api/v1/deals', { pipelineId: pipe.id, title: 'Visita João', contactId: joao })).body.id as string;
+  assert.equal((await admin.post(`/api/v1/deals/${d2}/move`, { stageId: st['Visita agendada'] })).status, 200);
+
+  assert.equal((await sales.get(`/api/v1/realestate-metrics?from=${day(3)}&to=${day(0)}`)).status, 403);
+  const r = await admin.get(`/api/v1/realestate-metrics?from=${day(3)}&to=${day(0)}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.pipeline.name, 'Imobiliária');
+  const t = r.body.totals;
+  assert.deepEqual([t.scheduled, t.visited, t.proposals, t.sales, t.rents, t.vgvCents], [2, 1, 1, 1, 0, 45_000_000]);
+  assert.equal(t.leads >= 2, true);
+  const ad = r.body.ads.find((x: { adId: string }) => x.adId === '140000000001');
+  assert.deepEqual([ad.adName, ad.campaignName, ad.spendCents, ad.leads, ad.scheduled, ad.proposals, ad.won, ad.vgvCents],
+    ['Apê 2 quartos Centro', 'Lançamento Centro', 30_000, 2, 2, 1, 1, 45_000_000]);
+  await admin.req('PATCH', '/api/v1/tenant', { niche: 'consorcio' });
+});

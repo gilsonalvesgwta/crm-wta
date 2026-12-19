@@ -16,7 +16,7 @@ const tenantPatch = z.object({
   name: name(200, 'o nome').optional(),
   timezone: z.string().max(64).optional(),
   locale: z.enum(['pt-BR', 'en-US', 'es']).optional(),
-  niche: z.enum(['consorcio', 'infoproduto', 'outro']).optional(),
+  niche: z.enum(['consorcio', 'infoproduto', 'imobiliaria', 'outro']).optional(),
 });
 const brandingBody = z.object({
   sidebar: z.string().regex(/^#[0-9a-fA-F]{6}$/, { message: 'Use uma cor no formato #RRGGBB.' }).nullable().optional(),

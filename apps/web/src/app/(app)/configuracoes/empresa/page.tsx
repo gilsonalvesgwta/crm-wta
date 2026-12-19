@@ -12,12 +12,13 @@ import { LoadError, Loading } from '@/components/ui/states';
 import { Badge } from '@/components/ui/badge';
 import { SUB_STATUS, dateBR, limitText } from '@/lib/plans';
 
-type Niche = 'consorcio' | 'infoproduto' | 'outro';
-type Tenant = { id: string; name: string; slug: string; status: string; timezone: string; locale: string; niche: Niche };
+type Niche = 'consorcio' | 'infoproduto' | 'imobiliaria' | 'outro';
+type Tenant = { id: string; name: string; slug: string; status: string; timezone: string; locale: string; niche: Niche; setup?: { pipelineCreated: boolean; fieldsCreated: number } };
 
 const NICHES: { value: Niche; title: string; desc: string }[] = [
   { value: 'consorcio', title: 'Consórcio e vendas consultivas', desc: 'Painel do funil de negócios: em negociação, ganhos, reuniões e indicadores comerciais.' },
   { value: 'infoproduto', title: 'Infoproduto', desc: 'Painel de vendas da Greenn: faturamento líquido, ticket médio, order bump, upsell, reembolso, pagamentos e ROAS.' },
+  { value: 'imobiliaria', title: 'Imobiliária', desc: 'Leads de anúncios pelo WhatsApp: leads por campanha e anúncio, visitas, propostas, vendas, locações e VGV. Cria o funil “Imobiliária” e os campos do imóvel.' },
   { value: 'outro', title: 'Outro tipo de negócio', desc: 'Painel comercial padrão. Você pode trocar quando quiser.' },
 ];
 
@@ -117,18 +118,29 @@ function PlanPanel() {
 function NichePanel({ current, onSaved }: { current: Niche; onSaved: (t: Tenant) => void }) {
   const [busy, setBusy] = useState<Niche | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   async function pick(n: Niche) {
     if (n === current) return;
     setBusy(n);
     setErr(null);
-    try { onSaved(await api<Tenant>('PATCH', '/api/v1/tenant', { niche: n })); }
+    setDone(null);
+    try {
+      const t = await api<Tenant>('PATCH', '/api/v1/tenant', { niche: n });
+      if (t.setup) {
+        const parts = [t.setup.pipelineCreated ? 'o funil “Imobiliária” (Novo lead › Em atendimento › Visita agendada › Visita feita › Proposta › Fechado)' : null,
+          t.setup.fieldsCreated ? `${t.setup.fieldsCreated} campo(s) do imóvel no negócio (compra ou locação, tipo, bairro, faixa de valor, código)` : null].filter(Boolean);
+        setDone(parts.length ? `Pronto! Criamos ${parts.join(' e ')}.` : 'Pronto! O funil e os campos da imobiliária já existiam e ficaram como estavam.');
+      }
+      onSaved(t);
+    }
     catch (e) { setErr(e instanceof ApiError ? e.title : 'Não foi possível salvar.'); }
     finally { setBusy(null); }
   }
   return (
     <Panel title="Tipo de negócio" description="O painel inicial se adapta ao seu nicho. Trocar não apaga nenhum dado: só muda o que aparece primeiro.">
       {err ? <Alert tone="error">{err}</Alert> : null}
-      <div role="radiogroup" aria-label="Tipo de negócio" className="grid gap-3 md:grid-cols-3">
+      {done ? <Alert tone="success">{done}</Alert> : null}
+      <div role="radiogroup" aria-label="Tipo de negócio" className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {NICHES.map((n) => (
           <button key={n.value} type="button" role="radio" aria-checked={current === n.value} disabled={!!busy} onClick={() => void pick(n.value)}
             className={`flex flex-col gap-1 rounded-[12px] border p-4 text-left transition-colors ${current === n.value ? 'border-primary bg-accent-soft' : 'border-line hover:bg-surface-2'}`}>

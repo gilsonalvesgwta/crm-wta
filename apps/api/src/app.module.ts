@@ -36,6 +36,7 @@ import { OperationService } from './crm/operation.service.js';
 import { SalesService } from './crm/sales.service.js';
 import { AdsService } from './crm/ads.service.js';
 import { FunnelService } from './crm/funnel.service.js';
+import { RealEstateService } from './crm/realestate.service.js';
 import { IgFlowEngine } from './crm/ig-flows.engine.js';
 import { StaleDealsService } from './crm/stale-deals.service.js';
 import { TranscriptionService } from './crm/transcription.service.js';
@@ -127,7 +128,7 @@ export class AppModule {
         DashboardService,
         DispatcherService,
         Evolution, Meta, MetaService,
-        MessagesService, OperationService, SalesService, AdsService, FunnelService, KpisService, IgFlowEngine, IgFlowsService, StaleDealsService, TranscriptionService, CompanyAiService, ScheduledService, ConversationsService, QuickRepliesService, CampaignsService, VoiceService, AftersaleService, ContactTrashService, WhatsappNamesService,
+        MessagesService, OperationService, SalesService, AdsService, FunnelService, RealEstateService, KpisService, IgFlowEngine, IgFlowsService, StaleDealsService, TranscriptionService, CompanyAiService, ScheduledService, ConversationsService, QuickRepliesService, CampaignsService, VoiceService, AftersaleService, ContactTrashService, WhatsappNamesService,
         ChannelsService,
         BackupsService,
         AutomationsService,

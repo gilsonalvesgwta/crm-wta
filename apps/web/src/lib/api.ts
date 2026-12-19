@@ -57,7 +57,7 @@ export type Me = {
   tenantId: string | null;
   tenants: { id: string; name: string; slug: string }[];
   /** Nicho da empresa: muda o painel inicial. */
-  niche?: 'consorcio' | 'infoproduto' | 'outro' | null;
+  niche?: 'consorcio' | 'infoproduto' | 'imobiliaria' | 'outro' | null;
   permissions: Record<string, 'own' | 'team' | 'tenant'>;
 };
 
