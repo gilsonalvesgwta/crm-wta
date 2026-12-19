@@ -12,6 +12,11 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Nicho imobiliária (19 dez 2026)
+
+- Configurações › Empresa › Tipo de negócio: "Imobiliária" (migração 0060). Ao escolher, cria o funil "Imobiliária" (Novo lead › Em atendimento › Visita agendada › Visita feita › Proposta › Fechado › Perdido) e os campos do negócio: compra ou locação, tipo de imóvel, bairro, faixa de valor e código do imóvel. O que já existe (mesmo nome/chave) fica como está.
+- Início abre na aba "Imobiliária": leads novos (e quantos de anúncio), custo por lead, visitas agendadas/feitas, propostas, vendas, locações, VGV, custo por fechamento; funil do lead ao fechamento (pela história das etapas); leads por campanha e anúncio (clique no anúncio de WhatsApp ou UTM) com visitas, propostas, fechados e VGV. GET /api/v1/realestate-metrics.
+
 ### Funil de campanhas (19 dez 2026)
 
 - Início › aba "Funil de campanhas" (quem vê relatórios da empresa toda): campanha › conjunto › anúncio com os nomes da Meta, períodos (hoje, ontem, 3, 7, 30 dias, este mês, mês passado, 90 dias), filtros em cascata e clique na linha para descer de nível.
