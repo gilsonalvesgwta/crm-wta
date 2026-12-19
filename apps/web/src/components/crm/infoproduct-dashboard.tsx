@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { money } from '@/lib/crm';
 import { useSession } from '@/components/shell/session';
-import { AdSpendPanel } from './ad-spend';
+import { AdSpendPanel, MetaRefresh } from './ad-spend';
 import { Panel } from '@/components/ui/panel';
 import { Empty, LoadError, Loading } from '@/components/ui/states';
 
@@ -37,13 +37,14 @@ const ORIGIN: Record<string, { name: string; help: string; icon: ReactNode }> = 
   page: { name: 'Página de vendas', help: 'Comprou direto pelo checkout, sem conversa antes.', icon: <MousePointerClick size={16} aria-hidden /> },
 };
 
-const RANGES = [['hoje', 'Hoje'], ['7', '7 dias'], ['30', '30 dias'], ['mes', 'Este mês'], ['mes-passado', 'Mês passado'], ['90', '90 dias']] as const;
+const RANGES = [['hoje', 'Hoje'], ['ontem', 'Ontem'], ['3', '3 dias'], ['7', '7 dias'], ['30', '30 dias'], ['mes', 'Este mês'], ['mes-passado', 'Mês passado'], ['90', '90 dias']] as const;
 
 function rangeOf(k: string): { from: Date; to: Date } {
   const now = new Date();
   const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const tomorrow = new Date(day0.getTime()); tomorrow.setDate(tomorrow.getDate() + 1);
   if (k === 'hoje') return { from: day0, to: tomorrow };
+  if (k === 'ontem') { const y = new Date(day0.getTime()); y.setDate(y.getDate() - 1); return { from: y, to: day0 }; }
   if (k === 'mes') return { from: new Date(now.getFullYear(), now.getMonth(), 1), to: tomorrow };
   if (k === 'mes-passado') return { from: new Date(now.getFullYear(), now.getMonth() - 1, 1), to: new Date(now.getFullYear(), now.getMonth(), 1) };
   const from = new Date(day0.getTime()); from.setDate(from.getDate() - (Number(k) - 1));
@@ -133,6 +134,7 @@ export function InfoproductDashboard() {
   const r = useMemo(() => rangeOf(range), [range]);
   const qs = new URLSearchParams({ from: r.from.toISOString(), to: r.to.toISOString(), ...(productId ? { productId } : {}) }).toString();
   const data = useLoad(() => api<Metrics>('GET', `/api/v1/sales-metrics?${qs}`), [qs]);
+  const [adsTick, setAdsTick] = useState(0);
   const [saving, setSaving] = useState<string | null>(null);
 
   async function setRole(id: string, role: Role) {
@@ -163,6 +165,7 @@ export function InfoproductDashboard() {
               className={`h-8 rounded-[7px] px-3 text-[13px] font-medium ${range === v ? 'bg-primary text-primary-fg' : 'text-muted hover:text-ink'}`}>{label}</button>
           ))}
         </div>
+        <MetaRefresh onRefreshed={() => { void data.reload(); setAdsTick((t) => t + 1); }} />
         {m && m.products.length > 1 ? (
           <select aria-label="Produto" value={productId} onChange={(e) => setProductId(e.target.value)} className="h-10 rounded-[8px] border border-line-strong bg-surface px-2.5 text-sm">
             <option value="">Todos os produtos</option>
@@ -342,7 +345,7 @@ export function InfoproductDashboard() {
               </div>
             </div>
 
-            <AdSpendPanel from={iso(r.from)} to={iso(new Date(r.to.getTime() - 1))} onChange={() => void data.reload()} />
+            <AdSpendPanel key={adsTick} from={iso(r.from)} to={iso(new Date(r.to.getTime() - 1))} onChange={() => void data.reload()} syncInHeader />
           </>
         )}
     </div>

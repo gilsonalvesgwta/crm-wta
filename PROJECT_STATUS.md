@@ -12,6 +12,11 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Vendas: Ontem/3 dias e dados da Meta em dia (19 dez 2026)
+
+- Painel de Vendas: períodos Ontem e 3 dias. Botão "Atualizar dados da Meta" no topo com o horário da importação; ao abrir, importa sozinho se passou de 15 min (o botão força, no máximo 1 vez por minuto). POST /api/v1/ads/refresh.
+- Investimento em anúncios: "Conectar conta da Meta" (configurar) separado de atualizar.
+
 ### Nicho da empresa e painel de infoproduto (17 dez 2026)
 
 - Configurações › Empresa › Tipo de negócio (migração 0058): consórcio (padrão, igual a antes), infoproduto ou outro. Trocar não apaga dados.
