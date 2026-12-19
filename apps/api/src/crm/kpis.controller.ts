@@ -5,6 +5,7 @@ import { CurrentActor, Require } from '../access/decorators.js';
 import { parse } from '../http/validate.js';
 import { AdsService } from './ads.service.js';
 import { FunnelService } from './funnel.service.js';
+import { RealEstateService } from './realestate.service.js';
 import { KpisService } from './kpis.service.js';
 import * as S from './schemas.js';
 
@@ -39,7 +40,16 @@ export class KpisController {
     @Inject(KpisService) private readonly kpis: KpisService,
     @Inject(AdsService) private readonly ads: AdsService,
     @Inject(FunnelService) private readonly funnelSvc: FunnelService,
+    @Inject(RealEstateService) private readonly realEstate: RealEstateService,
   ) {}
+
+  /** Painel da imobiliária: leads por anúncio, visitas, propostas, vendas, locações e VGV. */
+  @Require('reports:view', 'tenant')
+  @Get('realestate-metrics')
+  realEstateMetrics(@CurrentActor() a: Actor, @Query() qs: unknown) {
+    const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+    return this.realEstate.metrics(a, parse(z.object({ from: day, to: day }), qs));
+  }
 
   /** Funil de campanhas: campanha › conjunto › anúncio, dos números da Meta até a venda. */
   @Require('reports:view', 'tenant')
