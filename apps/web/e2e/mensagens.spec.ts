@@ -348,8 +348,8 @@ test('KPIs: investimento lançado e importado da Meta, planilha por período e f
   await expect(page.getByText('Google Ads R$ 700').first()).toBeVisible();
 
   // Importar da Meta Ads.
-  await page.getByRole('button', { name: 'Importar da Meta' }).click();
-  const m = page.getByRole('dialog', { name: 'Importar gasto da Meta Ads' });
+  await page.getByRole('button', { name: 'Conectar conta da Meta' }).click();
+  const m = page.getByRole('dialog', { name: 'Conectar conta de anúncios da Meta' });
   await m.getByLabel('Conta de anúncios').fill('act_1234567');
   await m.getByLabel('Token de acesso (ads_read)').fill('token-e2e');
   await m.getByRole('button', { name: 'Ligar e importar' }).click();
