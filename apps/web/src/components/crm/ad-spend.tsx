@@ -1,5 +1,5 @@
 'use client';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link2, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
@@ -30,6 +30,9 @@ type AdAccount = {
 const dDay = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 export const fmtDay = (d: string) => dDay.format(new Date(`${d}T00:00:00Z`));
 const fmtWhen = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+const fmtTime = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+/** "às 18:12" se foi hoje; "em 18/12/2026 18:12" se foi antes. */
+const whenLabel = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? `às ${fmtTime.format(new Date(iso))}` : `em ${fmtWhen.format(new Date(iso))}`);
 
 function SpendDialog({ spend, onClose, onSaved }: { spend: Spend | null; onClose: () => void; onSaved: () => void }) {
   const today = new Intl.DateTimeFormat('en-CA').format(new Date());
@@ -103,7 +106,7 @@ function MetaAdsDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
     }
   }
   return (
-    <Dialog open title="Importar gasto da Meta Ads" onClose={onClose} width={620}
+    <Dialog open title="Conectar conta de anúncios da Meta" onClose={onClose} width={620}
       description="O CRM busca o gasto de cada dia na conta de anúncios a cada 6 horas (na primeira vez, os últimos 90 dias).">
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <ol className="flex list-decimal flex-col gap-1.5 rounded-[8px] border border-line bg-surface-2 p-3 pl-7 text-[13px]">
@@ -126,7 +129,7 @@ function MetaAdsDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
 }
 
 /** Investimento em anúncios do período: lançamentos e contas da Meta ligadas. */
-export function AdSpendPanel({ from, to, onChange }: { from: string; to: string; onChange: () => void }) {
+export function AdSpendPanel({ from, to, onChange, syncInHeader = false }: { from: string; to: string; onChange: () => void; syncInHeader?: boolean }) {
   const { can } = useSession();
   const canEdit = can('reports:export');
   const list = useLoad(() => api<Spend[]>('GET', `/api/v1/ads/spend?from=${from}&to=${to}`), [from, to]);
@@ -154,7 +157,7 @@ export function AdSpendPanel({ from, to, onChange }: { from: string; to: string;
     <Panel title="Investimento em anúncios" description={`Lançamentos que tocam o período de ${fmtDay(from)} a ${fmtDay(to)}.`}
       actions={canEdit ? (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="secondary" onClick={() => setMetaOpen(true)}><Link2 size={16} aria-hidden />Importar da Meta</Button>
+          <Button type="button" variant="secondary" onClick={() => setMetaOpen(true)}><Link2 size={16} aria-hidden />{(accounts.data ?? []).length ? 'Conectar outra conta da Meta' : 'Conectar conta da Meta'}</Button>
           <Button type="button" onClick={() => setDialog({ spend: null })}><Plus size={16} aria-hidden />Lançar investimento</Button>
         </div>
       ) : undefined}>
@@ -169,7 +172,7 @@ export function AdSpendPanel({ from, to, onChange }: { from: string; to: string;
                 <span className="text-[12px] text-muted">{a.lastSyncAt ? `Última importação: ${fmtWhen.format(new Date(a.lastSyncAt))}` : 'Ainda não importou'}</span>
                 {canEdit ? (
                   <span className="ml-auto flex gap-1">
-                    <Button type="button" variant="ghost" loading={syncing === a.id} onClick={() => void sync(a)}><RefreshCw size={15} aria-hidden />Importar agora</Button>
+                    {syncInHeader ? null : <Button type="button" variant="ghost" loading={syncing === a.id} onClick={() => void sync(a)}><RefreshCw size={15} aria-hidden />Atualizar dados</Button>}
                     <Button type="button" variant="ghost" onClick={() => setOff(a)}>Desligar</Button>
                   </span>
                 ) : null}
@@ -239,5 +242,40 @@ export function AdSpendPanel({ from, to, onChange }: { from: string; to: string;
         O gasto importado desta conta sai dos KPIs. Os lançamentos feitos à mão continuam.
       </Confirm>
     </Panel>
+  );
+}
+
+type RefreshResult = { refreshed: number; accounts: AdAccount[] };
+
+/**
+ * Dados da Meta em dia: ao abrir o painel, atualiza se a última importação passou de
+ * 15 minutos; o botão força (no máximo 1 vez por minuto). Mostra o horário da importação.
+ */
+export function MetaRefresh({ onRefreshed }: { onRefreshed: () => void }) {
+  const { can } = useSession();
+  const [state, setState] = useState<RefreshResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const cb = useRef(onRefreshed);
+  cb.current = onRefreshed;
+  async function run(force: boolean) {
+    setBusy(true);
+    try {
+      const r = await api<RefreshResult>('POST', '/api/v1/ads/refresh', { force });
+      setState(r);
+      if (r.refreshed) cb.current();
+    } catch { /* sem permissão ou sem conta: o painel segue com o que tem */ }
+    finally { setBusy(false); }
+  }
+  useEffect(() => { if (can('reports:view')) void run(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!state || !state.accounts.length) return null;
+  const last = state.accounts.map((a) => a.lastSyncAt).filter(Boolean).sort().at(0) ?? null;
+  const failed = state.accounts.find((a) => a.status === 'error');
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button type="button" variant="secondary" loading={busy} onClick={() => void run(true)}><RefreshCw size={15} aria-hidden />Atualizar dados da Meta</Button>
+      <span className={`text-[12px] ${failed ? 'text-bad' : 'text-muted'}`} aria-live="polite">
+        {busy ? 'Buscando os dados mais recentes…' : failed ? `Não atualizou: ${failed.lastError ?? 'erro na Meta'}` : last ? `Atualizado ${whenLabel(last)} · atualiza sozinho a cada 15 min ao abrir` : 'Ainda não importou'}
+      </span>
+    </div>
   );
 }

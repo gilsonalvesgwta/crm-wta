@@ -203,6 +203,20 @@ export class AdsService {
     return this.db.app(tenantCtx(actor), async (q) => (await q.query(`select ${ACCOUNT_COLUMNS} from ad_accounts a where a.id = $1`, [id])).rows[0]);
   }
 
+  /**
+   * Atualiza as contas da Meta ao abrir o painel: só as que não importam há mais de
+   * 15 minutos (ou 1 minuto, quando a pessoa clica em "Atualizar"), para não pedir à Meta
+   * a cada clique. Devolve as contas com o horário da última importação.
+   */
+  async refresh(actor: Actor, force: boolean) {
+    const maxAge = force ? '1 minute' : '15 minutes';
+    const due = await this.db.app(tenantCtx(actor), async (q) => (await q.query<{ id: string }>(
+      `select id from ad_accounts where last_sync_at is null or last_sync_at < now() - interval '${maxAge}' order by created_at`)).rows);
+    for (const d of due) await this.sync(actor.tenantId!, d.id);
+    const accounts = await this.db.app(tenantCtx(actor), async (q) => (await q.query(`select ${ACCOUNT_COLUMNS} from ad_accounts a order by a.created_at`)).rows);
+    return { refreshed: due.length, accounts };
+  }
+
   /** Desliga a conta. O gasto importado dela sai junto. */
   async disconnect(actor: Actor, id: string): Promise<void> {
     await this.db.app(tenantCtx(actor), async (q) => {

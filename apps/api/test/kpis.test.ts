@@ -111,6 +111,17 @@ test('Meta Ads: liga a conta, importa o gasto por dia e atualiza', async () => {
   assert.match(acc.lastError, /token/i);
   meta.tokens.add(TOKEN);
   assert.equal((await admin.post(`/api/v1/ads/accounts/${ok.body.id}/sync`)).body.status, 'connected');
+
+  // Painel: ao abrir, só importa se passou de 15 min; o botão força (mais de 1 min).
+  assert.equal((await admin.post('/api/v1/ads/refresh', {})).body.refreshed, 0, 'acabou de importar');
+  await f.admin.query("update ad_accounts set last_sync_at = now() - interval '20 minutes'");
+  const r = await admin.post('/api/v1/ads/refresh', {});
+  assert.equal(r.body.refreshed, 1);
+  assert.equal(r.body.accounts[0].status, 'connected');
+  assert.equal((await admin.post('/api/v1/ads/refresh', { force: true })).body.refreshed, 0, 'clicar de novo em seguida não pede à Meta');
+  await f.admin.query("update ad_accounts set last_sync_at = now() - interval '2 minutes'");
+  assert.equal((await admin.post('/api/v1/ads/refresh', { force: true })).body.refreshed, 1);
+  assert.equal((await sales.post('/api/v1/ads/refresh', {})).status, 403, 'vendedor não vê os números da empresa');
 });
 
 test('KPIs por período: funil, no-show, custos, ROAS e conversão', async () => {

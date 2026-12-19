@@ -167,6 +167,14 @@ export class KpisController {
     return this.ads.syncNow(a, id(i));
   }
 
+  /** Painéis: atualiza o gasto da Meta se a última importação passou de 15 min (force: 1 min). */
+  @Require('reports:view', 'tenant')
+  @Post('ads/refresh')
+  @HttpCode(200)
+  refresh(@CurrentActor() a: Actor, @Body() b: unknown) {
+    return this.ads.refresh(a, parse(z.object({ force: z.boolean().default(false) }), b ?? {}).force);
+  }
+
   @Require('reports:export')
   @Delete('ads/accounts/:id')
   @HttpCode(204)
