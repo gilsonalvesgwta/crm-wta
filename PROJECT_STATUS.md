@@ -12,6 +12,10 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Compra aprovada: uma mensagem por pedido (19 dez 2026)
+
+- Automação "Compra aprovada" sem produto escolhido: principal + order bump/upsell do mesmo comprador em até 30 min disparam uma vez só (migração 0061), com o produto principal (papel em Vendas; sem papel, a compra de maior valor). Espera 45 s para juntar os avisos. Com produto escolhido, nada muda.
+
 ### Nicho imobiliária (19 dez 2026)
 
 - Configurações › Empresa › Tipo de negócio: "Imobiliária" (migração 0060). Ao escolher, cria o funil "Imobiliária" (Novo lead › Em atendimento › Visita agendada › Visita feita › Proposta › Fechado › Perdido) e os campos do negócio: compra ou locação, tipo de imóvel, bairro, faixa de valor e código do imóvel. O que já existe (mesmo nome/chave) fica como está.
