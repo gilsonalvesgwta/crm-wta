@@ -4,6 +4,7 @@ import type { Actor } from '../access/actor.js';
 import { CurrentActor, Require } from '../access/decorators.js';
 import { parse } from '../http/validate.js';
 import { AdsService } from './ads.service.js';
+import { FunnelService } from './funnel.service.js';
 import { KpisService } from './kpis.service.js';
 import * as S from './schemas.js';
 
@@ -37,7 +38,21 @@ export class KpisController {
   constructor(
     @Inject(KpisService) private readonly kpis: KpisService,
     @Inject(AdsService) private readonly ads: AdsService,
+    @Inject(FunnelService) private readonly funnelSvc: FunnelService,
   ) {}
+
+  /** Funil de campanhas: campanha › conjunto › anúncio, dos números da Meta até a venda. */
+  @Require('reports:view', 'tenant')
+  @Get('funnel')
+  funnel(@CurrentActor() a: Actor, @Query() qs: unknown) {
+    const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+    const metaId = z.string().regex(/^[0-9]{1,30}$/).optional();
+    const f = parse(z.object({
+      from: day, to: day, level: z.enum(['campaign', 'adset', 'ad']).default('campaign'),
+      campaignId: metaId, adsetId: metaId, adId: metaId,
+    }), qs);
+    return this.funnelSvc.funnel(a, { ...f, campaignId: f.campaignId ?? null, adsetId: f.adsetId ?? null, adId: f.adId ?? null });
+  }
 
   @Require('reports:view')
   @Get('dashboard/kpis')

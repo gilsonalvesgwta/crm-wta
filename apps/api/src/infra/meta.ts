@@ -11,7 +11,33 @@ export const IG_FIELDS = ['messages', 'messaging_postbacks', 'message_reactions'
 export type AdInsight = {
   day: string; adId: string; adName: string | null; adsetId: string | null; adsetName: string | null;
   campaignId: string | null; campaignName: string | null; spend: number; impressions: number; clicks: number;
+  objective: string | null; landingPageViews: number; leads: number; addToCart: number; checkouts: number;
+  addPaymentInfo: number; metaPurchases: number; metaPurchaseValue: number; conversations: number; videoViews: number;
 };
+
+/**
+ * Ações que a Meta contou (lista "actions"/"action_values"): para cada número, o primeiro
+ * tipo que aparecer na ordem (o "omni_" já soma site, app e mensagens; assim não conta duas vezes).
+ */
+const ACTION_TYPES = {
+  landingPageViews: ['landing_page_view', 'omni_landing_page_view'],
+  leads: ['lead', 'omni_lead', 'offsite_conversion.fb_pixel_lead', 'onsite_conversion.lead_grouped'],
+  addToCart: ['omni_add_to_cart', 'add_to_cart', 'offsite_conversion.fb_pixel_add_to_cart'],
+  checkouts: ['omni_initiated_checkout', 'initiate_checkout', 'offsite_conversion.fb_pixel_initiate_checkout'],
+  addPaymentInfo: ['add_payment_info', 'offsite_conversion.fb_pixel_add_payment_info'],
+  purchases: ['omni_purchase', 'purchase', 'offsite_conversion.fb_pixel_purchase', 'onsite_conversion.purchase'],
+  conversations: ['onsite_conversion.messaging_conversation_started_7d'],
+  videoViews: ['video_view'],
+} as const;
+
+export function pickAction(list: unknown, types: readonly string[]): number {
+  if (!Array.isArray(list)) return 0;
+  for (const t of types) {
+    const hit = list.find((a) => a && typeof a === 'object' && (a as { action_type?: unknown }).action_type === t) as { value?: unknown } | undefined;
+    if (hit) { const n = Number(hit.value); return Number.isFinite(n) && n > 0 ? n : 0; }
+  }
+  return 0;
+}
 
 export class MetaError extends Error {
   constructor(message: string, readonly code: number | null = null, readonly httpStatus = 0) {
@@ -105,18 +131,24 @@ export class Meta {
   async adInsightsByDay(accountId: string, token: string, since: string, until: string): Promise<AdInsight[]> {
     const out: AdInsight[] = [];
     let after: string | null = null;
-    const fields = 'ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,spend,impressions,inline_link_clicks';
+    const fields = 'ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,objective,spend,impressions,inline_link_clicks,actions,action_values';
     for (let page = 0; page < 60; page++) {
       const range = encodeURIComponent(JSON.stringify({ since, until }));
-      const r: { data?: Record<string, string | undefined>[]; paging?: { cursors?: { after?: string }; next?: string } } = await this.call(
+      const r: { data?: Record<string, unknown>[]; paging?: { cursors?: { after?: string }; next?: string } } = await this.call(
         'GET', 'facebook', `act_${accountId}/insights?fields=${fields}&level=ad&time_increment=1&time_range=${range}&limit=500${after ? `&after=${encodeURIComponent(after)}` : ''}`,
         token, undefined, 60_000);
-      for (const d of r.data ?? []) {
+      for (const raw of r.data ?? []) {
+        const d = raw as Record<string, string | undefined>;
         if (!d.ad_id || !/^[0-9]{1,30}$/.test(d.ad_id) || !d.date_start || !/^\d{4}-\d{2}-\d{2}$/.test(d.date_start)) continue;
         const n = (v: string | undefined) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+        const act = (k: keyof typeof ACTION_TYPES) => pickAction(raw.actions, ACTION_TYPES[k]);
         out.push({
           day: d.date_start, adId: d.ad_id, adName: d.ad_name ?? null, adsetId: d.adset_id ?? null, adsetName: d.adset_name ?? null,
           campaignId: d.campaign_id ?? null, campaignName: d.campaign_name ?? null, spend: n(d.spend), impressions: n(d.impressions), clicks: n(d.inline_link_clicks),
+          objective: typeof d.objective === 'string' ? d.objective.slice(0, 60) : null,
+          landingPageViews: act('landingPageViews'), leads: act('leads'), addToCart: act('addToCart'), checkouts: act('checkouts'),
+          addPaymentInfo: act('addPaymentInfo'), metaPurchases: act('purchases'), metaPurchaseValue: pickAction(raw.action_values, ACTION_TYPES.purchases),
+          conversations: act('conversations'), videoViews: act('videoViews'),
         });
       }
       after = r.paging?.next ? r.paging.cursors?.after ?? null : null;

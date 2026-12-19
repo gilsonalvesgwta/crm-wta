@@ -332,3 +332,65 @@ test('KPIs por anúncio: investimento da Meta, leads pelo ad_id ou pelo nome e c
   const only1 = (await admin.get(`/api/v1/ads/by-ad?from=${day(1)}&to=${day(1)}`)).body.items.find((x: { adId: string }) => x.adId === '120200000111');
   assert.equal(only1.spendCents, 5_000, 'só o dia escolhido');
 });
+
+test('Funil de campanhas: números da Meta + vendas pela UTM e pelo WhatsApp, order bump no anúncio do pedido', async () => {
+  // Anúncios com as ações que a Meta conta (visualização da página, checkout, compra, conversa).
+  const act = (pairs: [string, string][]) => pairs.map(([action_type, value]) => ({ action_type, value }));
+  meta.adRows.length = 0;
+  meta.adRows.push(
+    { date_start: day(1), ad_id: '130000000001', ad_name: 'Criativo Vídeo 1', adset_id: '130000000010', adset_name: 'Conjunto 8', campaign_id: '130000000100',
+      campaign_name: 'Campanha 5', objective: 'OUTCOME_SALES', spend: '200.00', impressions: '10000', inline_link_clicks: '300',
+      actions: act([['landing_page_view', '250'], ['omni_initiated_checkout', '40'], ['initiate_checkout', '40'], ['omni_purchase', '6'], ['purchase', '6']]),
+      action_values: act([['omni_purchase', '582.00']]) },
+    { date_start: day(1), ad_id: '130000000002', ad_name: 'Criativo WhatsApp', adset_id: '130000000020', adset_name: 'Conjunto Conversas', campaign_id: '130000000200',
+      campaign_name: 'Vendas WhatsApp', objective: 'OUTCOME_ENGAGEMENT', spend: '100.00', impressions: '8000', inline_link_clicks: '90',
+      actions: act([['onsite_conversion.messaging_conversation_started_7d', '30']]) },
+  );
+  const acc = await admin.post('/api/v1/ads/accounts/meta', { accountId: 'act_5550001', token: TOKEN });
+  assert.equal(acc.status, 201, JSON.stringify(acc.body));
+
+  const hook = (await f.admin.query<{ id: string }>(`insert into sales_webhooks (tenant_id) values ($1) returning id`, [f.tenantA])).rows[0]!.id;
+  const contact = async (name: string) => (await admin.post('/api/v1/contacts', { firstName: name })).body.id as string;
+  const zap = await contact('Zeca Zap');
+  const ch = (await f.admin.query<{ id: string }>(`insert into channel_accounts (tenant_id, kind, name) values ($1, 'email_smtp', 'canal teste') returning id`, [f.tenantA])).rows[0]!.id;
+  await f.admin.query(`insert into whatsapp_ad_clicks (tenant_id, channel_account_id, contact_id, ctwa_clid, source_id, source_type, clicked_at)
+                       values ($1, $2, $3, 'clid-funil', '130000000002', 'ad', $4)`, [f.tenantA, ch, zap, noon(2)]);
+  const sale = (fp: string, saleId: string, product: string, cents: number, email: string, when: string, extra: Record<string, unknown> = {}) => f.admin.query(
+    `insert into sales_events (tenant_id, webhook_id, fingerprint, kind, event_type, status, product_id, product_name, sale_id, amount_cents, customer_email,
+                               contact_id, received_at, utm_source, utm_campaign, utm_content, utm_medium)
+     values ($1, $2, $3, $4, 'sale', $5, $6, 'Produto', $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+    [f.tenantA, hook, fp, extra.kind ?? 'greenn.paid', extra.status ?? 'paid', product, saleId, cents, email, extra.contact ?? null, when,
+      extra.source ?? null, extra.campaign ?? null, extra.content ?? null, extra.medium ?? null]);
+  // Página: UTM no padrão da Meta (nome|id); o order bump do mesmo pedido, sem UTM, fica no mesmo anúncio.
+  await sale('fn-1', '9101', '777', 9700, 'ana@f.test', noon(1, 10), { source: 'FB', campaign: 'Campanha 5|130000000100', content: 'Criativo Vídeo 1|130000000001' });
+  await sale('fn-2', '9102', '888', 2700, 'ana@f.test', noon(1, 10).replace(':00:00', ':05:00'));
+  // UTM só com nomes; depois reembolsada.
+  await sale('fn-3', '9103', '777', 9700, 'bia@f.test', noon(1, 14), { campaign: 'Campanha 5', medium: 'Conjunto 8', content: 'Criativo Vídeo 1' });
+  await sale('fn-4', '9103', '777', 9700, 'bia@f.test', noon(0, 9), { kind: 'greenn.refunded', status: 'refunded' });
+  // WhatsApp: sem UTM, quem comprou clicou no anúncio de conversa.
+  await sale('fn-5', '9104', '777', 9700, 'zeca@f.test', noon(1, 16), { contact: zap });
+  // Sem origem.
+  await sale('fn-6', '9105', '777', 9700, 'caio@f.test', noon(1, 18));
+  await f.admin.query(`insert into sales_products (tenant_id, product_id, role) values ($1, '888', 'order_bump') on conflict (tenant_id, product_id) do update set role = 'order_bump'`, [f.tenantA]);
+
+  assert.equal((await sales.get(`/api/v1/funnel?from=${day(3)}&to=${day(0)}`)).status, 403);
+  const r = await admin.get(`/api/v1/funnel?from=${day(3)}&to=${day(0)}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const c5 = r.body.rows.find((x: { id: string }) => x.id === '130000000100');
+  assert.equal(c5.name, 'Campanha 5');
+  assert.equal(c5.objective, 'OUTCOME_SALES');
+  assert.deepEqual([c5.spendCents, c5.impressions, c5.clicks, c5.landingPageViews, c5.checkouts, c5.metaPurchases, c5.metaPurchaseCents],
+    [20000, 10000, 300, 250, 40, 6, 58200], 'omni_ não soma duas vezes');
+  assert.deepEqual([c5.sales, c5.bumps, c5.revenueCents, c5.refundedCents], [2, 1, 22100, 9700], 'UTM com id e com nomes; bump herdado');
+  const wa = r.body.rows.find((x: { id: string }) => x.id === '130000000200');
+  assert.deepEqual([wa.conversations, wa.sales, wa.revenueCents, wa.crmLeads], [30, 1, 9700, 1], 'venda pelo clique no anúncio de WhatsApp');
+  assert.deepEqual([r.body.unattributed.sales, r.body.unattributed.byOrigin.page], [1, 1]);
+  assert.equal(r.body.totals.spendCents, r.body.rows.reduce((n: number, x: { spendCents: number }) => n + x.spendCents, 0));
+
+  // Nível anúncio, filtrando a campanha.
+  const ads = await admin.get(`/api/v1/funnel?from=${day(3)}&to=${day(0)}&level=ad&campaignId=130000000100`);
+  assert.deepEqual(ads.body.rows.map((x: { id: string }) => x.id), ['130000000001']);
+  assert.equal(ads.body.rows[0].name, 'Criativo Vídeo 1');
+  assert.equal(ads.body.rows[0].adsetName, 'Conjunto 8');
+  assert.equal(ads.body.options.campaigns.length >= 2, true);
+});

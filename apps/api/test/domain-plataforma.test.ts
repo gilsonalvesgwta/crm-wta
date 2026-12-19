@@ -73,3 +73,17 @@ test('Greenn: link do checkout abre preenchido (nome, e-mail, celular com o nono
   assert.deepEqual(findUtm({ sale: { metas: [{ key: 'utm_source', value: 'facebook' }] }, utm_campaign: 'bf' }),
     { source: 'facebook', medium: null, campaign: 'bf', content: null });
 });
+
+test('Funil: venda ligada ao anúncio pela UTM (id da Meta ou nomes)', async () => {
+  const { resolveUtm } = await import('../src/crm/funnel.service.js');
+  const cat = [
+    { adId: '130000000001', adName: 'Vídeo 1', adsetId: '130000000010', adsetName: 'Conjunto 8', campaignId: '130000000100', campaignName: 'Campanha 5', objective: null },
+    { adId: '130000000003', adName: 'Vídeo 1', adsetId: '130000000030', adsetName: 'Conjunto 9', campaignId: '130000000300', campaignName: 'Campanha 6', objective: null },
+  ];
+  const u = (x: Partial<{ source: string; medium: string; campaign: string; content: string }>) => ({ source: null, medium: null, campaign: null, content: null, ...x });
+  assert.equal(resolveUtm(u({ content: 'Vídeo 1|130000000003' }), cat)?.adId, '130000000003', 'pelo id do anúncio');
+  assert.deepEqual(resolveUtm(u({ campaign: 'x|130000000100' }), cat), { adId: null, adsetId: null, campaignId: '130000000100', via: 'utm' });
+  assert.equal(resolveUtm(u({ campaign: 'Campanha 6', content: 'vídeo 1' }), cat)?.adId, '130000000003', 'nome repetido: desempata pela campanha');
+  assert.equal(resolveUtm(u({ medium: 'Conjunto 8', content: 'Vídeo 1' }), cat)?.adId, '130000000001', 'ou pelo conjunto');
+  assert.equal(resolveUtm(u({ source: 'google' }), cat), null);
+});

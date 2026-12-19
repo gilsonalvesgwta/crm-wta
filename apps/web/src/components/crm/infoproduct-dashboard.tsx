@@ -37,9 +37,9 @@ const ORIGIN: Record<string, { name: string; help: string; icon: ReactNode }> = 
   page: { name: 'Página de vendas', help: 'Comprou direto pelo checkout, sem conversa antes.', icon: <MousePointerClick size={16} aria-hidden /> },
 };
 
-const RANGES = [['hoje', 'Hoje'], ['ontem', 'Ontem'], ['3', '3 dias'], ['7', '7 dias'], ['30', '30 dias'], ['mes', 'Este mês'], ['mes-passado', 'Mês passado'], ['90', '90 dias']] as const;
+export const RANGES = [['hoje', 'Hoje'], ['ontem', 'Ontem'], ['3', '3 dias'], ['7', '7 dias'], ['30', '30 dias'], ['mes', 'Este mês'], ['mes-passado', 'Mês passado'], ['90', '90 dias']] as const;
 
-function rangeOf(k: string): { from: Date; to: Date } {
+export function rangeOf(k: string): { from: Date; to: Date } {
   const now = new Date();
   const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const tomorrow = new Date(day0.getTime()); tomorrow.setDate(tomorrow.getDate() + 1);
@@ -50,7 +50,7 @@ function rangeOf(k: string): { from: Date; to: Date } {
   const from = new Date(day0.getTime()); from.setDate(from.getDate() - (Number(k) - 1));
   return { from, to: tomorrow };
 }
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const pct = (n: number | null, digits = 0) => (n === null ? '—' : `${(n * 100).toFixed(digits).replace('.', ',')}%`);
 const int = (n: number) => n.toLocaleString('pt-BR');
 const brl = (c: number | null, compact = false) => (c === null ? '—' : money(c, 'BRL', compact));
