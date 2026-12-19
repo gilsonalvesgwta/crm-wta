@@ -284,13 +284,19 @@ export class AdsService {
           if (r.spend <= 0 && r.impressions <= 0) continue;
           const t = (v: string | null) => (v ? v.slice(0, 400) : null);
           await q.query(
-            `insert into ad_insights (tenant_id, ad_account_id, day, ad_id, ad_name, adset_id, adset_name, campaign_id, campaign_name, spend_cents, impressions, clicks)
-             values (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+            `insert into ad_insights (tenant_id, ad_account_id, day, ad_id, ad_name, adset_id, adset_name, campaign_id, campaign_name, spend_cents, impressions, clicks,
+                                      objective, landing_page_views, leads, add_to_cart, checkouts, add_payment_info, meta_purchases, meta_purchase_cents, conversations, video_views)
+             values (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
              on conflict (ad_account_id, day, ad_id) do update set ad_name = excluded.ad_name, adset_id = excluded.adset_id, adset_name = excluded.adset_name,
                campaign_id = excluded.campaign_id, campaign_name = excluded.campaign_name, spend_cents = excluded.spend_cents,
-               impressions = excluded.impressions, clicks = excluded.clicks`,
+               impressions = excluded.impressions, clicks = excluded.clicks, objective = excluded.objective,
+               landing_page_views = excluded.landing_page_views, leads = excluded.leads, add_to_cart = excluded.add_to_cart, checkouts = excluded.checkouts,
+               add_payment_info = excluded.add_payment_info, meta_purchases = excluded.meta_purchases, meta_purchase_cents = excluded.meta_purchase_cents,
+               conversations = excluded.conversations, video_views = excluded.video_views`,
             [a.id, r.day, r.adId, t(r.adName), r.adsetId?.slice(0, 30) ?? null, t(r.adsetName), r.campaignId?.slice(0, 30) ?? null, t(r.campaignName),
-              Math.round(r.spend * 100), Math.round(r.impressions), Math.round(r.clicks)]);
+              Math.round(r.spend * 100), Math.round(r.impressions), Math.round(r.clicks), r.objective,
+              Math.round(r.landingPageViews), Math.round(r.leads), Math.round(r.addToCart), Math.round(r.checkouts), Math.round(r.addPaymentInfo),
+              Math.round(r.metaPurchases), Math.round(r.metaPurchaseValue * 100), Math.round(r.conversations), Math.round(r.videoViews)]);
         }
         await q.query('update ad_accounts set ads_synced_at = now() where id = $1', [a.id]);
       });

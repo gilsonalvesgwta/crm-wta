@@ -12,6 +12,13 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Funil de campanhas (19 dez 2026)
+
+- Início › aba "Funil de campanhas" (quem vê relatórios da empresa toda): campanha › conjunto › anúncio com os nomes da Meta, períodos (hoje, ontem, 3, 7, 30 dias, este mês, mês passado, 90 dias), filtros em cascata e clique na linha para descer de nível.
+- Números da Meta por anúncio e dia (migração 0059): visualizações da página, leads, carrinho, checkouts, pagamento informado, compras da Meta, conversas iniciadas, vídeo e objetivo da campanha. A próxima importação busca de novo 90 dias.
+- Vendas reais (Greenn) ligadas ao anúncio pela UTM (id ou nome, padrão {{campaign.name}}|{{campaign.id}}) ou pelo clique no anúncio de WhatsApp (até 28 dias). Order bump e upsell do mesmo pedido (30 min) ficam no anúncio do pedido. Vendas sem origem aparecem à parte.
+- Caminho da página (impressões → cliques → página → checkout → venda) e do WhatsApp (impressões → conversas → leads → venda); métricas da tabela escolhidas por quem usa (ficam salvas no navegador). GET /api/v1/funnel.
+
 ### Vendas: Ontem/3 dias e dados da Meta em dia (19 dez 2026)
 
 - Painel de Vendas: períodos Ontem e 3 dias. Botão "Atualizar dados da Meta" no topo com o horário da importação; ao abrir, importa sozinho se passou de 15 min (o botão força, no máximo 1 vez por minuto). POST /api/v1/ads/refresh.

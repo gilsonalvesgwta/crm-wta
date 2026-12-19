@@ -43,6 +43,16 @@ test('infoproduto: escolher o nicho muda o painel inicial para as vendas da Gree
     // A visão comercial continua numa aba.
     await page.getByRole('button', { name: 'Visão comercial' }).click();
     await expect(page.getByText('Em negociação')).toBeVisible();
+
+    // Funil de campanhas: sem anúncio importado, as vendas aparecem como "sem anúncio identificado".
+    await page.getByRole('button', { name: 'Funil de campanhas' }).click();
+    await page.getByRole('button', { name: '30 dias' }).click();
+    await expect(page.getByText('sem anúncio identificado', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Escolher métricas' }).click();
+    await page.getByLabel('Visualizações de vídeo').check();
+    await expect(page.getByRole('columnheader', { name: 'Visualizações de vídeo' })).toBeVisible();
+    await expectAccessible(page);
+    await shot(page, '61-funil-campanhas');
   } finally {
     sql(`update tenants set niche = 'consorcio' where id = '${tenant}';
       delete from sales_products where tenant_id = '${tenant}';
