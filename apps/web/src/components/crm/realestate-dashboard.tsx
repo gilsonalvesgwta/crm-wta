@@ -97,12 +97,12 @@ export function RealEstateDashboard() {
               <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold"><CalendarCheck size={16} aria-hidden />Do lead ao fechamento</h3>
               <ol className="flex flex-col gap-2">
                 {([['Leads novos', t.leads], ['Visita agendada', t.scheduled], ['Visita feita', t.visited], ['Proposta', t.proposals], ['Fechado', t.sales + t.rents]] as const).map(([label, n], i, all) => {
-                  const top = Math.max(all[0][1], 1);
+                  const top = Math.max(all[0]?.[1] ?? 0, 1);
                   return (
                     <li key={label} className="grid grid-cols-[130px_1fr_auto] items-center gap-2 text-[13px]">
                       <span className="text-muted">{label}</span>
                       <span className="h-6 rounded-[4px] bg-surface-2"><span className="block h-6 rounded-[4px] bg-primary/80" style={{ width: `${Math.max(n > 0 ? 4 : 0, Math.round(Math.sqrt(n / top) * 100))}%` }} /></span>
-                      <span className="whitespace-nowrap tabular-nums"><b>{int(n)}</b>{i ? <span className="ml-1.5 text-[12px] text-muted">{pct(div(n, all[i - 1][1]))}</span> : null}</span>
+                      <span className="whitespace-nowrap tabular-nums"><b>{int(n)}</b>{i ? <span className="ml-1.5 text-[12px] text-muted">{pct(div(n, all[i - 1]?.[1] ?? 0))}</span> : null}</span>
                     </li>
                   );
                 })}
