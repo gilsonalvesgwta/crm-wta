@@ -448,7 +448,7 @@ test('Painel do cliente: impostos e taxas no lucro, público da Meta, blocos esc
   assert.equal(s0.status, 200, JSON.stringify(s0.body));
   assert.deepEqual([s0.body.shared, s0.body.blocks.audience, s0.body.taxPercent], [false, true, 0]);
   assert.equal((await sales.req('PUT', '/api/v1/client-report/settings', { taxPercent: 10 })).status, 403);
-  assert.equal((await admin.req('PUT', '/api/v1/client-report/settings', { taxPercent: 150 })).status, 400);
+  assert.equal((await admin.req('PUT', '/api/v1/client-report/settings', { taxPercent: 150 })).status, 422);
   const saved = await admin.req('PUT', '/api/v1/client-report/settings', { title: 'Louvor Fácil — Resultados', taxPercent: 10, feePercent: 5, blocks: { audience: false } });
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
 
