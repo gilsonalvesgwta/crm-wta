@@ -302,6 +302,26 @@ export class AdsService {
       });
     } catch (err) {
       this.log.warn(`gasto por anúncio (${a.id}): ${err instanceof MetaError ? err.message : String(err)}`);
+      return;
+    }
+    // Público (idade e gênero) para o painel do cliente. Falha aqui não atrapalha o resto.
+    try {
+      const token = this.open(a.id, a.secret);
+      const rows = [...await this.meta.audienceByDay(a.external_id, token, since, today, 'age'), ...await this.meta.audienceByDay(a.external_id, token, since, today, 'gender')];
+      await this.db.app(ctx, async (q) => {
+        await q.query('delete from ad_audience where ad_account_id = $1 and day between $2::date and $3::date', [a.id, since, today]);
+        for (const r of rows) {
+          if (r.spend <= 0 && r.impressions <= 0) continue;
+          await q.query(
+            `insert into ad_audience (tenant_id, ad_account_id, day, dimension, value, spend_cents, impressions, clicks, meta_purchases, meta_purchase_cents)
+             values (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9)
+             on conflict (ad_account_id, day, dimension, value) do update set spend_cents = excluded.spend_cents, impressions = excluded.impressions,
+               clicks = excluded.clicks, meta_purchases = excluded.meta_purchases, meta_purchase_cents = excluded.meta_purchase_cents`,
+            [a.id, r.day, r.dimension, r.value, Math.round(r.spend * 100), Math.round(r.impressions), Math.round(r.clicks), Math.round(r.metaPurchases), Math.round(r.metaPurchaseValue * 100)]);
+        }
+      });
+    } catch (err) {
+      this.log.warn(`público dos anúncios (${a.id}): ${err instanceof MetaError ? err.message : String(err)}`);
     }
   }
 

@@ -12,6 +12,12 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Painel do cliente (20 dez 2026)
+
+- Início › aba "Painel do cliente": painel de resultados para o gestor de tráfego mostrar ao cliente (expert), visual escuro próprio, pensado para PC e celular. Blocos: resultado financeiro (lucro com ROI, faturamento, investimento, impostos e taxa da plataforma em %, ROAS, CPA, ticket médio, pedidos, com setas contra o período anterior), faturamento x investimento por dia, funil (impressões → cliques → página → checkout → vendas, CTR, CPC, CPM), ofertas e pagamentos (order bumps, upsell, PIX/cartão/boleto, reembolsos), quem compra (idade e gênero da Meta, dia da semana das vendas) e campanhas.
+- "Configurar e compartilhar": título, % de impostos e de taxa, blocos que o cliente vê, e o link /relatorio?t=… (sem login, só leitura; gerar novo derruba o antigo; desligar a qualquer hora). Blocos desligados nem saem da API pública.
+- Migração 0062: ad_audience (idade/gênero por dia, importado da Meta junto com os anúncios), client_reports, app.client_report_owner. A próxima importação busca 90 dias de novo.
+
 ### Compra aprovada: uma mensagem por pedido (19 dez 2026)
 
 - Automação "Compra aprovada" sem produto escolhido: principal + order bump/upsell do mesmo comprador em até 30 min disparam uma vez só (migração 0061), com o produto principal (papel em Vendas; sem papel, a compra de maior valor). Espera 45 s para juntar os avisos. Com produto escolhido, nada muda.

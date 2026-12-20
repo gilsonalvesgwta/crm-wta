@@ -5,6 +5,7 @@ import { Db } from '../infra/db.js';
 import { AdsService } from './ads.service.js';
 
 export type FunnelLevel = 'campaign' | 'adset' | 'ad';
+export type FunnelFilter = { from: string; to: string; level: FunnelLevel; campaignId?: string | null; adsetId?: string | null; adId?: string | null };
 
 /** Anúncio conhecido (nomes mais recentes que a Meta mandou). */
 export type CatalogAd = { adId: string; adName: string | null; adsetId: string | null; adsetName: string | null; campaignId: string | null; campaignName: string | null; objective: string | null };
@@ -80,9 +81,14 @@ const CLICK_WINDOW_MS = 28 * 86_400_000;
 export class FunnelService {
   constructor(@Inject(Db) private readonly db: Db) {}
 
-  async funnel(actor: Actor, f: { from: string; to: string; level: FunnelLevel; campaignId?: string | null; adsetId?: string | null; adId?: string | null }) {
+  async funnel(actor: Actor, f: FunnelFilter) {
     AdsService.assertCompanyView(actor);
-    return this.db.app(tenantCtx(actor), async (q) => {
+    return this.funnelIn(tenantCtx(actor), f);
+  }
+
+  /** O mesmo funil para uma empresa (o painel do cliente usa sem login, pelo link). */
+  async funnelIn(ctx: { tenantId: string; userId: string | null }, f: FunnelFilter) {
+    return this.db.app(ctx, async (q) => {
       const tz = (await q.query<{ z: string }>('select timezone as z from tenants where id = app.tenant_id()')).rows[0]?.z ?? 'America/Sao_Paulo';
       const catalog = (await q.query<CatalogAd>(
         `select distinct on (ad_id) ad_id as "adId", ad_name as "adName", adset_id as "adsetId", adset_name as "adsetName",

@@ -12,6 +12,7 @@ import { OperationDashboard } from '@/components/crm/operation-dashboard';
 import { InfoproductDashboard } from '@/components/crm/infoproduct-dashboard';
 import { FunnelDashboard } from '@/components/crm/funnel-dashboard';
 import { RealEstateDashboard } from '@/components/crm/realestate-dashboard';
+import { ClientReportTab } from '@/components/report/client-report-tab';
 import { money, statusBody, type Activity } from '@/lib/crm';
 import { useSession } from '@/components/shell/session';
 import { useDirectory, usePipelines } from '@/components/crm/data';
@@ -58,6 +59,7 @@ function Home() {
   const kpiAccess = me.permissions['reports:view'] === 'tenant';
   const kpiView = view.visao === 'kpis' && kpiAccess;
   const funnelView = view.visao === 'funil' && kpiAccess;
+  const clientView = view.visao === 'cliente' && kpiAccess;
   // Infoproduto: o painel abre nas vendas (Greenn); a visão comercial continua numa aba.
   const info = me.niche === 'infoproduto' && kpiAccess;
   const infoView = info && view.visao === '';
@@ -90,7 +92,7 @@ function Home() {
           <h1 className="text-2xl font-semibold tracking-[-0.02em]">Olá, {first}</h1>
           <p className="text-muted first-letter:uppercase">{tenant ? `${tenant.name} · ` : ''}{today}</p>
         </div>
-        {me.tenantId && !operation && !salesView && !kpiView && !funnelView && !infoView && !realEstateView ? (
+        {me.tenantId && !operation && !salesView && !kpiView && !funnelView && !clientView && !infoView && !realEstateView ? (
           <div className="flex flex-wrap gap-2">
             <select aria-label="Período" value={range} onChange={(e) => setRange(e.target.value)} className="h-10 rounded-[6px] border border-line-strong bg-surface px-2.5 text-sm">
               <option value="mes">Este mês</option><option value="30d">Últimos 30 dias</option><option value="trimestre">Este trimestre</option><option value="ano">Este ano</option>
@@ -119,7 +121,7 @@ function Home() {
 
       {me.tenantId && can('reports:view') ? (
         <div role="group" aria-label="Visão do painel" className="flex gap-1 overflow-x-auto border-b border-line">
-          {([...(info ? [['', 'Vendas']] as const : realEstate ? [['', 'Imobiliária']] as const : []), [commercialKey, 'Visão comercial'], ['indicadores', 'Indicadores comerciais'], ['operacao', 'Operação de atendimento'], ...(kpiAccess ? [['kpis', 'KPIs'], ['funil', 'Funil de campanhas']] as const : [])] as const).map(([v, label]) => (
+          {([...(info ? [['', 'Vendas']] as const : realEstate ? [['', 'Imobiliária']] as const : []), [commercialKey, 'Visão comercial'], ['indicadores', 'Indicadores comerciais'], ['operacao', 'Operação de atendimento'], ...(kpiAccess ? [['kpis', 'KPIs'], ['funil', 'Funil de campanhas'], ['cliente', 'Painel do cliente']] as const : [])] as const).map(([v, label]) => (
             <button key={v} type="button" aria-pressed={view.visao === v} onClick={() => setView({ visao: v })}
               className={`h-11 border-b-2 px-3 text-sm ${view.visao === v ? 'border-primary font-semibold text-ink' : 'border-transparent font-medium text-muted hover:text-ink'}`}>{label}</button>
           ))}
@@ -132,6 +134,7 @@ function Home() {
         : salesView ? <SalesDashboard />
         : kpiView ? <KpiDashboard />
         : funnelView ? <FunnelDashboard />
+        : clientView ? <ClientReportTab />
         : !me.tenantId ? <Empty title="Escolha uma empresa">Entre numa empresa para ver os números.</Empty>
         : summary.error ? <LoadError error={summary.error} retry={summary.reload} />
         : !s ? <Loading />

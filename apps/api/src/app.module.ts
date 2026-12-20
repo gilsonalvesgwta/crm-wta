@@ -46,6 +46,8 @@ import { IgFlowsController } from './crm/ig-flows.controller.js';
 import { WaFlowsController } from './crm/wa-flows.controller.js';
 import { KpisService } from './crm/kpis.service.js';
 import { KpisController } from './crm/kpis.controller.js';
+import { ClientReportController, ClientReportPublicController } from './crm/client-report.controller.js';
+import { ClientReportService } from './crm/client-report.service.js';
 import { GoogleController } from './crm/google.controller.js';
 import { GoogleService } from './crm/google.service.js';
 import { GoogleApi } from './infra/google.js';
@@ -103,7 +105,7 @@ export class AppModule {
       controllers: [
         HealthController, AuthController, AdminController, PlatformController, WebhooksController, TenantFeaturesController, ContactsController, OrganizationsController,
         CatalogController, PipelinesController, DealsController, LeadsController, ActivitiesController, RecordsController,
-        ImportsController, PrivacyController, DashboardController, KpisController, IgFlowsController, WaFlowsController, ChannelsController, MessagesController, ConversationsController, QuickRepliesController, CampaignsController, UnsubscribeController, VoiceController, VoiceWebhookController, AftersaleController, ContactTrashController, WhatsappNamesController, ScheduledController, EvolutionWebhookController, MetaController, MetaWebhookController, MetaPlatformWebhookController, MetaSignupController, PlatformMetaAppController, MetaConversionsController, BackupsController, TenantBackupsController, AutomationsController, IntegrationsController, LeadFormsController, LeadFormsPublicController, SalesWebhooksController, SalesWebhooksPublicController, SalesMetricsController, FormsController, FormsPublicController, WebinarsController, WebinarsPublicController, GoogleController,
+        ImportsController, PrivacyController, DashboardController, KpisController, ClientReportController, ClientReportPublicController, IgFlowsController, WaFlowsController, ChannelsController, MessagesController, ConversationsController, QuickRepliesController, CampaignsController, UnsubscribeController, VoiceController, VoiceWebhookController, AftersaleController, ContactTrashController, WhatsappNamesController, ScheduledController, EvolutionWebhookController, MetaController, MetaWebhookController, MetaPlatformWebhookController, MetaSignupController, PlatformMetaAppController, MetaConversionsController, BackupsController, TenantBackupsController, AutomationsController, IntegrationsController, LeadFormsController, LeadFormsPublicController, SalesWebhooksController, SalesWebhooksPublicController, SalesMetricsController, FormsController, FormsPublicController, WebinarsController, WebinarsPublicController, GoogleController,
       ],
       providers: [
         { provide: CONFIG, useValue: cfg },
@@ -128,7 +130,7 @@ export class AppModule {
         DashboardService,
         DispatcherService,
         Evolution, Meta, MetaService,
-        MessagesService, OperationService, SalesService, AdsService, FunnelService, RealEstateService, KpisService, IgFlowEngine, IgFlowsService, StaleDealsService, TranscriptionService, CompanyAiService, ScheduledService, ConversationsService, QuickRepliesService, CampaignsService, VoiceService, AftersaleService, ContactTrashService, WhatsappNamesService,
+        MessagesService, OperationService, SalesService, AdsService, FunnelService, RealEstateService, ClientReportService, KpisService, IgFlowEngine, IgFlowsService, StaleDealsService, TranscriptionService, CompanyAiService, ScheduledService, ConversationsService, QuickRepliesService, CampaignsService, VoiceService, AftersaleService, ContactTrashService, WhatsappNamesService,
         ChannelsService,
         BackupsService,
         AutomationsService,

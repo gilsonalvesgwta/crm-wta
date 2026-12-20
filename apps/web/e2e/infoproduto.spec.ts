@@ -53,6 +53,33 @@ test('infoproduto: escolher o nicho muda o painel inicial para as vendas da Gree
     await expect(page.getByRole('columnheader', { name: 'Visualizações de vídeo' })).toBeVisible();
     await expectAccessible(page);
     await shot(page, '61-funil-campanhas');
+
+    // Painel do cliente: o gestor configura, cria o link e o cliente abre sem login.
+    await page.getByRole('button', { name: 'Painel do cliente' }).click();
+    await expect(page.getByRole('heading', { name: 'Resultados das campanhas' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Resultado financeiro' })).toBeVisible();
+    await expectAccessible(page);
+    await shot(page, '62-painel-do-cliente');
+    await page.getByRole('button', { name: 'Configurar e compartilhar' }).click();
+    await page.getByLabel('Impostos (%)').fill('6');
+    await page.getByRole('checkbox', { name: /Quem compra/ }).uncheck();
+    await page.getByRole('button', { name: 'Salvar painel' }).click();
+    await expect(page.getByText('Painel salvo.', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Criar link para o cliente' }).click();
+    const link = await page.getByLabel('Link do painel do cliente').inputValue();
+    expect(link).toContain('/relatorio?t=');
+    const visitor = await page.context().browser()!.newContext();
+    const pub = await visitor.newPage();
+    await pub.goto(link);
+    await expect(pub.getByRole('heading', { name: 'Resultados das campanhas' })).toBeVisible();
+    await expect(pub.getByText('Impostos (6%)')).toBeVisible();
+    await expect(pub.getByRole('region', { name: 'Quem compra' })).toHaveCount(0);
+    await expectAccessible(pub);
+    await pub.setViewportSize({ width: 390, height: 844 });
+    await shot(pub, '63-painel-do-cliente-celular');
+    await visitor.close();
+    await page.getByRole('button', { name: 'Desligar link' }).click();
+    await expect(page.getByText('Link desligado.', { exact: false })).toBeVisible();
   } finally {
     sql(`update tenants set niche = 'consorcio' where id = '${tenant}';
       delete from sales_products where tenant_id = '${tenant}';

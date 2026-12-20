@@ -8,6 +8,7 @@ export type MetaHost = 'facebook' | 'instagram';
 export const IG_FIELDS = ['messages', 'messaging_postbacks', 'message_reactions', 'comments', 'live_comments', 'mentions'] as const;
 
 /** Erro da API da Meta, com uma mensagem que dá para mostrar. */
+export type AudienceRow = { day: string; dimension: 'age' | 'gender'; value: string; spend: number; impressions: number; clicks: number; metaPurchases: number; metaPurchaseValue: number };
 export type AdInsight = {
   day: string; adId: string; adName: string | null; adsetId: string | null; adsetName: string | null;
   campaignId: string | null; campaignName: string | null; spend: number; impressions: number; clicks: number;
@@ -150,6 +151,29 @@ export class Meta {
           addPaymentInfo: act('addPaymentInfo'), metaPurchases: act('purchases'), metaPurchaseValue: pickAction(raw.action_values, ACTION_TYPES.purchases),
           conversations: act('conversations'), videoViews: act('videoViews'),
         });
+      }
+      after = r.paging?.next ? r.paging.cursors?.after ?? null : null;
+      if (!after) break;
+    }
+    return out;
+  }
+
+  /** Público da conta por dia: idade ou gênero (gasto, impressões, cliques e compras que a Meta contou). */
+  async audienceByDay(accountId: string, token: string, since: string, until: string, dimension: 'age' | 'gender'): Promise<AudienceRow[]> {
+    const out: AudienceRow[] = [];
+    let after: string | null = null;
+    for (let page = 0; page < 30; page++) {
+      const range = encodeURIComponent(JSON.stringify({ since, until }));
+      const r: { data?: Record<string, unknown>[]; paging?: { cursors?: { after?: string }; next?: string } } = await this.call(
+        'GET', 'facebook', `act_${accountId}/insights?fields=spend,impressions,inline_link_clicks,actions,action_values&level=account&breakdowns=${dimension}&time_increment=1&time_range=${range}&limit=500${after ? `&after=${encodeURIComponent(after)}` : ''}`,
+        token, undefined, 60_000);
+      for (const raw of r.data ?? []) {
+        const d = raw as Record<string, string | undefined>;
+        const value = d[dimension];
+        if (!d.date_start || !/^\d{4}-\d{2}-\d{2}$/.test(d.date_start) || typeof value !== 'string' || !value) continue;
+        const n = (v: string | undefined) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+        out.push({ day: d.date_start, dimension, value: value.slice(0, 40), spend: n(d.spend), impressions: n(d.impressions), clicks: n(d.inline_link_clicks),
+          metaPurchases: pickAction(raw.actions, ACTION_TYPES.purchases), metaPurchaseValue: pickAction(raw.action_values, ACTION_TYPES.purchases) });
       }
       after = r.paging?.next ? r.paging.cursors?.after ?? null : null;
       if (!after) break;
