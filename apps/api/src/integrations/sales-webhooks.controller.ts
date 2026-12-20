@@ -38,6 +38,18 @@ export class SalesWebhooksController {
     return this.svc.rotate(a);
   }
 
+  /** Histórico pela planilha exportada da Greenn (CSV). "dryRun": só confere. */
+  @Require('integrations:admin', 'tenant')
+  @Post('import')
+  @HttpCode(200)
+  import(@CurrentActor() a: Actor, @Body() b: unknown) {
+    const p = parse(z.object({
+      csv: z.string().min(10, { message: 'Escolha a planilha.' }).max(15_000_000, { message: 'Planilha grande demais: exporte por partes.' }),
+      dryRun: z.boolean().default(false),
+    }), b ?? {});
+    return this.svc.importCsv(a, p.csv, p.dryRun);
+  }
+
   @Require('integrations:admin', 'tenant')
   @Get('events')
   async events(@CurrentActor() a: Actor) {

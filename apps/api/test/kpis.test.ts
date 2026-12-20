@@ -484,3 +484,34 @@ test('Painel do cliente: impostos e taxas no lucro, público da Meta, blocos esc
   await admin.req('POST', '/api/v1/client-report/share', { enabled: false });
   assert.equal((await anon.req('GET', `/api/v1/public/client-report/${again.body.token}?${q}`)).status, 404);
 });
+
+test('Importar a planilha da Greenn: confere antes, entra nos números, não repete e não duplica o que veio pelo webhook', async () => {
+  const head = '"Código da venda",Data,"Nome do cliente","Email do cliente","Método de pagamento","Valor Bruto",Telefone,"Nome do produto","Código do Produto","Status da venda","Data de pagamento","Data de reembolso"';
+  const d = (n: number) => { const [y, m, dd] = day(n).split('-'); return `${dd}/${m}/${y}`; };
+  // A venda 9101 já chegou pelo webhook (teste do funil): não entra de novo.
+  const csv = [head,
+    `9101,"${d(1)} 10:00:00","Ana",ana@f.test,PIX,97,,"Produto",777,paid,"${d(1)} 10:00:30",`,
+    `880001,"${d(2)} 09:00:00","Planilha Um",um@planilha.test,PIX,47,+5511955550001,"Produto",777,paid,"${d(2)} 09:01:00",`,
+    `880002,"${d(2)} 09:00:00","Planilha Um",um@planilha.test,PIX,19,+5511955550001,"Bump",888,paid,"${d(2)} 09:01:00",`,
+    `880003,"${d(3)} 11:00:00","Planilha Dois",dois@planilha.test,CREDIT_CARD,47,,"Produto",777,refunded,"${d(3)} 11:00:10","${d(2)} 12:00:00"`,
+  ].join('\n');
+  const metricsUrl = `/api/v1/sales-metrics?from=${encodeURIComponent(new Date(Date.now() - 6 * 86_400_000).toISOString())}&to=${encodeURIComponent(new Date(Date.now() + 86_400_000).toISOString())}`;
+  assert.equal((await sales.post('/api/v1/greenn-sales/import', { csv, dryRun: true })).status, 403);
+  const before = (await admin.get(metricsUrl)).body;
+  const dry = await admin.post('/api/v1/greenn-sales/import', { csv, dryRun: true });
+  assert.equal(dry.status, 200, JSON.stringify(dry.body));
+  assert.deepEqual([dry.body.lines, dry.body.newPaid, dry.body.newRefunds, dry.body.skipped, dry.body.imported], [4, 3, 1, 1, 0]);
+  assert.equal(dry.body.newPaidCents, 4700 + 1900 + 4700);
+  assert.equal((await admin.get(metricsUrl)).body.kpis.sales, before.kpis.sales, 'conferir não grava');
+
+  const run = await admin.post('/api/v1/greenn-sales/import', { csv, dryRun: false });
+  assert.equal(run.status, 200, JSON.stringify(run.body));
+  assert.equal(run.body.imported, 4);
+  const after = (await admin.get(metricsUrl)).body;
+  assert.equal(after.kpis.grossCents - before.kpis.grossCents, 4700 + 1900 + 4700);
+  assert.equal(after.kpis.refundedCents - before.kpis.refundedCents, 4700);
+  const again = await admin.post('/api/v1/greenn-sales/import', { csv, dryRun: false });
+  assert.deepEqual([again.body.imported, again.body.newEvents], [0, 0], 'a mesma planilha duas vezes não duplica');
+  const contacts = (await f.admin.query(`select count(*)::int as n from contact_emails where email like '%@planilha.test'`)).rows[0]!.n;
+  assert.equal(contacts, 0, 'não cria contato');
+});

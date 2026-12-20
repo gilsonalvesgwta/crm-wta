@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Copy, RefreshCw } from 'lucide-react';
+import { Copy, FileUp, RefreshCw } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { dateTime } from '@/lib/admin-types';
@@ -99,6 +99,8 @@ export function GreennSalesPanel() {
         )}
       </Panel>
 
+      {hook ? <GreennImport onDone={() => void events.reload()} /> : null}
+
       {hook ? (
         <Panel title="Avisos de venda recebidos" description="Os 100 mais recentes. Aviso repetido pela Greenn é aplicado uma vez só."
           actions={<Button type="button" variant="secondary" onClick={() => void events.reload()}><RefreshCw size={16} aria-hidden />Atualizar</Button>}>
@@ -136,5 +138,68 @@ export function GreennSalesPanel() {
         O endereço atual para de funcionar na hora. Você vai precisar colar o novo na Greenn.
       </Confirm>
     </section>
+  );
+}
+
+type ImportSummary = {
+  lines: number; errors: { line: number; message: string }[]; errorCount: number; newEvents: number; skipped: number;
+  newPaid: number; newPaidCents: number; newRefunds: number; from: string | null; to: string | null; linked: number; imported: number; dryRun: boolean;
+};
+const br = (s: string | null) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '—');
+
+/** Vendas de antes da integração: a planilha exportada da Greenn entra nos números de vendas. */
+function GreennImport({ onDone }: { onDone: () => void }) {
+  const [csv, setCsv] = useState<string | null>(null);
+  const [file, setFile] = useState<string | null>(null);
+  const [check, setCheck] = useState<ImportSummary | null>(null);
+  const [done, setDone] = useState<ImportSummary | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function pick(f: File | undefined) {
+    setCheck(null); setDone(null); setErr(null);
+    if (!f) return;
+    if (f.size > 15_000_000) { setErr('Planilha grande demais: exporte por partes (por exemplo, mês a mês).'); return; }
+    const text = await f.text();
+    setFile(f.name); setCsv(text); setBusy(true);
+    try { setCheck(await api<ImportSummary>('POST', '/api/v1/greenn-sales/import', { csv: text, dryRun: true })); }
+    catch (e) { setErr(e instanceof ApiError ? e.title : 'Não foi possível ler a planilha.'); }
+    finally { setBusy(false); }
+  }
+  async function run() {
+    if (!csv) return;
+    setBusy(true); setErr(null);
+    try { setDone(await api<ImportSummary>('POST', '/api/v1/greenn-sales/import', { csv, dryRun: false })); setCheck(null); onDone(); }
+    catch (e) { setErr(e instanceof ApiError ? e.title : 'Não foi possível importar.'); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <Panel title="Importar vendas antigas (planilha da Greenn)"
+      description="Para os números de vendas valerem desde antes da integração. Na Greenn: Vendas › Exportar (.csv). Entra só nos números: não cria contato, não manda mensagem, não dispara automação nem avisa a Meta. Venda que já chegou pelo webhook não entra de novo.">
+      <div className="flex flex-col gap-3">
+        <label className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-[6px] border border-line-strong px-3.5 py-2 text-sm font-medium hover:bg-surface-2">
+          <FileUp size={16} aria-hidden />{file ? `Trocar planilha (${file})` : 'Escolher planilha .csv'}
+          <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} />
+        </label>
+        {busy ? <p className="text-[13px] text-muted" role="status">Conferindo…</p> : null}
+        {err ? <Alert tone="error">{err}</Alert> : null}
+        {check ? (
+          <div className="rounded-[10px] border border-line bg-surface-2/50 p-3 text-sm">
+            <p className="font-medium">Conferência da planilha ({check.lines} vendas, de {br(check.from)} a {br(check.to)})</p>
+            <ul className="mt-1 list-disc pl-5 text-[13px]">
+              <li><b>{check.newPaid}</b> vendas pagas novas ({money(check.newPaidCents)})</li>
+              <li><b>{check.newRefunds}</b> reembolsos novos</li>
+              <li><b>{check.skipped}</b> já estavam no CRM (não entram de novo)</li>
+              {check.errorCount ? <li className="text-bad"><b>{check.errorCount}</b> linhas com problema: {check.errors.slice(0, 3).map((x) => `linha ${x.line}: ${x.message}`).join(' · ')}</li> : null}
+            </ul>
+            <div className="mt-3">
+              <Button onClick={() => void run()} loading={busy} disabled={!check.newEvents}>{check.newEvents ? `Importar ${check.newEvents} registros` : 'Nada novo para importar'}</Button>
+            </div>
+          </div>
+        ) : null}
+        {done ? <Alert tone="success">Pronto! {done.imported} registros importados ({done.linked} ligados a contatos que já existiam). Os painéis de Vendas e do cliente já mostram esses números.</Alert> : null}
+      </div>
+    </Panel>
   );
 }

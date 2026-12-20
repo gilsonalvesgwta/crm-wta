@@ -54,6 +54,8 @@ export async function createApp(cfg: Config, opts: { logger?: boolean } = {}): P
   // Avisos da Evolution trazem a mídia em base64: limite do tamanho de arquivo, com folga para a codificação.
   fastify.addHook('onRoute', (route) => {
     if (route.url.startsWith('/api/v1/webhooks/evolution/')) route.bodyLimit = Math.ceil(cfg.UPLOAD_MAX_MB * 1.4 + 1) * 1024 * 1024;
+    // Planilha de vendas da Greenn (histórico): até 20 mil linhas.
+    if (route.url === '/api/v1/greenn-sales/import') route.bodyLimit = 16 * 1024 * 1024;
   });
   await app.init();
   // Operadoras de voz (Twilio, Plivo, Telnyx) avisam em formulário (application/x-www-form-urlencoded).
