@@ -31,10 +31,15 @@ export class SalesMetricsService {
   constructor(@Inject(Db) private readonly db: Db) {}
 
   async metrics(actor: Actor, f: { from: Date; to: Date; productId?: string | null }) {
+    return this.metricsIn(tenantCtx(actor), f);
+  }
+
+  /** Os mesmos números para uma empresa (o painel do cliente usa sem login, pelo link). */
+  async metricsIn(ctx: { tenantId: string; userId: string | null }, f: { from: Date; to: Date; productId?: string | null }) {
     if (f.to <= f.from) throw Problem.badRequest('Período inválido.');
     const span = f.to.getTime() - f.from.getTime();
     const prev = { from: new Date(f.from.getTime() - span), to: f.from };
-    return this.db.app(tenantCtx(actor), async (q) => {
+    return this.db.app(ctx, async (q) => {
       const tz = (await q.query<{ timezone: string }>('select timezone from tenants where id = app.tenant_id()')).rows[0]?.timezone ?? 'America/Sao_Paulo';
       const product = f.productId ?? null;
       const [now, before] = [await this.kpis(q, f.from, f.to, product, tz), await this.kpis(q, prev.from, prev.to, product, tz)];
@@ -235,6 +240,17 @@ export class SalesMetricsService {
   }
 
   // ---- Papel dos produtos -------------------------------------------------------
+
+  /** Vendas por dia da semana (1 = segunda … 7 = domingo), no fuso da empresa. */
+  async weekdaysIn(ctx: { tenantId: string; userId: string | null }, from: Date, to: Date) {
+    return this.db.app(ctx, async (q) => {
+      const tz = (await q.query<{ timezone: string }>('select timezone from tenants where id = app.tenant_id()')).rows[0]?.timezone ?? 'America/Sao_Paulo';
+      return (await q.query<{ d: number; sales: number; gross: string }>(
+        `with paid as (${this.paidSql(null)})
+         select extract(isodow from paid_at at time zone $3)::int as d, count(*)::int as sales, sum(coalesce(amount_cents, 0))::text as gross
+           from paid group by 1 order by 1`, [from, to, tz])).rows.map((r) => ({ weekday: r.d, sales: r.sales, grossCents: Number(r.gross) }));
+    });
+  }
 
   async productRoles(actor: Actor) {
     return this.db.app(tenantCtx(actor), async (q) => (await q.query<{ id: string; name: string | null; role: ProductRole; last: Date }>(

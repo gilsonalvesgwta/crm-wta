@@ -432,3 +432,55 @@ test('Imobiliária: escolher o nicho cria funil e campos uma vez; painel com lea
     ['Apê 2 quartos Centro', 'Lançamento Centro', 30_000, 2, 2, 1, 1, 45_000_000]);
   await admin.req('PATCH', '/api/v1/tenant', { niche: 'consorcio' });
 });
+
+test('Painel do cliente: impostos e taxas no lucro, público da Meta, blocos escondidos no link, link desligável', async () => {
+  meta.audienceRows.length = 0;
+  meta.audienceRows.push(
+    { date_start: day(1), age: '25-34', spend: '60.00', impressions: '3000', inline_link_clicks: '90', actions: [{ action_type: 'purchase', value: '3' }] },
+    { date_start: day(1), age: '35-44', spend: '40.00', impressions: '2000', inline_link_clicks: '40', actions: [{ action_type: 'purchase', value: '1' }] },
+    { date_start: day(1), gender: 'female', spend: '70.00', impressions: '3500', inline_link_clicks: '100' },
+    { date_start: day(1), gender: 'male', spend: '30.00', impressions: '1500', inline_link_clicks: '30' },
+  );
+  assert.equal((await admin.post('/api/v1/ads/accounts/meta', { accountId: 'act_5550003', token: TOKEN })).status, 201);
+
+  const q = `from=${day(3)}&to=${day(0)}`;
+  const s0 = await admin.get('/api/v1/client-report/settings');
+  assert.equal(s0.status, 200, JSON.stringify(s0.body));
+  assert.deepEqual([s0.body.shared, s0.body.blocks.audience, s0.body.taxPercent], [false, true, 0]);
+  assert.equal((await sales.req('PUT', '/api/v1/client-report/settings', { taxPercent: 10 })).status, 403);
+  assert.equal((await admin.req('PUT', '/api/v1/client-report/settings', { taxPercent: 150 })).status, 422);
+  const saved = await admin.req('PUT', '/api/v1/client-report/settings', { title: 'Louvor Fácil — Resultados', taxPercent: 10, feePercent: 5, blocks: { audience: false } });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+
+  const r = await admin.get(`/api/v1/client-report?${q}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const fin = r.body.finance.now;
+  assert.equal(fin.taxCents, Math.round(fin.grossCents * 0.10));
+  assert.equal(fin.feeCents, Math.round(fin.grossCents * 0.05));
+  assert.equal(fin.profitCents, fin.netCents - fin.spendCents - fin.taxCents - fin.feeCents);
+  assert.ok(r.body.audience, 'no CRM o gestor vê todos os blocos');
+  const age = Object.fromEntries(r.body.audience.age.map((x: { value: string; purchases: number }) => [x.value, x.purchases]));
+  assert.deepEqual([age['25-34'], age['35-44']], [3, 1]);
+  assert.deepEqual(r.body.audience.gender.map((x: { value: string }) => x.value), ['female', 'male']);
+  assert.equal(r.body.title, 'Louvor Fácil — Resultados');
+  assert.ok(Array.isArray(r.body.campaigns) && Array.isArray(r.body.daily));
+
+  const anon = new Browser(app, '10.62.9.77');
+  const on = await admin.req('POST', '/api/v1/client-report/share', { enabled: true });
+  assert.equal(on.status, 200);
+  const token = on.body.token as string;
+  assert.match(token, /^[A-Za-z0-9_-]{20,64}$/);
+  assert.equal((await admin.get('/api/v1/client-report/settings')).body.token, token, 'o gestor copia o link de novo depois');
+  const pub = await anon.req('GET', `/api/v1/public/client-report/${token}?${q}`);
+  assert.equal(pub.status, 200, JSON.stringify(pub.body));
+  assert.equal(pub.body.audience, null, 'bloco desligado não vai para o cliente');
+  assert.equal(pub.body.finance.now.profitCents, fin.profitCents);
+  assert.equal((await anon.req('GET', `/api/v1/public/client-report/${token.slice(0, -2)}xx?${q}`)).status, 404);
+
+  // Novo link: o anterior para de abrir. Desligar: nenhum abre.
+  const again = await admin.req('POST', '/api/v1/client-report/share', { enabled: true });
+  assert.notEqual(again.body.token, token);
+  assert.equal((await anon.req('GET', `/api/v1/public/client-report/${token}?${q}`)).status, 404);
+  await admin.req('POST', '/api/v1/client-report/share', { enabled: false });
+  assert.equal((await anon.req('GET', `/api/v1/public/client-report/${again.body.token}?${q}`)).status, 404);
+});

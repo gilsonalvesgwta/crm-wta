@@ -142,6 +142,9 @@ begin
   values (p_tenant, t.id(p_tenant, 65), t.id(p_tenant, 2), 'people/c' || left(md5(p_tenant::text), 10));
   insert into ad_insights (tenant_id, ad_account_id, day, ad_id, ad_name, campaign_name, spend_cents, impressions, clicks)
   values (p_tenant, t.id(p_tenant, 28), current_date - 1, '120200000001', 'P2-A', 'Dezembro', 15000, 4000, 80);
+  insert into ad_audience (tenant_id, ad_account_id, day, dimension, value, spend_cents, impressions, clicks)
+  values (p_tenant, t.id(p_tenant, 28), current_date - 1, 'age', '25-34', 9000, 2500, 50);
+  insert into client_reports (tenant_id, title, share_token_hash) values (p_tenant, 'Resultados', encode(sha256(p_tenant::text::bytea), 'hex'));
 
   -- KPIs: etiqueta de lead e um registro fora da conta.
   insert into kpi_settings (tenant_id, lead_tag_ids) values (p_tenant, array[t.id(p_tenant, 14)]);
