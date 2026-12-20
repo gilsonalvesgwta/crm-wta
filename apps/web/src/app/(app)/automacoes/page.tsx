@@ -383,7 +383,9 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
               <Field label="Produto (código na Greenn)" value={(d.trigger as { productId?: string | null }).productId ?? ''} list="greenn-produtos"
                 onChange={(e) => setD({ ...d, trigger: { type: d.trigger.type as GreennTrigger, productId: e.target.value.trim() || null } })}
                 placeholder="Vazio = todos os produtos" error={fieldErr('trigger.productId')}
-                hint="O comprador vira contato do CRM sozinho. Ligue o webhook em Configurações › API e n8n › Greenn (suas vendas)." />
+                hint={d.trigger.type === 'greenn.paid' && !(d.trigger as { productId?: string | null }).productId
+                  ? 'Todos os produtos: uma mensagem por pedido. Produto principal e order bump comprados juntos (até 30 min) disparam uma vez só, com o nome do produto principal (marque o papel de cada produto em Início › Vendas). Sai em até 1 minuto depois da compra.'
+                  : 'O comprador vira contato do CRM sozinho. Ligue o webhook em Configurações › API e n8n › Greenn (suas vendas).'} />
               <datalist id="greenn-produtos">
                 {(greennProducts.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name ?? p.id}</option>)}
               </datalist>
