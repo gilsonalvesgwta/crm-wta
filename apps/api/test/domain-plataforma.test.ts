@@ -87,3 +87,31 @@ test('Funil: venda ligada ao anúncio pela UTM (id da Meta ou nomes)', async () 
   assert.equal(resolveUtm(u({ medium: 'Conjunto 8', content: 'Vídeo 1' }), cat)?.adId, '130000000001', 'ou pelo conjunto');
   assert.equal(resolveUtm(u({ source: 'google' }), cat), null);
 });
+
+test('Planilha de vendas da Greenn: colunas pelo nome, reembolso vira pago + reembolso, valores e datas', async () => {
+  const { readGreennCsv, moneyCents, parseCsv } = await import('../src/domain/greenn-csv.js');
+  const csv = [
+    '"Código da venda",Data,"Nome do cliente","Email do cliente","Método de pagamento","Valor Bruto","Valor Líquido",Telefone,"Nome do produto","Código do Produto","Status da venda","Data de pagamento","Data de reembolso"',
+    '900001,"19/12/2026 19:37:33","Ana Teste",ANA@exemplo.test,PIX,47,43.65,+5511900000001,"Produto X",210565,paid,"19/12/2026 19:38:08",',
+    '900002,"07/12/2026 13:50:09","Bia, Teste",bia@exemplo.test,PIX,19,0,+5511900000002,"Bump ""Y""",210817,refunded,"07/12/2026 13:50:39","07/12/2026 17:06:02"',
+    '900003,"20/12/2026 00:18:15","Caio",caio@exemplo.test,BOLETO,"1.234,56",,,"Produto X",210565,waiting_payment,,',
+    'x y,"aa/12/2026",,,,,,,,,paid,,',
+  ].join('\r\n');
+  const r = readGreennCsv(csv);
+  assert.equal(r.sales, 3);
+  assert.deepEqual(r.events.map((e) => [e.saleId, e.status, e.kind, e.at]), [
+    ['900001', 'paid', 'greenn.paid', '2026-12-19 19:38:08'],
+    ['900002', 'paid', 'greenn.paid', '2026-12-07 13:50:39'],
+    ['900002', 'refunded', 'greenn.refunded', '2026-12-07 17:06:02'],
+    ['900003', 'waiting_payment', 'greenn.waiting_payment', '2026-12-20 00:18:15'],
+  ]);
+  assert.equal(r.events[0]!.email, 'ana@exemplo.test');
+  assert.equal(r.events[1]!.name, 'Bia, Teste');
+  assert.equal(r.events[1]!.productName, 'Bump "Y"');
+  assert.equal(r.events[3]!.amountCents, 123456);
+  assert.equal(r.errors.length, 1);
+  assert.equal(new Set(r.events.map((e) => e.fingerprint)).size, 4);
+  assert.deepEqual([moneyCents('47'), moneyCents('17.05'), moneyCents('R$ 47,50'), moneyCents('')], [4700, 1705, 4750, null]);
+  assert.deepEqual(parseCsv('a;b\n1;"2;3"'), [['a', 'b'], ['1', '2;3']]);
+  assert.equal(readGreennCsv('nome,email\nx,y').errors[0]!.line, 1, 'outra planilha: recusa');
+});

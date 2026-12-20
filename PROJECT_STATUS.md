@@ -12,6 +12,10 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Importar vendas antigas da Greenn (20 dez 2026)
+
+- Configurações › API e n8n › Greenn › "Importar vendas antigas": a planilha exportada da Greenn (.csv) entra nos números de vendas (Vendas, Funil, Painel do cliente). Confere antes (vendas novas, reembolsos, já existentes, linhas com problema) e só grava ao confirmar. Não cria contato, não dispara automação nem avisa a Meta; liga a contato que já existe (e-mail/celular). Venda já recebida pelo webhook (mesmo código e status) ou importada antes não entra de novo. POST /api/v1/greenn-sales/import.
+
 ### Painel do cliente (20 dez 2026)
 
 - Início › aba "Painel do cliente": painel de resultados para o gestor de tráfego mostrar ao cliente (expert), visual escuro próprio, pensado para PC e celular. Blocos: resultado financeiro (lucro com ROI, faturamento, investimento, impostos e taxa da plataforma em %, ROAS, CPA, ticket médio, pedidos, com setas contra o período anterior), faturamento x investimento por dia, funil (impressões → cliques → página → checkout → vendas, CTR, CPC, CPM), ofertas e pagamentos (order bumps, upsell, PIX/cartão/boleto, reembolsos), quem compra (idade e gênero da Meta, dia da semana das vendas) e campanhas.

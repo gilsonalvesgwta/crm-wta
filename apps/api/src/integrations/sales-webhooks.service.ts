@@ -6,6 +6,8 @@ import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
 import { normalizePhone } from '../domain/contact-data.js';
 import { greennExtras, greennSaleKind, readGreennEvent, saleFingerprint } from '../domain/greenn.js';
+import { readGreennCsv } from '../domain/greenn-csv.js';
+import { phoneVariants } from '../domain/whatsapp.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
 import { timeline } from '../crm/sql.js';
@@ -132,6 +134,64 @@ export class SalesWebhooksService {
               e.sale_id as "saleId", e.amount_cents::float8 as "amountCents", e.method, e.customer_name as "customerName",
               e.customer_email as "customerEmail", e.contact_id as "contactId", e.result, e.received_at as "receivedAt"
          from sales_events e order by e.received_at desc limit 100`)).rows.map((r: any) => ({ ...r, label: KIND_LABEL[r.kind] ?? 'Só registrado' })));
+  }
+
+  /**
+   * Histórico de vendas pela planilha exportada da Greenn. Só entra nos números de vendas:
+   * não cria contato, não dispara automação nem avisa a Meta. Liga a venda a um contato que
+   * já existe (e-mail ou celular). Venda que já chegou pelo webhook não entra de novo.
+   * "dryRun": só confere a planilha e mostra o que vai entrar.
+   */
+  async importCsv(actor: Actor, csv: string, dryRun: boolean) {
+    const read = readGreennCsv(csv);
+    return this.db.app(tenantCtx(actor), async (q) => {
+      const hook = (await q.query<{ id: string }>(`select id from sales_webhooks where provider = 'greenn'`)).rows[0];
+      if (!hook) throw Problem.badRequest('Ligue a integração com a Greenn antes de importar (Configurações › API e n8n › Greenn).');
+      const tz = (await q.query<{ z: string }>('select timezone as z from tenants where id = app.tenant_id()')).rows[0]?.z ?? 'America/Sao_Paulo';
+      // O que já está no CRM (pelo webhook ou por uma importação anterior).
+      const ids = [...new Set(read.events.map((e) => e.saleId))];
+      const have = new Set((await q.query<{ k: string }>(
+        `select sale_id || '|' || case when status = 'chargedback' then 'refunded' else status end as k from sales_events where sale_id = any($1::text[])`, [ids])).rows.map((r) => r.k));
+      const fps = new Set((await q.query<{ f: string }>('select fingerprint as f from sales_events where fingerprint = any($1::text[])', [read.events.map((e) => e.fingerprint)])).rows.map((r) => r.f));
+      const todo = read.events.filter((e) => !fps.has(e.fingerprint) && !have.has(`${e.saleId}|${e.status === 'chargedback' ? 'refunded' : e.status}`));
+      const paid = todo.filter((e) => e.status === 'paid');
+      const summary = {
+        lines: read.sales, errors: read.errors.slice(0, 50), errorCount: read.errors.length,
+        newEvents: todo.length, skipped: read.events.length - todo.length,
+        newPaid: paid.length, newPaidCents: paid.reduce((n, e) => n + (e.amountCents ?? 0), 0),
+        newRefunds: todo.filter((e) => e.status === 'refunded' || e.status === 'chargedback').length,
+        from: read.events.reduce<string | null>((m, e) => (!m || e.at < m ? e.at : m), null),
+        to: read.events.reduce<string | null>((m, e) => (!m || e.at > m ? e.at : m), null),
+        linked: 0, imported: 0, dryRun,
+      };
+      if (dryRun) return summary;
+      const contactOf = new Map<string, string | null>();
+      const findContact = async (email: string | null, rawPhone: string | null) => {
+        const key = `${email ?? ''}|${rawPhone ?? ''}`;
+        if (contactOf.has(key)) return contactOf.get(key)!;
+        let id: string | null = null;
+        if (email) id = (await q.query<{ id: string }>('select contact_id as id from contact_emails where lower(email) = $1 limit 1', [email])).rows[0]?.id ?? null;
+        const phone = rawPhone ? normalizePhone(rawPhone) : null;
+        if (!id && phone) id = (await q.query<{ id: string }>('select contact_id as id from contact_phones where e164 = any($1::text[]) limit 1', [phoneVariants(phone)])).rows[0]?.id ?? null;
+        contactOf.set(key, id);
+        return id;
+      };
+      for (const e of todo) {
+        const contactId = await findContact(e.email, e.phone);
+        const phone = e.phone ? normalizePhone(e.phone) : null;
+        const r = await q.query(
+          `insert into sales_events (tenant_id, webhook_id, fingerprint, kind, event_type, status, product_id, product_name, sale_id, amount_cents, method,
+                                     customer_name, customer_email, customer_phone, contact_id, result, received_at)
+           values (app.tenant_id(), $1, $2, $3, 'sale', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, ($15::timestamp at time zone $16))
+           on conflict (tenant_id, fingerprint) do nothing`,
+          [hook.id, e.fingerprint, e.kind, e.status, e.productId, e.productName, e.saleId, e.amountCents, e.method, e.name, e.email, phone ?? e.phone, contactId,
+            `Importado da planilha (linha ${e.line})${contactId ? '' : ': sem contato no CRM'}.`, e.at, tz]);
+        summary.imported += r.rowCount ?? 0;
+        if (contactId && r.rowCount) summary.linked++;
+      }
+      await audit(q, actor, 'sales_webhook.import', 'sales_webhook', hook.id, { lines: summary.lines, imported: summary.imported, skipped: summary.skipped });
+      return summary;
+    });
   }
 
   private limited(key: string, max: number): boolean {
