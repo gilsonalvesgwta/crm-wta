@@ -515,3 +515,38 @@ test('Importar a planilha da Greenn: confere antes, entra nos números, não rep
   const contacts = (await f.admin.query(`select count(*)::int as n from contact_emails where email like '%@planilha.test'`)).rows[0]!.n;
   assert.equal(contacts, 0, 'não cria contato');
 });
+
+test('Compras por produto: contatos criados da planilha, ficha de compras e público "comprou X e não comprou Y"', async () => {
+  const head = '"Código da venda",Data,"Nome do cliente","Email do cliente","Método de pagamento","Valor Bruto",Telefone,"Nome do produto","Código do Produto","Status da venda","Data de pagamento","Data de reembolso"';
+  const d = (n: number) => { const [y, m, dd] = day(n).split('-'); return `${dd}/${m}/${y}`; };
+  const csv = [head,
+    `770001,"${d(2)} 09:00:00","Compra Só Principal",so.principal@compras.test,PIX,47,+5511955560001,"Principal",210565,paid,"${d(2)} 09:01:00",`,
+    `770002,"${d(2)} 10:00:00","Compra Com Bump",com.bump@compras.test,PIX,47,+5511955560002,"Principal",210565,paid,"${d(2)} 10:01:00",`,
+    `770003,"${d(2)} 10:00:00","Compra Com Bump",com.bump@compras.test,PIX,19,+5511955560002,"Bump Um",210817,paid,"${d(2)} 10:01:00",`,
+    `770004,"${d(3)} 10:00:00","Compra Reembolsada",reembolso@compras.test,PIX,47,+5511955560003,"Principal",210565,refunded,"${d(3)} 10:01:00","${d(2)} 08:00:00"`,
+  ].join('\n');
+  const dry = await admin.post('/api/v1/greenn-sales/import', { csv, dryRun: true });
+  assert.equal(dry.body.buyersWithoutContact, 3);
+  const run = await admin.post('/api/v1/greenn-sales/import', { csv, dryRun: false, createContacts: true });
+  assert.equal(run.status, 200, JSON.stringify(run.body));
+  assert.equal(run.body.contactsCreated, 3);
+  assert.equal((await admin.post('/api/v1/greenn-sales/import', { csv, dryRun: false, createContacts: true })).body.contactsCreated, 0, 'não cria duas vezes');
+  const runs = (await f.admin.query(`select count(*)::int as n from timeline_entries where kind = 'contact.created' and contact_id in (select contact_id from contact_emails where email like '%@compras.test')`)).rows[0]!.n;
+  assert.equal(runs, 0, 'contato criado pela planilha não dispara "contato novo"');
+
+  const products = (await admin.get('/api/v1/purchases/products')).body.items as { id: string; name: string }[];
+  assert.ok(products.some((p) => p.id === '210565') && products.some((p) => p.id === '210817'));
+  const idOf = async (email: string) => (await f.admin.query<{ id: string }>('select contact_id as id from contact_emails where email = $1', [email])).rows[0]!.id;
+  const bump = await idOf('com.bump@compras.test');
+  const mine = (await admin.get(`/api/v1/contacts/${bump}/purchases`)).body.items as { productId: string; refunded: boolean }[];
+  assert.deepEqual(mine.map((x) => x.productId).sort(), ['210565', '210817']);
+  const ref = (await admin.get(`/api/v1/contacts/${await idOf('reembolso@compras.test')}/purchases`)).body.items as { refunded: boolean }[];
+  assert.deepEqual(ref.map((x) => x.refunded), [true]);
+
+  // Público: comprou o principal e ainda não comprou o bump → só quem comprou só o principal (reembolsado não conta).
+  const prev = await admin.post('/api/v1/campaigns/preview', { channel: 'whatsapp', audience: { bought: ['210565'], notBought: ['210817'], contactIds: [await idOf('so.principal@compras.test'), bump, await idOf('reembolso@compras.test')] } });
+  assert.equal(prev.status, 200, JSON.stringify(prev.body));
+  assert.deepEqual(prev.body.sample, ['Compra Só Principal']);
+  const all = await admin.post('/api/v1/campaigns/preview', { channel: 'whatsapp', audience: { bought: ['210565', '210817'], boughtMode: 'all' } });
+  assert.deepEqual(all.body.sample, ['Compra Com Bump']);
+});

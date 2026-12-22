@@ -18,6 +18,7 @@ import { Confirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
 import { LoadError, Loading } from '@/components/ui/states';
 import { PageHeader } from '@/components/ui/misc';
+import { PurchaseRuleFields } from '@/components/crm/purchase-rule';
 
 type Trigger =
   | { type: 'contact.created' | 'lead.created' | 'deal.created' | 'deal.won' | 'deal.lost' | 'message.received' }
@@ -36,6 +37,7 @@ type Action =
   | { type: 'move_stage'; stageId: string }
   | { type: 'webhook'; url: string }
   | { type: 'wait'; minutes: number }
+  | { type: 'check_purchases'; bought: string[]; boughtMode: 'any' | 'all'; notBought: string[] }
   | {
     type: 'notify_team'; membershipIds: string[]; phones: string[]; emails: string[]; whatsappAccountId: string | null; emailAccountId: string | null;
     subject: string; text: string; fileIds: string[];
@@ -100,6 +102,7 @@ const ACTIONS: { type: Action['type']; label: string }[] = [
   { type: 'notify_team', label: 'Avisar a equipe (WhatsApp ou e-mail)' },
   { type: 'webhook', label: 'Avisar o n8n (webhook)' },
   { type: 'wait', label: 'Esperar' },
+  { type: 'check_purchases', label: 'Só continuar se… (compras do contato)' },
 ];
 const RUN_STATUS: Record<Run['status'], { label: string; tone: 'ok' | 'warn' | 'bad' | 'neutral' | 'info' }> = {
   pending: { label: 'Na fila', tone: 'neutral' }, waiting: { label: 'Esperando', tone: 'info' }, running: { label: 'Rodando', tone: 'info' },
@@ -156,6 +159,7 @@ function newAction(type: Action['type']): Action {
     case 'move_stage': return { type, stageId: '' };
     case 'webhook': return { type, url: '' };
     case 'wait': return { type, minutes: 60 };
+    case 'check_purchases': return { type, bought: [], boughtMode: 'any', notBought: [] };
     case 'notify_team': return {
       type, membershipIds: [], phones: [], emails: [], whatsappAccountId: null, emailAccountId: null,
       subject: 'Aviso: {{negocio}}', text: 'O negócio {{negocio}} ({{valor}}) de {{nome}} está em {{etapa}}.\nAbrir no CRM: {{link}}\nWhatsApp do contato: {{whatsapp_link}}', fileIds: [],
@@ -240,7 +244,7 @@ function Automations() {
                   <p className="flex flex-wrap items-center gap-2 font-medium">{r.name} {r.active ? <Badge tone="ok">Ligada</Badge> : <Badge>Desligada</Badge>}</p>
                   <p className="text-[13px] text-muted">
                     Quando: {label(TRIGGERS, r.trigger.type)}{r.trigger.type === 'deal.inactive' ? ` (${r.trigger.days} dias)` : ''}{r.trigger.type === 'birthday' ? ` às ${r.trigger.time}` : ''}{r.trigger.type === 'activity.before' ? ` (${waitText(r.trigger.minutes)} antes)` : ''}
-                    {' · '}Faz: {r.actions.map((a) => (a.type === 'wait' ? `esperar ${waitText(a.minutes)}` : label(ACTIONS, a.type).toLowerCase())).join(', depois ')}
+                    {' · '}Faz: {r.actions.map((a) => (a.type === 'wait' ? `esperar ${waitText(a.minutes)}` : a.type === 'check_purchases' ? `conferir compras` : label(ACTIONS, a.type).toLowerCase())).join(', depois ')}
                   </p>
                   <p className="text-[12px] text-muted">
                     {r.stats.total} execuções em 30 dias{r.stats.failed ? `, ${r.stats.failed} com falha` : ''}{r.stats.lastRunAt ? ` · última ${dateTime.format(new Date(r.stats.lastRunAt))}` : ''}
@@ -532,6 +536,13 @@ function ActionFields({ a, onChange, accounts, tags, stages }: {
       return <NotifyTeamFields a={a} onChange={onChange} accounts={accounts} />;
     case 'webhook':
       return <Field label="Endereço do webhook (n8n)" value={a.url} onChange={(e) => onChange({ ...a, url: e.target.value })} placeholder="https://n8n.suaempresa.com.br/webhook/..." hint="O CRM manda um POST com o evento, o contato e o negócio em JSON." />;
+    case 'check_purchases':
+      return (
+        <div className="flex flex-col gap-2">
+          <p className="text-[13px] text-muted">Confere as compras <b>na hora deste passo</b>. Se não bater, a automação para aqui (fica como &quot;Não se aplicou&quot;). Dica: ponha uma espera antes, para o order bump do mesmo pedido já ter chegado.</p>
+          <PurchaseRuleFields idPrefix={`acao-${a.type}`} value={a} onChange={(r) => onChange({ ...a, ...r })} />
+        </div>
+      );
     case 'wait':
       return (
         <div className="grid gap-3 sm:grid-cols-[140px_1fr]">

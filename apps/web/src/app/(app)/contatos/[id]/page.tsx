@@ -27,6 +27,7 @@ import { Field } from '@/components/ui/field';
 import { Select } from '@/components/ui/select';
 import { LoadError, Loading } from '@/components/ui/states';
 import { Avatar, Detail, PageHeader, TagChip } from '@/components/ui/misc';
+import { ContactPurchasesPanel } from '@/components/crm/purchase-rule';
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const LABEL: Record<string, string> = { work: 'trabalho', personal: 'pessoal', other: 'outro', mobile: 'celular', whatsapp: 'WhatsApp', home: 'casa' };
@@ -130,6 +131,7 @@ export default function ContactPage({ params }: { params: Promise<{ id: string }
                 target={{ phones: c.phones.map((p) => p.number), emails: c.emails.map((e) => e.email) }} />
             </div>
           </Panel>
+          <ContactPurchasesPanel contactId={c.id} />
           <ActivitiesPanel key={`a${version}`} filter={`contactId=${id}`} links={{ contact: { id: c.id, name: c.name }, organization: c.organization }} canEdit={can('tasks:manage') && !c.anonymizedAt} onChange={() => setTick((t) => t + 1)} />
           {deals.data ? (
             <Panel title={`Negócios (${deals.data.total})`}>

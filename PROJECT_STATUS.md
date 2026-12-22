@@ -12,6 +12,14 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Compras por produto: público "comprou X e não comprou Y" (22 dez 2026)
+
+- Ficha do contato: quadro "Compras" (produto, papel, valor, data, reembolsado).
+- Campanhas › Público: "Compras (Greenn)": comprou (algum/todos) e ainda não comprou (nenhum). Vale venda paga e não reembolsada, pelo contato, e-mail ou celular (inclui vendas importadas da planilha).
+- Automações: passo "Só continuar se… (compras do contato)", conferido na hora do passo (use uma espera antes para o order bump do pedido já ter chegado).
+- Importar planilha da Greenn: opção de criar como contatos os compradores que ainda não estão no CRM (sem disparar automação nem mensagem).
+- API: GET /api/v1/purchases/products, GET /api/v1/contacts/:id/purchases.
+
 ### Importar vendas antigas da Greenn (20 dez 2026)
 
 - Configurações › API e n8n › Greenn › "Importar vendas antigas": a planilha exportada da Greenn (.csv) entra nos números de vendas (Vendas, Funil, Painel do cliente). Confere antes (vendas novas, reembolsos, já existentes, linhas com problema) e só grava ao confirmar. Não cria contato, não dispara automação nem avisa a Meta; liga a contato que já existe (e-mail/celular). Venda já recebida pelo webhook (mesmo código e status) ou importada antes não entra de novo. POST /api/v1/greenn-sales/import.

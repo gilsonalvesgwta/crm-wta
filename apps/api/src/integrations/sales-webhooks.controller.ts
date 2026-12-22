@@ -46,8 +46,9 @@ export class SalesWebhooksController {
     const p = parse(z.object({
       csv: z.string().min(10, { message: 'Escolha a planilha.' }).max(15_000_000, { message: 'Planilha grande demais: exporte por partes.' }),
       dryRun: z.boolean().default(false),
+      createContacts: z.boolean().default(false),
     }), b ?? {});
-    return this.svc.importCsv(a, p.csv, p.dryRun);
+    return this.svc.importCsv(a, p.csv, p.dryRun, p.createContacts);
   }
 
   @Require('integrations:admin', 'tenant')
