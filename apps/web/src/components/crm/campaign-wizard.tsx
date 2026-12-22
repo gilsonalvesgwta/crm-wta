@@ -1,4 +1,5 @@
 'use client';
+import { PurchaseRuleFields } from './purchase-rule';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Check, Mail, MessageCircle, Phone, Send, CalendarClock, Save, Sparkles } from 'lucide-react';
@@ -402,6 +403,12 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
                 <Field label="Cadastrados de" type="date" value={d.audience.createdFrom ?? ''} onChange={(e) => setA({ createdFrom: e.target.value || null })} />
                 <Field label="até" type="date" value={d.audience.createdTo ?? ''} onChange={(e) => setA({ createdTo: e.target.value || null })} />
               </div>
+              <details className="sm:col-span-2 rounded-[8px] border border-line p-3" open={!!(d.audience.bought?.length || d.audience.notBought?.length)}>
+                <summary className="cursor-pointer text-sm font-semibold">Compras (Greenn): quem comprou e ainda não comprou</summary>
+                <p className="my-2 text-[12px] text-muted">Ex.: comprou o produto principal e ainda não comprou o order bump 2, para oferecer exatamente o que falta. Vale a compra paga e não reembolsada.</p>
+                <PurchaseRuleFields value={{ bought: d.audience.bought ?? [], boughtMode: d.audience.boughtMode ?? 'any', notBought: d.audience.notBought ?? [] }}
+                  onChange={(r) => setA({ bought: r.bought, boughtMode: r.boughtMode, notBought: r.notBought })} />
+              </details>
             </div>
             <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" checked={d.audience.consentOnly} onChange={(e) => setA({ consentOnly: e.target.checked })} className="size-[18px] accent-[var(--primary)]" />

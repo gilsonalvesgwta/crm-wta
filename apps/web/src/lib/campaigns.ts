@@ -9,6 +9,8 @@ export type Audience = {
   deals?: DealGroup[]; excludeDeals?: DealGroup[];
   pipelineId?: string | null; stageId?: string | null; sources: string[]; contactIds: string[];
   createdFrom?: string | null; createdTo?: string | null; consentOnly: boolean;
+  /** Compras da Greenn: comprou (algum/todos) e ainda não comprou (nenhum). */
+  bought?: string[]; boughtMode?: 'any' | 'all'; notBought?: string[];
 };
 
 export type CampaignStatus = 'draft' | 'scheduled' | 'sending' | 'paused' | 'done' | 'canceled';
@@ -133,7 +135,7 @@ export function greetingNow(d = new Date()): string {
 
 export const emptyAudience = (): Audience => ({
   tagIds: [], tagMode: 'any', excludeTagIds: [], excludeTagMode: 'any', ownerIds: [], teamIds: [], deals: [], excludeDeals: [], pipelineId: null, stageId: null, sources: [], contactIds: [],
-  createdFrom: null, createdTo: null, consentOnly: false,
+  createdFrom: null, createdTo: null, consentOnly: false, bought: [], boughtMode: 'any', notBought: [],
 });
 
 /** Relatório da campanha de voz. */
