@@ -26,10 +26,15 @@ export function NewVersionBanner() {
     return () => { alive = false; clearInterval(t); document.removeEventListener('visibilitychange', onFocus); };
   }, []);
   if (!server || server === MINE) return null;
+  // Já recarregou e o servidor continua em outra versão: a atualização ainda não terminou no
+  // servidor (ou voltou à versão anterior). Recarregar de novo não resolve; não insiste.
+  let reloaded = false;
+  try { reloaded = sessionStorage.getItem('crm.recarregou') === server; } catch { /* sem armazenamento */ }
+  if (reloaded) return null;
   return (
     <div role="status" className="flex flex-wrap items-center justify-center gap-3 bg-info-soft px-4 py-2 text-[13px] text-ink">
       <span>O CRM foi atualizado (versão {server}). Recarregue para usar a versão nova.</span>
-      <button type="button" onClick={() => window.location.reload()} className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-primary px-3 font-medium text-primary-fg">
+      <button type="button" onClick={() => { try { sessionStorage.setItem('crm.recarregou', server); } catch { /* sem armazenamento */ } window.location.reload(); }} className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-primary px-3 font-medium text-primary-fg">
         <RefreshCw size={14} aria-hidden />Recarregar
       </button>
     </div>
