@@ -500,4 +500,41 @@ describe('vendas na Greenn', () => {
     assert.equal((await sales.get(`/api/v1/sales-metrics?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)).status, 403);
     await admin.req('PUT', '/api/v1/greenn-sales', { active: false });
   });
+
+  test('compras do contato: produtos, ficha, público da campanha e "Só continuar se" na automação', async () => {
+    const id = async (email: string) => (await f.admin.query<{ id: string }>('select contact_id as id from contact_emails where email = $1', [email])).rows[0]!.id;
+    const ana = await id('ana@cliente.test'), bruno = await id('bruno@cliente.test'), caio = await id('caio@cliente.test');
+    const prods = (await admin.get('/api/v1/purchases/products')).body.items as { id: string; role: string | null; name: string }[];
+    assert.deepEqual(prods.map((x) => x.id).sort(), ['777', '888']);
+    assert.equal(prods.find((x) => x.id === '888')!.role, 'order_bump');
+    const mine = (await admin.get(`/api/v1/contacts/${ana}/purchases`)).body.items as { productId: string; refunded: boolean }[];
+    assert.deepEqual(mine.map((x) => x.productId).sort(), ['777', '888']);
+    const caioBuys = (await admin.get(`/api/v1/contacts/${caio}/purchases`)).body.items as { productId: string; refunded: boolean }[];
+    assert.ok(caioBuys.every((x) => x.refunded), 'compra contestada aparece como devolvida');
+
+    // Campanha: comprou o principal e ainda não comprou o order bump.
+    const pv = await admin.post('/api/v1/campaigns/preview', { channel: 'whatsapp', audience: { bought: ['777'], notBought: ['888'] } });
+    assert.equal(pv.status, 200, JSON.stringify(pv.body));
+    assert.ok(pv.body.sample.some((n: string) => n.startsWith('Bruno')), JSON.stringify(pv.body.sample));
+    assert.ok(!pv.body.sample.some((n: string) => n.startsWith('Ana') || n.startsWith('Caio')), JSON.stringify(pv.body.sample));
+    const both = await admin.post('/api/v1/campaigns/preview', { channel: 'whatsapp', audience: { bought: ['777', '888'], boughtMode: 'all' } });
+    assert.deepEqual(both.body.sample.filter((n: string) => /^(Ana|Bruno|Caio)/.test(n)).map((n: string) => n.split(' ')[0]), ['Ana']);
+
+    // Automação: confere as compras na hora e só segue para quem não comprou o bump.
+    assert.equal((await admin.post('/api/v1/automations', { name: 'x', trigger: { type: 'deal.created' }, actions: [{ type: 'check_purchases', bought: [], notBought: [] }, { type: 'add_tag', tagId: tagVip }] })).status, 422);
+    assert.equal((await admin.post('/api/v1/automations', { name: 'x', trigger: { type: 'deal.created' }, actions: [{ type: 'check_purchases', bought: ['777'], notBought: [] }] })).status, 422);
+    const tagOffer = (await f.admin.query<{ id: string }>("insert into tags (tenant_id, name) values ($1, 'Oferta bump') returning id", [f.tenantA])).rows[0]!.id;
+    const offer = await rule({ name: 'Oferta do bump', trigger: { type: 'deal.created' },
+      actions: [{ type: 'check_purchases', bought: ['777'], notBought: ['888'] }, { type: 'add_tag', tagId: tagOffer }] });
+    const pipe = pipelineId;
+    for (const [c, t] of [[ana, 'Ana'], [bruno, 'Bruno']] as const) {
+      assert.equal((await admin.post('/api/v1/deals', { pipelineId: pipe, title: `Oferta ${t}`, contactId: c })).status, 201);
+    }
+    await tick();
+    const runs = await runsOf(offer);
+    assert.deepEqual(runs.map((r) => r.status).sort(), ['done', 'skipped'], JSON.stringify(runs));
+    const has = async (c: string) => (await f.admin.query('select 1 from contact_tags where contact_id = $1 and tag_id = $2', [c, tagOffer])).rowCount;
+    assert.deepEqual([await has(bruno), await has(ana)], [1, 0]);
+    await admin.req('PATCH', `/api/v1/automations/${offer}`, { active: false });
+  });
 });

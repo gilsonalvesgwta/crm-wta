@@ -16,6 +16,7 @@ import { CustomFieldValues } from '@/components/crm/custom-fields';
 import { ActivitiesPanel, FilesPanel, NotesPanel, TimelinePanel } from '@/components/crm/record-panels';
 import { DealDialog } from '@/components/crm/deal-form';
 import { MessageThread } from '@/components/crm/message-thread';
+import { ContactPurchases } from '@/components/crm/purchase-rule';
 import { startConversation } from '@/components/crm/new-conversation';
 import { Panel } from '@/components/ui/panel';
 import { Button } from '@/components/ui/button';
@@ -130,6 +131,7 @@ export default function ContactPage({ params }: { params: Promise<{ id: string }
                 target={{ phones: c.phones.map((p) => p.number), emails: c.emails.map((e) => e.email) }} />
             </div>
           </Panel>
+          <ContactPurchases contactId={c.id} />
           <ActivitiesPanel key={`a${version}`} filter={`contactId=${id}`} links={{ contact: { id: c.id, name: c.name }, organization: c.organization }} canEdit={can('tasks:manage') && !c.anonymizedAt} onChange={() => setTick((t) => t + 1)} />
           {deals.data ? (
             <Panel title={`Negócios (${deals.data.total})`}>

@@ -1,4 +1,5 @@
 'use client';
+import { PurchaseRuleFields } from '@/components/crm/purchase-rule';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp, History, Paperclip, Pencil, Plus, Trash2, X, Zap } from 'lucide-react';
 import { ApiError, api, apiUpload } from '@/lib/api';
@@ -36,6 +37,7 @@ type Action =
   | { type: 'move_stage'; stageId: string }
   | { type: 'webhook'; url: string }
   | { type: 'wait'; minutes: number }
+  | { type: 'check_purchases'; bought: string[]; boughtMode: 'any' | 'all'; notBought: string[] }
   | {
     type: 'notify_team'; membershipIds: string[]; phones: string[]; emails: string[]; whatsappAccountId: string | null; emailAccountId: string | null;
     subject: string; text: string; fileIds: string[];
@@ -100,6 +102,7 @@ const ACTIONS: { type: Action['type']; label: string }[] = [
   { type: 'notify_team', label: 'Avisar a equipe (WhatsApp ou e-mail)' },
   { type: 'webhook', label: 'Avisar o n8n (webhook)' },
   { type: 'wait', label: 'Esperar' },
+  { type: 'check_purchases', label: 'Só continuar se (compras)' },
 ];
 const RUN_STATUS: Record<Run['status'], { label: string; tone: 'ok' | 'warn' | 'bad' | 'neutral' | 'info' }> = {
   pending: { label: 'Na fila', tone: 'neutral' }, waiting: { label: 'Esperando', tone: 'info' }, running: { label: 'Rodando', tone: 'info' },
@@ -156,6 +159,7 @@ function newAction(type: Action['type']): Action {
     case 'move_stage': return { type, stageId: '' };
     case 'webhook': return { type, url: '' };
     case 'wait': return { type, minutes: 60 };
+    case 'check_purchases': return { type, bought: [], boughtMode: 'any', notBought: [] };
     case 'notify_team': return {
       type, membershipIds: [], phones: [], emails: [], whatsappAccountId: null, emailAccountId: null,
       subject: 'Aviso: {{negocio}}', text: 'O negócio {{negocio}} ({{valor}}) de {{nome}} está em {{etapa}}.\nAbrir no CRM: {{link}}\nWhatsApp do contato: {{whatsapp_link}}', fileIds: [],
@@ -532,6 +536,13 @@ function ActionFields({ a, onChange, accounts, tags, stages }: {
       return <NotifyTeamFields a={a} onChange={onChange} accounts={accounts} />;
     case 'webhook':
       return <Field label="Endereço do webhook (n8n)" value={a.url} onChange={(e) => onChange({ ...a, url: e.target.value })} placeholder="https://n8n.suaempresa.com.br/webhook/..." hint="O CRM manda um POST com o evento, o contato e o negócio em JSON." />;
+    case 'check_purchases':
+      return (
+        <div className="flex flex-col gap-2">
+          <p className="text-[13px] text-muted">Confere as compras na hora deste passo. Se a pessoa não estiver no público, a automação para aqui (nada é enviado). Use depois de um "Esperar" para o order bump do mesmo pedido já ter chegado.</p>
+          <PurchaseRuleFields value={a} onChange={(r) => onChange({ ...a, ...r })} />
+        </div>
+      );
     case 'wait':
       return (
         <div className="grid gap-3 sm:grid-cols-[140px_1fr]">

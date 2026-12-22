@@ -144,6 +144,7 @@ export function GreennSalesPanel() {
 type ImportSummary = {
   lines: number; errors: { line: number; message: string }[]; errorCount: number; newEvents: number; skipped: number;
   newPaid: number; newPaidCents: number; newRefunds: number; from: string | null; to: string | null; linked: number; imported: number; dryRun: boolean;
+  buyersWithoutContact: number; contactsCreated: number;
 };
 const br = (s: string | null) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '—');
 
@@ -155,6 +156,7 @@ function GreennImport({ onDone }: { onDone: () => void }) {
   const [done, setDone] = useState<ImportSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [create, setCreate] = useState(false);
 
   async function pick(f: File | undefined) {
     setCheck(null); setDone(null); setErr(null);
@@ -169,14 +171,14 @@ function GreennImport({ onDone }: { onDone: () => void }) {
   async function run() {
     if (!csv) return;
     setBusy(true); setErr(null);
-    try { setDone(await api<ImportSummary>('POST', '/api/v1/greenn-sales/import', { csv, dryRun: false })); setCheck(null); onDone(); }
+    try { setDone(await api<ImportSummary>('POST', '/api/v1/greenn-sales/import', { csv, dryRun: false, createContacts: create })); setCheck(null); onDone(); }
     catch (e) { setErr(e instanceof ApiError ? e.title : 'Não foi possível importar.'); }
     finally { setBusy(false); }
   }
 
   return (
     <Panel title="Importar vendas antigas (planilha da Greenn)"
-      description="Para os números de vendas valerem desde antes da integração. Na Greenn: Vendas › Exportar (.csv). Entra só nos números: não cria contato, não manda mensagem, não dispara automação nem avisa a Meta. Venda que já chegou pelo webhook não entra de novo.">
+      description="Para os números de vendas valerem desde antes da integração. Na Greenn: Vendas › Exportar (.csv). Entra nos números de vendas e nas compras de cada contato. Não manda mensagem, não dispara automação nem avisa a Meta; criar contatos dos compradores é opcional. Venda que já chegou pelo webhook não entra de novo.">
       <div className="flex flex-col gap-3">
         <label className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-[6px] border border-line-strong px-3.5 py-2 text-sm font-medium hover:bg-surface-2">
           <FileUp size={16} aria-hidden />{file ? `Trocar planilha (${file})` : 'Escolher planilha .csv'}
@@ -191,14 +193,26 @@ function GreennImport({ onDone }: { onDone: () => void }) {
               <li><b>{check.newPaid}</b> vendas pagas novas ({money(check.newPaidCents)})</li>
               <li><b>{check.newRefunds}</b> reembolsos novos</li>
               <li><b>{check.skipped}</b> já estavam no CRM (não entram de novo)</li>
+              {check.buyersWithoutContact ? <li><b>{check.buyersWithoutContact}</b> compradores ainda não são contatos do CRM</li> : null}
               {check.errorCount ? <li className="text-bad"><b>{check.errorCount}</b> linhas com problema: {check.errors.slice(0, 3).map((x) => `linha ${x.line}: ${x.message}`).join(' · ')}</li> : null}
             </ul>
+            {check.buyersWithoutContact ? (
+              <label className="mt-3 flex min-h-11 items-start gap-2 text-[13px]">
+                <input type="checkbox" className="mt-0.5 size-[18px] shrink-0 accent-[var(--primary)]" checked={create} onChange={(e) => setCreate(e.target.checked)} />
+                <span>
+                  <b>Criar os {check.buyersWithoutContact} compradores como contatos</b> (nome, e-mail e celular), para usar em campanhas de oferta.
+                  Não dispara nenhuma automação nem mensagem.
+                </span>
+              </label>
+            ) : null}
             <div className="mt-3">
-              <Button onClick={() => void run()} loading={busy} disabled={!check.newEvents}>{check.newEvents ? `Importar ${check.newEvents} registros` : 'Nada novo para importar'}</Button>
+              <Button onClick={() => void run()} loading={busy} disabled={!check.newEvents && !(create && check.buyersWithoutContact)}>
+                {check.newEvents ? `Importar ${check.newEvents} registros` : create && check.buyersWithoutContact ? 'Criar os contatos' : 'Nada novo para importar'}
+              </Button>
             </div>
           </div>
         ) : null}
-        {done ? <Alert tone="success">Pronto! {done.imported} registros importados ({done.linked} ligados a contatos que já existiam). Os painéis de Vendas e do cliente já mostram esses números.</Alert> : null}
+        {done ? <Alert tone="success">Pronto! {done.imported} registros importados{done.contactsCreated ? `, ${done.contactsCreated} contatos criados` : ''} ({done.linked} vendas ligadas a contatos). Os painéis de Vendas e do cliente já mostram esses números.</Alert> : null}
       </div>
     </Panel>
   );

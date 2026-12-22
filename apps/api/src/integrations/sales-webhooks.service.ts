@@ -142,10 +142,10 @@ export class SalesWebhooksService {
    * já existe (e-mail ou celular). Venda que já chegou pelo webhook não entra de novo.
    * "dryRun": só confere a planilha e mostra o que vai entrar.
    */
-  async importCsv(actor: Actor, csv: string, dryRun: boolean) {
+  async importCsv(actor: Actor, csv: string, dryRun: boolean, createContacts = false) {
     const read = readGreennCsv(csv);
     return this.db.app(tenantCtx(actor), async (q) => {
-      const hook = (await q.query<{ id: string }>(`select id from sales_webhooks where provider = 'greenn'`)).rows[0];
+      const hook = (await q.query<{ id: string; owner: string | null }>(`select id, owner_membership_id as owner from sales_webhooks where provider = 'greenn'`)).rows[0];
       if (!hook) throw Problem.badRequest('Ligue a integração com a Greenn antes de importar (Configurações › API e n8n › Greenn).');
       const tz = (await q.query<{ z: string }>('select timezone as z from tenants where id = app.tenant_id()')).rows[0]?.z ?? 'America/Sao_Paulo';
       // O que já está no CRM (pelo webhook ou por uma importação anterior).
@@ -162,9 +162,8 @@ export class SalesWebhooksService {
         newRefunds: todo.filter((e) => e.status === 'refunded' || e.status === 'chargedback').length,
         from: read.events.reduce<string | null>((m, e) => (!m || e.at < m ? e.at : m), null),
         to: read.events.reduce<string | null>((m, e) => (!m || e.at > m ? e.at : m), null),
-        linked: 0, imported: 0, dryRun,
+        linked: 0, imported: 0, dryRun, buyersWithoutContact: 0, contactsCreated: 0,
       };
-      if (dryRun) return summary;
       const contactOf = new Map<string, string | null>();
       const findContact = async (email: string | null, rawPhone: string | null) => {
         const key = `${email ?? ''}|${rawPhone ?? ''}`;
@@ -176,6 +175,36 @@ export class SalesWebhooksService {
         contactOf.set(key, id);
         return id;
       };
+      // Compradores (venda paga) que ainda não são contatos do CRM.
+      const buyers = new Map<string, { name: string | null; email: string | null; phone: string | null }>();
+      for (const e of read.events) {
+        if (e.status !== 'paid' || (!e.email && !e.phone)) continue;
+        const k = e.email ?? e.phone!;
+        if (!buyers.has(k)) buyers.set(k, { name: e.name, email: e.email, phone: e.phone });
+      }
+      const missing: { name: string | null; email: string | null; phone: string | null }[] = [];
+      for (const b of buyers.values()) if (!(await findContact(b.email, b.phone))) missing.push(b);
+      summary.buyersWithoutContact = missing.length;
+      if (dryRun) return summary;
+      // Opcional: cria os compradores como contatos, sem disparar nada (não é "contato criado" para as automações).
+      if (createContacts) {
+        for (const b of missing) {
+          const phone = b.phone ? normalizePhone(b.phone) : null;
+          if (await findContact(b.email, b.phone)) continue;
+          const parts = (b.name ?? '').trim().split(/\s+/).filter(Boolean);
+          const first = (parts[0] ?? b.email?.split('@')[0] ?? phone ?? 'Comprador').slice(0, 100);
+          const last = parts.slice(1).join(' ').slice(0, 100) || null;
+          const id = (await q.query<{ id: string }>('insert into contacts (tenant_id, first_name, last_name, owner_membership_id) values (app.tenant_id(), $1, $2, $3) returning id',
+            [first, last, hook.owner])).rows[0]!.id;
+          if (b.email) await q.query('insert into contact_emails (tenant_id, contact_id, email, is_primary) values (app.tenant_id(), $1, $2, true) on conflict do nothing', [id, b.email]);
+          if (phone) await q.query(`insert into contact_phones (tenant_id, contact_id, e164, label, is_primary) values (app.tenant_id(), $1, $2, 'mobile', true) on conflict do nothing`, [id, phone]);
+          await q.query(`insert into attribution_touches (tenant_id, contact_id, recorded_via, source, medium) values (app.tenant_id(), $1, 'import', 'greenn', 'planilha de vendas')`, [id]);
+          await q.query(`insert into timeline_entries (tenant_id, kind, actor_membership_id, contact_id, data) values (app.tenant_id(), 'contact.updated', $1, $2, $3)`,
+            [actor.membershipId, id, JSON.stringify({ via: 'greenn_import', note: 'Criado pela importação das vendas da Greenn.' })]);
+          contactOf.set(`${b.email ?? ''}|${b.phone ?? ''}`, id);
+          summary.contactsCreated++;
+        }
+      }
       for (const e of todo) {
         const contactId = await findContact(e.email, e.phone);
         const phone = e.phone ? normalizePhone(e.phone) : null;
@@ -189,7 +218,7 @@ export class SalesWebhooksService {
         summary.imported += r.rowCount ?? 0;
         if (contactId && r.rowCount) summary.linked++;
       }
-      await audit(q, actor, 'sales_webhook.import', 'sales_webhook', hook.id, { lines: summary.lines, imported: summary.imported, skipped: summary.skipped });
+      await audit(q, actor, 'sales_webhook.import', 'sales_webhook', hook.id, { lines: summary.lines, imported: summary.imported, skipped: summary.skipped, contactsCreated: summary.contactsCreated });
       return summary;
     });
   }

@@ -514,4 +514,15 @@ test('Importar a planilha da Greenn: confere antes, entra nos números, não rep
   assert.deepEqual([again.body.imported, again.body.newEvents], [0, 0], 'a mesma planilha duas vezes não duplica');
   const contacts = (await f.admin.query(`select count(*)::int as n from contact_emails where email like '%@planilha.test'`)).rows[0]!.n;
   assert.equal(contacts, 0, 'não cria contato');
+
+  // Opcional: criar os compradores como contatos (sem "contato criado" para as automações).
+  const dry2 = await admin.post('/api/v1/greenn-sales/import', { csv, dryRun: true });
+  assert.ok(dry2.body.buyersWithoutContact >= 2);
+  const mk = await admin.post('/api/v1/greenn-sales/import', { csv, dryRun: false, createContacts: true });
+  assert.equal(mk.body.contactsCreated, dry2.body.buyersWithoutContact);
+  const um = (await f.admin.query<{ id: string }>(`select contact_id as id from contact_emails where email = 'um@planilha.test'`)).rows[0]!.id;
+  assert.equal((await f.admin.query(`select 1 from timeline_entries where contact_id = $1 and kind = 'contact.created'`, [um])).rowCount, 0, 'não dispara automação de contato novo');
+  const buys = (await admin.get(`/api/v1/contacts/${um}/purchases`)).body.items as { productId: string }[];
+  assert.deepEqual(buys.map((x) => x.productId).sort(), ['777', '888'], 'as compras da planilha aparecem no contato');
+  assert.equal((await admin.post('/api/v1/greenn-sales/import', { csv, dryRun: true })).body.buyersWithoutContact, 0);
 });

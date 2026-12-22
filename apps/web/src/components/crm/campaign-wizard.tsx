@@ -1,4 +1,5 @@
 'use client';
+import { PurchaseRuleFields } from './purchase-rule';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Check, Mail, MessageCircle, Phone, Send, CalendarClock, Save, Sparkles } from 'lucide-react';
@@ -396,6 +397,12 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
                   hint="Tira do público quem está nestes funis/etapas. Ex.: todo o funil X menos a etapa Y; ou etiqueta Z menos quem está na etapa Q."
                   onChange={(v) => setA({ excludeDeals: v })} />
               </div>
+              <details className="sm:col-span-2 rounded-[10px] border border-line p-3" open={!!(d.audience.bought?.length || d.audience.notBought?.length)}>
+                <summary className="cursor-pointer text-sm font-semibold">Compras (Greenn): quem comprou / ainda não comprou</summary>
+                <p className="mt-1 mb-2 text-[12px] text-muted">Ex.: comprou "Louvor Fácil" e ainda não comprou o order bump → oferta do order bump. Vale venda paga e não reembolsada (inclusive as importadas pela planilha).</p>
+                <PurchaseRuleFields value={{ bought: d.audience.bought ?? [], boughtMode: d.audience.boughtMode ?? 'any', notBought: d.audience.notBought ?? [] }}
+                  onChange={(r) => setA({ bought: r.bought, boughtMode: r.boughtMode, notBought: r.notBought })} />
+              </details>
               <Field label="Origem (separe por vírgula)" value={d.audience.sources.join(', ')} placeholder="google, instagram, indicação"
                 onChange={(e) => setA({ sources: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
               <div className="grid grid-cols-2 gap-2">
