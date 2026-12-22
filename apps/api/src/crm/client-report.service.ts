@@ -188,10 +188,18 @@ export class ClientReportService {
         orders: k.orders, mainOrders: k.mainOrders, bumpRate: k.bumpRate, upsellRate: k.upsellRate, refundRate: k.refundRate, refundedCents: k.refundedCents,
         bumps, payments: sales.payments.map((p) => ({ label: p.label, paid: p.paid, grossCents: p.grossCents })),
       },
-      campaigns: funnel.rows.slice(0, 15).map((r) => ({
-        name: r.name, spendCents: r.spendCents, clicks: r.clicks, landingPageViews: r.landingPageViews, sales: r.sales, bumps: r.bumps, revenueCents: r.revenueCents,
-        roas: r.spendCents ? r.revenueCents / r.spendCents : null, cpaCents: r.sales ? Math.round(r.spendCents / r.sales) : null,
-      })),
+      // Todas as campanhas + a linha "sem anúncio identificado": a soma bate com o total de vendas do período.
+      campaigns: {
+        rows: funnel.rows.map((r) => ({
+          name: r.name, spendCents: r.spendCents, clicks: r.clicks, landingPageViews: r.landingPageViews, sales: r.sales, bumps: r.bumps, revenueCents: r.revenueCents,
+          metaPurchases: r.metaPurchases, metaPurchaseCents: r.metaPurchaseCents,
+          roas: r.spendCents ? r.revenueCents / r.spendCents : null, cpaCents: r.sales ? Math.round(r.spendCents / r.sales) : null,
+        })),
+        unattributed: { sales: funnel.unattributed.sales, bumps: funnel.unattributed.bumps, revenueCents: funnel.unattributed.revenueCents },
+        totals: { sales: funnel.totals.sales + funnel.unattributed.sales, bumps: funnel.totals.bumps + funnel.unattributed.bumps,
+          revenueCents: funnel.totals.revenueCents + funnel.unattributed.revenueCents, spendCents: funnel.totals.spendCents, clicks: funnel.totals.clicks,
+          metaPurchases: funnel.totals.metaPurchases, metaPurchaseCents: funnel.totals.metaPurchaseCents },
+      },
     };
     const shown = Object.fromEntries(REPORT_BLOCKS.map((b) => [b, onlyOn && !s.blocks[b] ? null : parts[b]])) as { [K in ReportBlock]: (typeof parts)[K] | null };
     return {

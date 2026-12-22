@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ChevronRight, Columns3, Info, MessageCircle, MousePointerClick } from 'lucide-react';
+import { ChevronRight, Columns3, MessageCircle, MousePointerClick } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { money } from '@/lib/crm';
 import { MetaRefresh } from './ad-spend';
 import { RANGES, iso, rangeOf } from './infoproduct-dashboard';
 import { Panel } from '@/components/ui/panel';
+import { Button } from '@/components/ui/button';
 import { Empty, LoadError, Loading } from '@/components/ui/states';
 
 type Level = 'campaign' | 'adset' | 'ad';
@@ -48,7 +49,7 @@ const METRICS: Metric[] = [
   M('addToCart', 'Adições ao carrinho', 'Meta', 'Pixel: adicionou ao carrinho.', (r) => r.addToCart),
   M('checkouts', 'Checkouts iniciados', 'Meta', 'Pixel: abriu o checkout.', (r) => r.checkouts),
   M('addPaymentInfo', 'Pagamento informado', 'Meta', 'Pixel: preencheu os dados de pagamento.', (r) => r.addPaymentInfo),
-  M('metaPurchases', 'Compras (Meta)', 'Meta', 'Compras que a própria Meta contou (pixel/API). Pode diferir das vendas reais.', (r) => r.metaPurchases),
+  M('metaPurchases', 'Compras (Meta)', 'Meta', 'Compras que o pixel da Meta atribuiu ao anúncio (o número do Gerenciador de Anúncios). Conta também quem viu o anúncio e comprou depois.', (r) => r.metaPurchases),
   M('conversations', 'Conversas iniciadas', 'Meta', 'Pessoas que começaram uma conversa no WhatsApp/Direct pelo anúncio.', (r) => r.conversations),
   M('costConversation', 'Custo por conversa', 'Meta', 'Investimento ÷ conversas iniciadas.', (r) => div(r.spendCents, r.conversations), brl),
   M('videoViews', 'Visualizações de vídeo', 'Meta', 'Vídeo assistido (3 segundos ou mais).', (r) => r.videoViews),
@@ -65,8 +66,14 @@ const METRICS: Metric[] = [
   M('profit', 'Lucro sobre anúncio', 'Resultado', 'Faturamento − reembolsos − investimento.', (r) => (r.spendCents || r.revenueCents ? r.revenueCents - r.refundedCents - r.spendCents : null), brl),
   M('conv', 'Conversão do clique', 'Resultado', 'Vendas ÷ cliques no link.', (r) => div(r.sales, r.clicks), pct),
 ];
-const DEFAULT_COLS = ['spend', 'clicks', 'ctr', 'lpv', 'checkouts', 'conversations', 'sales', 'bumps', 'revenue', 'cpa', 'roas'];
-const COLS_KEY = 'crm.funil.colunas';
+const DEFAULT_COLS = ['spend', 'clicks', 'ctr', 'lpv', 'checkouts', 'conversations', 'sales', 'bumps', 'revenue', 'cpa', 'roas', 'metaPurchases'];
+const COLS_KEY = 'crm.funil.colunas.v2';
+/** Colunas que existem para venda sem anúncio (só números de venda). */
+const CRM_ONLY = new Set(['sales', 'bumps', 'upsells', 'revenue', 'refunded']);
+const ZERO: Sums = {
+  spendCents: 0, impressions: 0, clicks: 0, landingPageViews: 0, leads: 0, addToCart: 0, checkouts: 0, addPaymentInfo: 0, metaPurchases: 0, metaPurchaseCents: 0,
+  conversations: 0, videoViews: 0, crmLeads: 0, sales: 0, bumps: 0, upsells: 0, revenueCents: 0, refundedCents: 0,
+};
 
 const OBJECTIVE: Record<string, string> = {
   OUTCOME_SALES: 'Vendas', OUTCOME_LEADS: 'Cadastros', OUTCOME_ENGAGEMENT: 'Engajamento', OUTCOME_TRAFFIC: 'Tráfego', OUTCOME_AWARENESS: 'Reconhecimento',
@@ -187,6 +194,8 @@ export function FunnelDashboard() {
               <Tile label="Compras que a Meta contou" value={int(f.totals.metaPurchases)} hint="Para comparar com as vendas reais do CRM." />
             </section>
 
+            {!campaignId && !adsetId && !adId ? <Tracking f={f} /> : null}
+
             <Panel title={LEVEL_NAME[f.level]} actions={
               <button type="button" onClick={() => setPicker((v) => !v)} aria-expanded={picker}
                 className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-line-strong px-3 text-[13px] font-medium hover:bg-surface-2">
@@ -227,22 +236,25 @@ export function FunnelDashboard() {
                   </tbody>
                   <tfoot>
                     <tr className="font-semibold">
-                      <td className="sticky left-0 bg-surface py-2 pr-3">Total</td>
+                      <td className="sticky left-0 bg-surface py-2 pr-3">Total das campanhas</td>
                       {shown.map((m) => <td key={m.key} className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{m.fmt(m.value(f.totals))}</td>)}
                     </tr>
+                    {!campaignId && !adsetId && !adId && (f.unattributed.sales || f.unattributed.bumps) ? (
+                      <>
+                        <tr className="text-muted">
+                          <td className="sticky left-0 bg-surface py-2 pr-3 italic">Vendas sem anúncio identificado</td>
+                          {shown.map((m) => <td key={m.key} className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{CRM_ONLY.has(m.key) ? m.fmt(m.value({ ...ZERO, ...f.unattributed })) : ''}</td>)}
+                        </tr>
+                        <tr className="border-t border-line font-semibold">
+                          <td className="sticky left-0 bg-surface py-2 pr-3">Total geral (igual ao painel Vendas)</td>
+                          {shown.map((m) => <td key={m.key} className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{CRM_ONLY.has(m.key) ? m.fmt(m.value({ ...f.totals, sales: f.totals.sales + f.unattributed.sales, bumps: f.totals.bumps + f.unattributed.bumps, upsells: f.totals.upsells + f.unattributed.upsells, revenueCents: f.totals.revenueCents + f.unattributed.revenueCents, refundedCents: f.totals.refundedCents + f.unattributed.refundedCents })) : ''}</td>)}
+                        </tr>
+                      </>
+                    ) : null}
                   </tfoot>
                 </table>
               </div>
-              {f.unattributed.sales || f.unattributed.bumps ? (
-                <p className="mt-3 flex items-start gap-1.5 text-[13px] text-muted">
-                  <Info size={15} aria-hidden className="mt-0.5 shrink-0" />
-                  <span>
-                    {int(f.unattributed.sales)} venda(s) e {int(f.unattributed.bumps)} order bump(s) ({brl(f.unattributed.revenueCents)}) sem anúncio identificado
-                    {' '}({int(f.unattributed.byOrigin.page)} pela página, {int(f.unattributed.byOrigin.whatsapp)} por WhatsApp). Para ligar as vendas da página, use nos anúncios os parâmetros de URL
-                    {' '}<code className="rounded bg-surface-2 px-1">utm_campaign={'{{campaign.name}}'}|{'{{campaign.id}}'}&amp;utm_medium={'{{adset.name}}'}|{'{{adset.id}}'}&amp;utm_content={'{{ad.name}}'}|{'{{ad.id}}'}</code>.
-                  </span>
-                </p>
-              ) : null}
+
             </Panel>
           </>
         )}
@@ -304,5 +316,59 @@ function Picker({ cols, onChange }: { cols: string[]; onChange: (c: string[]) =>
       </div>
       <button type="button" onClick={() => onChange(DEFAULT_COLS)} className="mt-2 text-[13px] text-accent hover:underline">Voltar ao padrão</button>
     </div>
+  );
+}
+
+const URL_PARAMS = 'utm_source=meta&utm_campaign={{campaign.name}}|{{campaign.id}}&utm_medium={{adset.name}}|{{adset.id}}&utm_content={{ad.name}}|{{ad.id}}';
+const LP_SCRIPT = `<script>
+(function(){var q=new URLSearchParams(location.search);if(!q.has('utm_content'))return;
+function go(){document.querySelectorAll('a[href*="greenn.com.br"]').forEach(function(a){try{var u=new URL(a.href);
+q.forEach(function(v,k){if(/^utm_/.test(k)&&!u.searchParams.has(k))u.searchParams.set(k,v)});a.href=u.toString()}catch(e){}})}
+go();document.addEventListener('DOMContentLoaded',go);setTimeout(go,1500);})();
+</script>`;
+
+/** Qualidade do rastreamento: quantas vendas têm o anúncio identificado e como chegar perto de 100%. */
+function Tracking({ f }: { f: Funnel }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const total = f.totals.sales + f.unattributed.sales;
+  if (!total) return null;
+  const known = f.totals.sales;
+  const share = known / total;
+  const good = share >= 0.9;
+  const copy = async (k: string, v: string) => { try { await navigator.clipboard.writeText(v); setCopied(k); } catch { setCopied(null); } };
+  return (
+    <section aria-label="Rastreamento das vendas" className={`rounded-[12px] border p-4 ${good ? 'border-line bg-surface' : 'border-warn/50 bg-warn/10'}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-sm font-semibold">Rastreamento das vendas: {int(known)} de {int(total)} vendas com anúncio identificado ({pct(share)})</h3>
+        <p className="text-[12px] text-muted">{int(f.unattributed.byOrigin.page)} sem origem pela página · {int(f.unattributed.byOrigin.whatsapp)} por WhatsApp</p>
+      </div>
+      {good ? (
+        <p className="mt-1 text-[13px] text-muted">Ótimo: as vendas da tabela são confiáveis para escolher o criativo campeão.</p>
+      ) : (
+        <div className="mt-2 flex flex-col gap-2 text-[13px]">
+          <p>
+            A coluna <b>Vendas</b> só conta a venda quando o CRM sabe de qual anúncio ela veio. Enquanto isso não chegar perto de 100%, use a coluna
+            {' '}<b>Compras (Meta)</b> (o número do Gerenciador) para comparar criativos. Para o CRM ligar cada venda ao anúncio:
+          </p>
+          <ol className="list-decimal space-y-2 pl-5">
+            <li>
+              No Gerenciador de Anúncios, em cada anúncio de site: <b>Rastreamento › Parâmetros de URL</b>, cole:
+              <span className="mt-1 flex flex-wrap items-center gap-2">
+                <code className="break-all rounded bg-surface-2 px-1.5 py-1 text-[12px]">{URL_PARAMS}</code>
+                <Button variant="secondary" onClick={() => void copy('url', URL_PARAMS)}>{copied === 'url' ? 'Copiado' : 'Copiar'}</Button>
+              </span>
+            </li>
+            <li>
+              Na página de vendas, o botão de comprar precisa levar esses parâmetros para o checkout da Greenn. Cole este código no fim da página (antes de &lt;/body&gt;):
+              <span className="mt-1 flex flex-wrap items-start gap-2">
+                <code className="max-w-full whitespace-pre-wrap break-all rounded bg-surface-2 px-1.5 py-1 text-[11px]">{LP_SCRIPT}</code>
+                <Button variant="secondary" onClick={() => void copy('lp', LP_SCRIPT)}>{copied === 'lp' ? 'Copiado' : 'Copiar código'}</Button>
+              </span>
+            </li>
+            <li>Faça uma compra de teste pelo anúncio: em Configurações › Greenn, o aviso da venda deve vir com a campanha. Vendas antigas não mudam; as próximas já entram certas.</li>
+          </ol>
+        </div>
+      )}
+    </section>
   );
 }

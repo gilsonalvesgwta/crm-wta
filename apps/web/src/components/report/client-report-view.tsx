@@ -24,7 +24,11 @@ export type ClientReport = {
     bumps: { name: string; sales: number; grossCents: number; rate: number | null }[];
     payments: { label: string; paid: number; grossCents: number }[];
   } | null;
-  campaigns: { name: string; spendCents: number; clicks: number; landingPageViews: number; sales: number; bumps: number; revenueCents: number; roas: number | null; cpaCents: number | null }[] | null;
+  campaigns: {
+    rows: { name: string; spendCents: number; clicks: number; landingPageViews: number; sales: number; bumps: number; revenueCents: number; metaPurchases: number; metaPurchaseCents: number; roas: number | null; cpaCents: number | null }[];
+    unattributed: { sales: number; bumps: number; revenueCents: number };
+    totals: { sales: number; bumps: number; revenueCents: number; spendCents: number; clicks: number; metaPurchases: number; metaPurchaseCents: number };
+  } | null;
 };
 
 /** Cores do painel: superfície escura própria (fica igual no CRM e no link). Paleta validada para daltonismo nessa superfície. */
@@ -335,42 +339,58 @@ function Offers({ o }: { o: NonNullable<ClientReport['offers']> }) {
   );
 }
 
-function Campaigns({ rows }: { rows: NonNullable<ClientReport['campaigns']> }) {
-  if (!rows.length) return null;
+function Campaigns({ c }: { c: NonNullable<ClientReport['campaigns']> }) {
+  if (!c.rows.length && !c.unattributed.sales) return null;
+  const t = c.totals;
+  const share = t.sales ? (t.sales - c.unattributed.sales) / t.sales : null;
+  const head = ['Campanha', 'Investimento', 'Cliques', 'Vendas', 'Faturamento', 'ROAS', 'Custo por venda', 'Compras (Meta)'];
+  const cells = (r: { spendCents: number | null; clicks: number | null; sales: number; bumps: number; revenueCents: number; metaPurchases: number | null }) => [
+    r.spendCents === null ? '—' : brl(r.spendCents), r.clicks === null ? '—' : int(r.clicks), `${int(r.sales)}${r.bumps ? ` + ${int(r.bumps)} bump` : ''}`, brl(r.revenueCents),
+    r.spendCents ? x2(r.revenueCents / r.spendCents) : '—', r.spendCents && r.sales ? brl(Math.round(r.spendCents / r.sales)) : '—', r.metaPurchases === null ? '—' : int(r.metaPurchases),
+  ];
+  const lines: { key: string; name: string; muted?: boolean; total?: boolean; v: string[] }[] = [
+    ...c.rows.map((r, i) => ({ key: `r${i}`, name: r.name, v: cells(r) })),
+    ...(c.unattributed.sales || c.unattributed.bumps ? [{ key: 'none', name: 'Sem anúncio identificado', muted: true, v: cells({ spendCents: null, clicks: null, sales: c.unattributed.sales, bumps: c.unattributed.bumps, revenueCents: c.unattributed.revenueCents, metaPurchases: null }) }] : []),
+    { key: 'total', name: 'Total', total: true, v: cells({ spendCents: t.spendCents, clicks: t.clicks, sales: t.sales, bumps: t.bumps, revenueCents: t.revenueCents, metaPurchases: t.metaPurchases }) },
+  ];
   return (
-    <Section title="Campanhas" icon={<Percent size={15} />}>
+    <Section title="Campanhas" icon={<Percent size={15} />}
+      note={share === null ? undefined : `${pct(share, 0)} das vendas com anúncio identificado`}>
       <Card className="overflow-hidden">
         <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="Tabela de campanhas">
           <table className="w-full text-[13px]">
             <thead>
               <tr className="border-b border-[var(--r-line)] text-left text-[11px] uppercase tracking-[0.04em] text-[var(--r-muted)]">
-                {['Campanha', 'Investimento', 'Cliques', 'Vendas', 'Faturamento', 'ROAS', 'Custo por venda'].map((h, i) => <th key={h} className={`px-4 py-3 font-medium ${i ? 'text-right' : ''}`}>{h}</th>)}
+                {head.map((h, i) => <th key={h} className={`px-4 py-3 font-medium ${i ? 'text-right' : ''}`}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.name} className="border-b border-[var(--r-line)]/60 last:border-0">
-                  <td className="max-w-[320px] truncate px-4 py-3 font-medium text-[var(--r-ink)]">{r.name}</td>
-                  {[brl(r.spendCents), int(r.clicks), `${int(r.sales)}${r.bumps ? ` + ${int(r.bumps)} bump` : ''}`, brl(r.revenueCents), x2(r.roas), brl(r.cpaCents)].map((v, i) => (
-                    <td key={i} className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-[var(--r-ink)]">{v}</td>
-                  ))}
+              {lines.map((l) => (
+                <tr key={l.key} className={`border-b border-[var(--r-line)]/60 last:border-0 ${l.total ? 'bg-[var(--r-card2)] font-semibold' : ''}`}>
+                  <td className={`max-w-[320px] truncate px-4 py-3 ${l.muted ? 'italic text-[var(--r-muted)]' : 'font-medium text-[var(--r-ink)]'}`}>{l.name}</td>
+                  {l.v.map((v, i) => <td key={i} className={`whitespace-nowrap px-4 py-3 text-right tabular-nums ${l.muted ? 'text-[var(--r-muted)]' : 'text-[var(--r-ink)]'}`}>{v}</td>)}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <ul className="divide-y divide-[var(--r-line)] md:hidden">
-          {rows.map((r) => (
-            <li key={r.name} className="p-4">
-              <p className="mb-2 font-medium text-[var(--r-ink)]">{r.name}</p>
+          {lines.map((l) => (
+            <li key={l.key} className={`p-4 ${l.total ? 'bg-[var(--r-card2)]' : ''}`}>
+              <p className={`mb-2 font-medium ${l.muted ? 'italic text-[var(--r-muted)]' : 'text-[var(--r-ink)]'}`}>{l.name}</p>
               <dl className="grid grid-cols-3 gap-2 text-[12px]">
-                {([['Investido', brl(r.spendCents)], ['Vendas', int(r.sales)], ['Faturado', brl(r.revenueCents)], ['ROAS', x2(r.roas)], ['CPA', brl(r.cpaCents)], ['Cliques', int(r.clicks)]] as const).map(([k, v]) => (
-                  <div key={k}><dt className="text-[var(--r-muted)]">{k}</dt><dd className="font-semibold tabular-nums text-[var(--r-ink)]">{v}</dd></div>
+                {head.slice(1).map((k, i) => (
+                  <div key={k}><dt className="text-[var(--r-muted)]">{k}</dt><dd className="font-semibold tabular-nums text-[var(--r-ink)]">{l.v[i]}</dd></div>
                 ))}
               </dl>
             </li>
           ))}
         </ul>
+        <p className="border-t border-[var(--r-line)] px-4 py-3 text-[11px] text-[var(--r-muted)]">
+          <b className="text-[var(--r-ink)]">Vendas</b>: vendas reais da plataforma, ligadas à campanha pelo link do anúncio (UTM) ou pelo clique no anúncio de WhatsApp.
+          {' '}<b className="text-[var(--r-ink)]">Sem anúncio identificado</b>: compras em que o link não trouxe a origem.
+          {' '}<b className="text-[var(--r-ink)]">Compras (Meta)</b>: o que o pixel da Meta atribuiu à campanha (é o número do Gerenciador de Anúncios).
+        </p>
       </Card>
     </Section>
   );
@@ -406,7 +426,7 @@ export function ClientReportView({ data, header, hidden }: { data: ClientReport;
         {show('funnel') ? <Funnel f={data.funnel!} /> : null}
         {show('offers') ? <Offers o={data.offers!} /> : null}
         {show('audience') ? <Audience a={data.audience!} /> : null}
-        {show('campaigns') ? <Campaigns rows={data.campaigns!} /> : null}
+        {show('campaigns') ? <Campaigns c={data.campaigns!} /> : null}
       </div>
       <p className="mt-6 text-center text-[11px] text-[var(--r-muted)]">Setas comparam com o período anterior do mesmo tamanho. Vendas e faturamento vêm da plataforma de vendas; impressões, cliques e público, da Meta.</p>
     </div>

@@ -463,7 +463,8 @@ test('Painel do cliente: impostos e taxas no lucro, público da Meta, blocos esc
   assert.deepEqual([age['25-34'], age['35-44']], [3, 1]);
   assert.deepEqual(r.body.audience.gender.map((x: { value: string }) => x.value), ['female', 'male']);
   assert.equal(r.body.title, 'Louvor Fácil — Resultados');
-  assert.ok(Array.isArray(r.body.campaigns) && Array.isArray(r.body.daily));
+  assert.ok(Array.isArray(r.body.campaigns.rows) && Array.isArray(r.body.daily));
+  assert.equal(r.body.campaigns.totals.sales, r.body.campaigns.rows.reduce((n: number, x: { sales: number }) => n + x.sales, 0) + r.body.campaigns.unattributed.sales, 'campanhas + sem origem = total');
 
   const anon = new Browser(app, '10.62.9.77');
   const on = await admin.req('POST', '/api/v1/client-report/share', { enabled: true });
