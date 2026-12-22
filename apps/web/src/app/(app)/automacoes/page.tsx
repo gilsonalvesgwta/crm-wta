@@ -18,7 +18,7 @@ import { Confirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
 import { LoadError, Loading } from '@/components/ui/states';
 import { PageHeader } from '@/components/ui/misc';
-import { PurchaseRuleFields } from '@/components/crm/purchase-rule';
+import { PurchaseRuleFields, type PurchaseRule } from '@/components/crm/purchase-rule';
 
 type Trigger =
   | { type: 'contact.created' | 'lead.created' | 'deal.created' | 'deal.won' | 'deal.lost' | 'message.received' }
@@ -102,7 +102,6 @@ const ACTIONS: { type: Action['type']; label: string }[] = [
   { type: 'notify_team', label: 'Avisar a equipe (WhatsApp ou e-mail)' },
   { type: 'webhook', label: 'Avisar o n8n (webhook)' },
   { type: 'wait', label: 'Esperar' },
-  { type: 'check_purchases', label: 'Só continuar se… (compras do contato)' },
 ];
 const RUN_STATUS: Record<Run['status'], { label: string; tone: 'ok' | 'warn' | 'bad' | 'neutral' | 'info' }> = {
   pending: { label: 'Na fila', tone: 'neutral' }, waiting: { label: 'Esperando', tone: 'info' }, running: { label: 'Rodando', tone: 'info' },
@@ -309,7 +308,14 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
   id: string | null; initial: Draft; accounts: SendAccount[]; variables: { key: string; label: string }[];
   onClose: () => void; onSaved: (msg: string) => void;
 }) {
-  const [d, setD] = useState<Draft>(initial);
+  // O filtro de compras fica separado das ações na tela; ao salvar vira o passo "Só continuar se",
+  // logo antes da primeira ação que não é "Esperar" (confere na hora do envio).
+  const [d, setD] = useState<Draft>(() => ({ ...initial, actions: initial.actions.filter((a) => a.type !== 'check_purchases') }));
+  const [purchase, setPurchase] = useState<PurchaseRule>(() => {
+    const c = initial.actions.find((a): a is Extract<Action, { type: 'check_purchases' }> => a.type === 'check_purchases');
+    return c ? { bought: c.bought, boughtMode: c.boughtMode, notBought: c.notBought } : { bought: [], boughtMode: 'any', notBought: [] };
+  });
+  const hasPurchase = purchase.bought.length > 0 || purchase.notBought.length > 0;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
   const { data: pipelines } = usePipelines();
@@ -321,22 +327,6 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
   const greennProducts = useLoad(() => api<{ products?: { id: string; name: string | null }[] }>('GET', '/api/v1/greenn-sales').then((r) => r.products ?? []).catch(() => []), []);
 
   const setAction = (i: number, a: Action) => setD({ ...d, actions: d.actions.map((x, j) => (j === i ? a : x)) });
-  // Filtro de compras = o primeiro passo "Só continuar se" (conferido na hora, depois das esperas do começo).
-  const purchaseStep = d.actions.find((x): x is Extract<Action, { type: 'check_purchases' }> => x.type === 'check_purchases') ?? null;
-  const setPurchaseFilter = (r: { bought: string[]; boughtMode: 'any' | 'all'; notBought: string[] }) => {
-    const empty = !r.bought.length && !r.notBought.length;
-    const idx = d.actions.findIndex((x) => x.type === 'check_purchases');
-    if (idx >= 0) {
-      setD({ ...d, actions: empty ? d.actions.filter((_, j) => j !== idx) : d.actions.map((x, j) => (j === idx ? { type: 'check_purchases', ...r } : x)) });
-      return;
-    }
-    if (empty) return;
-    let at = 0;
-    while (at < d.actions.length && d.actions[at]!.type === 'wait') at++;
-    const step: Action = { type: 'check_purchases', ...r };
-    const wait: Action[] = isGreennTrigger(d.trigger.type) && at === 0 ? [{ type: 'wait', minutes: 10 }] : [];
-    setD({ ...d, actions: [...d.actions.slice(0, at), ...wait, step, ...d.actions.slice(at)] });
-  };
   const move = (i: number, by: number) => {
     const list = [...d.actions];
     const [a] = list.splice(i, 1);
@@ -351,7 +341,10 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
     setErr(null);
     const clean = (f: Filters) => Object.fromEntries(Object.entries(f).filter(([, v]) => v)) as Filters;
     try {
-      const body = { ...d, filters: clean(d.filters) };
+      let at = 0;
+      while (at < d.actions.length && d.actions[at]!.type === 'wait') at++;
+      const actions: Action[] = hasPurchase ? [...d.actions.slice(0, at), { type: 'check_purchases', ...purchase }, ...d.actions.slice(at)] : d.actions;
+      const body = { ...d, actions, filters: clean(d.filters) };
       if (id) await api('PUT', `/api/v1/automations/${id}`, body);
       else await api('POST', '/api/v1/automations', body);
       onSaved(id ? 'Automação salva.' : 'Automação criada. Ela age a partir de agora.');
@@ -458,15 +451,19 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
               </Select>
               <Field label="Origem" value={d.filters.source ?? ''} onChange={(e) => setD({ ...d, filters: { ...d.filters, source: e.target.value } })} placeholder="Ex.: site, instagram" />
             </div>
-            <div className="mt-4 flex flex-col gap-2 rounded-[8px] border border-line p-3">
-              <p className="text-[13px] font-semibold">Compras (Greenn): só para quem comprou… e ainda não comprou…</p>
-              <p className="text-[12px] text-muted">
-                Ex.: comprou o Louvor Fácil e ainda não comprou o Modo Teclado. Vale qualquer compra da pessoa (antes, agora ou no order bump), paga e não reembolsada.
-                Confere na hora do envio: vira o passo &quot;Só continuar se&quot; em &quot;2. Fazer&quot;{isGreennTrigger(d.trigger.type) ? ', depois de uma espera de 10 minutos para o order bump do mesmo pedido chegar' : ''}.
-              </p>
-              <PurchaseRuleFields value={purchaseStep ?? { bought: [], boughtMode: 'any', notBought: [] }} onChange={setPurchaseFilter} />
-            </div>
           </details>
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-3 rounded-[8px] border border-line p-4">
+          <legend className="px-1 font-semibold">Para quem (pelas compras) <span className="font-normal text-muted">— opcional</span></legend>
+          <p className="text-[13px] text-muted">
+            Marque o que a pessoa <b>precisa ter comprado</b> e o que ela <b>ainda não pode ter comprado</b>. Vale qualquer compra dela (antes, agora ou no order bump), paga e não reembolsada.
+            O CRM confere na hora do envio, depois das esperas. Quem não se encaixa não recebe nada.
+          </p>
+          <PurchaseRuleFields value={purchase} onChange={setPurchase} />
+          {hasPurchase && isGreennTrigger(d.trigger.type) && !(d.actions[0]?.type === 'wait' && d.actions[0].minutes >= 5) ? (
+            <Alert tone="warning">Comece as ações com <b>Esperar</b> de pelo menos 5 minutos: assim o order bump do mesmo pedido já chegou quando o CRM conferir as compras.</Alert>
+          ) : null}
         </fieldset>
 
         <fieldset className="flex flex-col gap-3 rounded-[8px] border border-line p-4">
