@@ -12,13 +12,14 @@ import { LoadError, Loading } from '@/components/ui/states';
 import { Badge } from '@/components/ui/badge';
 import { SUB_STATUS, dateBR, limitText } from '@/lib/plans';
 
-type Niche = 'consorcio' | 'infoproduto' | 'imobiliaria' | 'outro';
+type Niche = 'consorcio' | 'infoproduto' | 'imobiliaria' | 'escola' | 'outro';
 type Tenant = { id: string; name: string; slug: string; status: string; timezone: string; locale: string; niche: Niche; setup?: { pipelineCreated: boolean; fieldsCreated: number } };
 
 const NICHES: { value: Niche; title: string; desc: string }[] = [
   { value: 'consorcio', title: 'Consórcio e vendas consultivas', desc: 'Painel do funil de negócios: em negociação, ganhos, reuniões e indicadores comerciais.' },
   { value: 'infoproduto', title: 'Infoproduto', desc: 'Painel de vendas da Greenn: faturamento líquido, ticket médio, order bump, upsell, reembolso, pagamentos e ROAS.' },
   { value: 'imobiliaria', title: 'Imobiliária', desc: 'Leads de anúncios pelo WhatsApp: leads por campanha e anúncio, visitas, propostas, vendas, locações e VGV. Cria o funil “Imobiliária” e os campos do imóvel.' },
+  { value: 'escola', title: 'Escola particular', desc: 'Captação de matrículas: leads por anúncio e formulário, visitas agendadas e realizadas, matrículas e conversão por série. Cria o funil “Matrículas” e os campos do aluno (série, turno, melhor dia para visita…). Esconde o que escola não usa (Organizações, Webinários, Pós-venda).' },
   { value: 'outro', title: 'Outro tipo de negócio', desc: 'Painel comercial padrão. Você pode trocar quando quiser.' },
 ];
 
@@ -127,9 +128,9 @@ function NichePanel({ current, onSaved }: { current: Niche; onSaved: (t: Tenant)
     try {
       const t = await api<Tenant>('PATCH', '/api/v1/tenant', { niche: n });
       if (t.setup) {
-        const parts = [t.setup.pipelineCreated ? 'o funil “Imobiliária” (Novo lead › Em atendimento › Visita agendada › Visita feita › Proposta › Fechado)' : null,
-          t.setup.fieldsCreated ? `${t.setup.fieldsCreated} campo(s) do imóvel no negócio (compra ou locação, tipo, bairro, faixa de valor, código)` : null].filter(Boolean);
-        setDone(parts.length ? `Pronto! Criamos ${parts.join(' e ')}.` : 'Pronto! O funil e os campos da imobiliária já existiam e ficaram como estavam.');
+        const parts = [t.setup.pipelineCreated ? (n === 'escola' ? 'o funil “Matrículas” (Novo lead › Em atendimento › Visita agendada › Visita realizada › Matrícula em negociação › Matriculado)' : 'o funil “Imobiliária” (Novo lead › Em atendimento › Visita agendada › Visita feita › Proposta › Fechado)') : null,
+          t.setup.fieldsCreated ? (n === 'escola' ? `${t.setup.fieldsCreated} campo(s) do aluno no negócio (nome do aluno, série, turno, melhor dia e data da visita, escola atual, ano letivo)` : `${t.setup.fieldsCreated} campo(s) do imóvel no negócio (compra ou locação, tipo, bairro, faixa de valor, código)`) : null].filter(Boolean);
+        setDone(parts.length ? `Pronto! Criamos ${parts.join(' e ')}.` : 'Pronto! O funil e os campos já existiam e ficaram como estavam.');
       }
       onSaved(t);
     }

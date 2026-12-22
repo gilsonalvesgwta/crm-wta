@@ -12,6 +12,11 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Nicho escola particular (22 dez 2026)
+
+- Configurações › Empresa › Tipo de negócio: "Escola particular" (migração 0064). Cria o funil "Matrículas" (Novo lead › Em atendimento › Visita agendada › Visita realizada › Matrícula em negociação › Matriculado › Perdido) e os campos do aluno no negócio (nome do aluno, série de interesse, turno, melhor dia para visita, data da visita, escola atual, ano letivo), sem mexer no que existe.
+- Início abre na aba "Escola": leads, visitas agendadas/realizadas, matrículas, custo por matrícula, funil do lead à matrícula, tabela por série e leads por campanha/anúncio. GET /api/v1/school-metrics.
+- Menu enxuto por nicho: escola esconde Organizações, Webinários e Pós-venda; imobiliária esconde Organizações e Webinários.
 ### Formulários: cada resposta no campo certo (22 dez 2026)
 
 - Configurações › Formulários › editar: "Para onde vai cada resposta" (perguntas do último envio): só na anotação, virar etiqueta (com a resposta), campo do negócio ou campo do contato. Opção de lista pelo nome (sem acento/maiúscula), data dd/mm/aaaa, valor em reais. A resposta continua na anotação.

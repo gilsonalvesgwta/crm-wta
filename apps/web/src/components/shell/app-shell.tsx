@@ -11,6 +11,12 @@ import { useSession } from './session';
 
 type Item = { href: string; label: string; icon: ReactNode; show?: boolean; badge?: number };
 
+/** O que cada tipo de negócio não usa (some do menu; continua acessível pelo endereço). */
+const NICHE_HIDES: Record<string, string[]> = {
+  escola: ['/organizacoes', '/webinarios', '/pos-venda'],
+  imobiliaria: ['/organizacoes', '/webinarios'],
+};
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { me, branding, can } = useSession();
   const pathname = usePathname();
@@ -49,7 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     { href: '/instagram', label: 'Instagram', icon: <Workflow size={18} strokeWidth={1.75} aria-hidden />, show: can('campaigns:view') },
     { href: '/whatsapp', label: 'WhatsApp', icon: <Send size={18} strokeWidth={1.75} aria-hidden />, show: can('campaigns:view') },
     { href: '/agenda', label: 'Agenda', icon: <CalendarDays size={18} strokeWidth={1.75} aria-hidden />, show: can('tasks:manage') },
-  ].filter((i) => i.show !== false && !!me.tenantId);
+  ].filter((i) => i.show !== false && !!me.tenantId && !(NICHE_HIDES[me.niche ?? ''] ?? []).includes(i.href));
   const admin = ['settings:admin', 'users:admin', 'audit:view', 'pipelines:admin', 'products:admin', 'contacts:delete', 'channels:admin', 'integrations:admin'].some(can);
   const tenant = me.tenants.find((t) => t.id === me.tenantId);
   const initials = me.user.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();

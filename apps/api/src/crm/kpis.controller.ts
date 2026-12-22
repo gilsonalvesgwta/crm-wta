@@ -6,6 +6,7 @@ import { parse } from '../http/validate.js';
 import { AdsService } from './ads.service.js';
 import { FunnelService } from './funnel.service.js';
 import { RealEstateService } from './realestate.service.js';
+import { SchoolService } from './school.service.js';
 import { KpisService } from './kpis.service.js';
 import * as S from './schemas.js';
 
@@ -41,7 +42,16 @@ export class KpisController {
     @Inject(AdsService) private readonly ads: AdsService,
     @Inject(FunnelService) private readonly funnelSvc: FunnelService,
     @Inject(RealEstateService) private readonly realEstate: RealEstateService,
+    @Inject(SchoolService) private readonly school: SchoolService,
   ) {}
+
+  /** Painel da escola: leads por anúncio, visitas, matrículas e por série. */
+  @Require('reports:view', 'tenant')
+  @Get('school-metrics')
+  schoolMetrics(@CurrentActor() a: Actor, @Query() qs: unknown) {
+    const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+    return this.school.metrics(a, parse(z.object({ from: day, to: day }), qs));
+  }
 
   /** Painel da imobiliária: leads por anúncio, visitas, propostas, vendas, locações e VGV. */
   @Require('reports:view', 'tenant')
