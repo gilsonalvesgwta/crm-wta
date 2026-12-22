@@ -13,6 +13,7 @@ import { Db, type Q } from '../infra/db.js';
 import { assertWithin } from '../crm/limits.js';
 import { MessagesService } from '../crm/messages.service.js';
 import { memberJson } from '../crm/fields.js';
+import { checkPurchases } from '../crm/purchases-sql.js';
 
 type RuleRow = {
   id: string; name: string; active: boolean; trigger: Trigger; filters: Filters; actions: Action[];
@@ -133,7 +134,12 @@ export class AutomationsService {
         for (const id of a.fileIds) if (!(await exists('select 1 from files where id = $1 and deleted_at is null', id))) errors.push({ field, message: 'Anexo não encontrado.' });
       }
     }
-    if (input.actions.every((a) => a.type === 'wait')) errors.push({ field: 'actions', message: 'Inclua uma ação além de esperar.' });
+    if (input.actions.every((a) => a.type === 'wait' || a.type === 'check_purchases')) errors.push({ field: 'actions', message: 'Inclua uma ação além de esperar ou conferir compras.' });
+    input.actions.forEach((a, i) => {
+      if (a.type === 'check_purchases' && !a.bought.length && !a.notBought.length) {
+        errors.push({ field: `actions.${i}.bought`, message: 'Escolha pelo menos um produto em "comprou" ou "não comprou".' });
+      }
+    });
     if (errors.length) throw Problem.badRequest('Confira a automação.', errors);
   }
 
@@ -385,6 +391,23 @@ export class AutomationsService {
           `update automation_runs set status = 'waiting', step = $2, next_at = now() + make_interval(mins => $3), log = $4 where id = $1`,
           [runId, i + 1, a.minutes, JSON.stringify(log)]));
         return;
+      }
+      if (a.type === 'check_purchases') {
+        // Confere na hora (depois da espera): o order bump do mesmo pedido já chegou.
+        if (!ctx.contact) {
+          entry(false, 'sem contato para conferir as compras');
+          return this.finish(tenantId, runId, 'skipped', log, 'Não se aplica: sem contato.');
+        }
+        const contactId = ctx.contact.id;
+        const r = await this.db.app({ tenantId, userId: null }, (q) => checkPurchases(q, contactId, a));
+        if (!r.ok) {
+          entry(true, `parou: o contato não está no público (comprou: ${r.bought.join(', ') || 'nada'})`);
+          return this.finish(tenantId, runId, 'skipped', log, 'Não se aplica: as compras do contato não batem com o passo "Só continuar se".');
+        }
+        entry(true, `compras conferidas (comprou: ${r.bought.join(', ') || 'nada'}): segue`);
+        await this.db.app({ tenantId, userId: null }, (q) => q.query(
+          'update automation_runs set step = $2, log = $3 where id = $1', [runId, i + 1, JSON.stringify(log)]));
+        continue;
       }
       try {
         entry(true, await this.perform(tenantId, rule, ctx, a));
