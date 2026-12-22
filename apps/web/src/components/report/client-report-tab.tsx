@@ -25,7 +25,7 @@ const num = (v: string) => { const n = Number(v.replace(',', '.')); return Numbe
 
 /** Aba "Painel do cliente": o gestor vê o painel como o cliente vê, escolhe os blocos e manda o link. */
 export function ClientReportTab() {
-  const [range, setRange] = useState('30');
+  const [range, setRange] = useState('hoje');
   const [tick, setTick] = useState(0);
   const [open, setOpen] = useState(false);
   const r = rangeOf(range);
