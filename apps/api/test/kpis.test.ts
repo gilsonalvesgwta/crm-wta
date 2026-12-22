@@ -551,3 +551,35 @@ test('Compras por produto: contatos criados da planilha, ficha de compras e púb
   const all = await admin.post('/api/v1/campaigns/preview', { channel: 'whatsapp', audience: { bought: ['210565', '210817'], boughtMode: 'all' } });
   assert.deepEqual(all.body.sample, ['Compra Com Bump']);
 });
+
+test('Público "foi ao checkout e não pagou" + "nunca comprou nada"', async () => {
+  const hook = (await f.admin.query<{ id: string }>(`select id from sales_webhooks where tenant_id = $1 limit 1`, [f.tenantA])).rows[0]!.id;
+  const mk = async (name: string, email: string) => {
+    const r = await admin.post('/api/v1/contacts', { firstName: name, emails: [{ email }], phones: [{ number: `+55119${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}` }], allowDuplicate: true });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    return r.body.id as string;
+  };
+  const ab1 = await mk('Abandonou Nunca', 'ab.nunca@checkout.test');
+  const ab2 = await mk('Abandonou Comprou', 'ab.comprou@checkout.test');
+  const pix = await mk('Pix Pendente', 'pix@checkout.test');
+  const ev = (fp: string, kind: string, status: string, email: string, product: string, sale: string, daysAgo: number) => f.admin.query(
+    `insert into sales_events (tenant_id, webhook_id, fingerprint, kind, event_type, status, product_id, product_name, sale_id, amount_cents, customer_email, received_at)
+     values ($1, $2, $3, $4, 'sale', $5, $6, 'Prod', $7, 4700, $8, now() - make_interval(days => $9))`,
+    [f.tenantA, hook, fp, kind, status, product, sale, email, daysAgo]);
+  await ev('ck-1', 'greenn.abandoned', 'abandoned', 'ab.nunca@checkout.test', '210565', 'ck1', 2);
+  await ev('ck-2', 'greenn.abandoned', 'abandoned', 'ab.comprou@checkout.test', '210565', 'ck2', 2);
+  await ev('ck-3', 'greenn.paid', 'paid', 'ab.comprou@checkout.test', '210565', 'ck3', 1);
+  await ev('ck-4', 'greenn.waiting_payment', 'waiting_payment', 'pix@checkout.test', '210817', 'ck4', 40);
+  const ids = [ab1, ab2, pix];
+  const pv = async (au: Record<string, unknown>) => {
+    const r = await admin.post('/api/v1/campaigns/preview', { channel: 'whatsapp', audience: { contactIds: ids, ...au } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return (r.body.sample as string[]).sort();
+  };
+  assert.deepEqual(await pv({ checkoutKinds: ['abandoned'], notBoughtAny: true }), ['Abandonou Nunca']);
+  assert.deepEqual(await pv({ checkoutKinds: ['abandoned'] }), ['Abandonou Comprou', 'Abandonou Nunca']);
+  assert.deepEqual(await pv({ checkoutKinds: ['abandoned', 'unpaid'], notBoughtAny: true }), ['Abandonou Nunca', 'Pix Pendente']);
+  assert.deepEqual(await pv({ checkoutKinds: ['abandoned', 'unpaid'], notBoughtAny: true, checkoutDays: 7 }), ['Abandonou Nunca'], 'só os últimos 7 dias');
+  assert.deepEqual(await pv({ checkoutKinds: ['unpaid'], checkoutProducts: ['210817'] }), ['Pix Pendente']);
+  assert.equal((await admin.post('/api/v1/campaigns/preview', { channel: 'whatsapp', audience: { checkoutDays: 999 } })).status, 422);
+});

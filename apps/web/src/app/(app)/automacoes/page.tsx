@@ -18,7 +18,7 @@ import { Confirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
 import { LoadError, Loading } from '@/components/ui/states';
 import { PageHeader } from '@/components/ui/misc';
-import { PurchaseRuleFields, type PurchaseRule } from '@/components/crm/purchase-rule';
+import { PurchaseRuleFields, hasPurchaseRule, type PurchaseRule } from '@/components/crm/purchase-rule';
 
 type Trigger =
   | { type: 'contact.created' | 'lead.created' | 'deal.created' | 'deal.won' | 'deal.lost' | 'message.received' }
@@ -37,7 +37,7 @@ type Action =
   | { type: 'move_stage'; stageId: string }
   | { type: 'webhook'; url: string }
   | { type: 'wait'; minutes: number }
-  | { type: 'check_purchases'; bought: string[]; boughtMode: 'any' | 'all'; notBought: string[] }
+  | ({ type: 'check_purchases' } & PurchaseRule)
   | {
     type: 'notify_team'; membershipIds: string[]; phones: string[]; emails: string[]; whatsappAccountId: string | null; emailAccountId: string | null;
     subject: string; text: string; fileIds: string[];
@@ -313,9 +313,10 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
   const [d, setD] = useState<Draft>(() => ({ ...initial, actions: initial.actions.filter((a) => a.type !== 'check_purchases') }));
   const [purchase, setPurchase] = useState<PurchaseRule>(() => {
     const c = initial.actions.find((a): a is Extract<Action, { type: 'check_purchases' }> => a.type === 'check_purchases');
-    return c ? { bought: c.bought, boughtMode: c.boughtMode, notBought: c.notBought } : { bought: [], boughtMode: 'any', notBought: [] };
+    if (!c) return { bought: [], boughtMode: 'any', notBought: [] };
+    return { bought: c.bought, boughtMode: c.boughtMode, notBought: c.notBought, notBoughtAny: c.notBoughtAny, checkoutKinds: c.checkoutKinds, checkoutProducts: c.checkoutProducts, checkoutDays: c.checkoutDays };
   });
-  const hasPurchase = purchase.bought.length > 0 || purchase.notBought.length > 0;
+  const hasPurchase = hasPurchaseRule(purchase);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
   const { data: pipelines } = usePipelines();
@@ -561,7 +562,7 @@ function ActionFields({ a, onChange, accounts, tags, stages }: {
       return (
         <div className="flex flex-col gap-2">
           <p className="text-[13px] text-muted">Confere as compras <b>na hora deste passo</b>. Se não bater, a automação para aqui (fica como &quot;Não se aplicou&quot;). Dica: ponha uma espera antes, para o order bump do mesmo pedido já ter chegado.</p>
-          <PurchaseRuleFields idPrefix={`acao-${a.type}`} value={a} onChange={(r) => onChange({ ...a, ...r })} />
+          <PurchaseRuleFields value={a} onChange={(r) => onChange({ ...a, ...r })} />
         </div>
       );
     case 'wait':

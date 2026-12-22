@@ -11,6 +11,8 @@ export type Audience = {
   createdFrom?: string | null; createdTo?: string | null; consentOnly: boolean;
   /** Compras da Greenn: comprou (algum/todos) e ainda não comprou (nenhum). */
   bought?: string[]; boughtMode?: 'any' | 'all'; notBought?: string[];
+  /** Nunca comprou nada; foi ao checkout sem pagar (carrinho abandonado, PIX/boleto não pago, cartão recusado). */
+  notBoughtAny?: boolean; checkoutKinds?: ('abandoned' | 'unpaid' | 'refused')[]; checkoutProducts?: string[]; checkoutDays?: number | null;
 };
 
 export type CampaignStatus = 'draft' | 'scheduled' | 'sending' | 'paused' | 'done' | 'canceled';

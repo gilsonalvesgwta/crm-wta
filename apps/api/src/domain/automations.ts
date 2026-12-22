@@ -1,7 +1,7 @@
 // Automações: formato das regras (gatilho, filtros e ações) e os textos com
 // variáveis. Validado aqui e guardado em JSON no banco.
 import { z } from 'zod';
-import { productCodes } from './campaigns.js';
+import { checkoutFields, productCodes } from './campaigns.js';
 
 const uuid = z.string().uuid({ message: 'Escolha um item da lista.' });
 
@@ -68,6 +68,7 @@ export const action = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('check_purchases'),
     bought: productCodes, boughtMode: z.enum(['any', 'all']).default('any'), notBought: productCodes,
+    ...checkoutFields,
   }),
   // Aviso para pessoas da equipe (e outros números e e-mails), por WhatsApp e/ou e-mail, com anexos.
   z.object({

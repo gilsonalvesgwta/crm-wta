@@ -13,7 +13,7 @@ import { Db, type Q } from '../infra/db.js';
 import { assertWithin } from '../crm/limits.js';
 import { MessagesService } from '../crm/messages.service.js';
 import { memberJson } from '../crm/fields.js';
-import { checkPurchases } from '../crm/purchases-sql.js';
+import { checkPurchases, emptyRule } from '../crm/purchases-sql.js';
 
 type RuleRow = {
   id: string; name: string; active: boolean; trigger: Trigger; filters: Filters; actions: Action[];
@@ -136,7 +136,7 @@ export class AutomationsService {
     }
     if (input.actions.every((a) => a.type === 'wait' || a.type === 'check_purchases')) errors.push({ field: 'actions', message: 'Inclua uma ação além de esperar ou conferir compras.' });
     input.actions.forEach((a, i) => {
-      if (a.type === 'check_purchases' && !a.bought.length && !a.notBought.length) {
+      if (a.type === 'check_purchases' && emptyRule(a)) {
         errors.push({ field: `actions.${i}.bought`, message: 'Escolha pelo menos um produto em "comprou" ou "não comprou".' });
       }
     });
