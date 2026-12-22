@@ -125,7 +125,7 @@ export class LeadFormsService {
       const { stageId, tags } = await this.check(q, input);
       const id = (await q.query<{ id: string }>(
         `insert into lead_forms (tenant_id, name, active, pipeline_id, stage_id, reuse_open_deal, deal_title, owner_membership_id, tag_ids, redirect_url, created_by, field_map)
-         values (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
+         values (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb) returning id`,
         [input.name, input.active ?? true, input.pipelineId ?? null, stageId, input.reuseOpenDeal ?? true, input.dealTitle ?? null,
           input.ownerId ?? actor.membershipId, tags, input.redirectUrl ?? null, actor.membershipId, JSON.stringify(input.fieldMap ?? [])])).rows[0]!.id;
       await audit(q, actor, 'lead_form.created', 'lead_form', id, { name: input.name });
@@ -138,9 +138,9 @@ export class LeadFormsService {
       const { stageId, tags } = await this.check(q, input);
       const r = await q.query(
         `update lead_forms set name = $2, active = $3, pipeline_id = $4, stage_id = $5, reuse_open_deal = $6, deal_title = $7,
-                owner_membership_id = $8, tag_ids = $9, redirect_url = $10, field_map = $11 where id = $1`,
+                owner_membership_id = $8, tag_ids = $9, redirect_url = $10, field_map = coalesce($11::jsonb, field_map) where id = $1`,
         [id, input.name, input.active ?? true, input.pipelineId ?? null, stageId, input.reuseOpenDeal ?? true, input.dealTitle ?? null,
-          input.ownerId ?? null, tags, input.redirectUrl ?? null, JSON.stringify(input.fieldMap ?? [])]);
+          input.ownerId ?? null, tags, input.redirectUrl ?? null, input.fieldMap ? JSON.stringify(input.fieldMap) : null]);
       if (!r.rowCount) throw Problem.notFound('Formulário não encontrado.');
       await audit(q, actor, 'lead_form.updated', 'lead_form', id, { name: input.name });
       return this.view((await q.query<Record<string, unknown> & { id: string; token_version: number }>(`${LeadFormsService.SELECT} where f.id = $1`, [id])).rows[0]!);
