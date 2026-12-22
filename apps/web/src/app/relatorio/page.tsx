@@ -8,7 +8,7 @@ import { ClientReportView, ReportPeriods, type ClientReport } from '@/components
 /** Painel do cliente pelo link: só leitura, sem login. */
 function Report() {
   const token = useSearchParams().get('t') ?? '';
-  const [range, setRange] = useState('30');
+  const [range, setRange] = useState('hoje');
   const [data, setData] = useState<ClientReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);

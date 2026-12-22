@@ -25,6 +25,9 @@ test('infoproduto: escolher o nicho muda o painel inicial para as vendas da Gree
 
     await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Início' }).click();
     await expect(page.getByRole('button', { name: 'Vendas', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    // Abre em "Hoje"; os exemplos são dos últimos dias.
+    await expect(page.getByRole('button', { name: 'Hoje', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: '30 dias' }).click();
     const resumo = page.getByRole('region', { name: 'Resumo do período' });
     await expect(resumo.getByText('Faturamento líquido', { exact: true })).toBeVisible();
     await expect(resumo).toContainText(/R\$\s?224,00/); // 197 + 27 + 197 − 197 reembolsado
