@@ -13,6 +13,9 @@ const dealGroup = z.object({
 });
 export type DealGroup = z.infer<typeof dealGroup>;
 
+/** Códigos de produto da Greenn. */
+export const productCodes = z.array(z.string().trim().regex(/^[0-9A-Za-z_-]{1,40}$/, { message: 'Código de produto inválido.' })).max(50).default([]);
+
 export const audience = z.object({
   tagIds: ids,
   /** any: tem alguma das etiquetas; all: tem todas. */
@@ -33,7 +36,12 @@ export const audience = z.object({
   createdFrom: day,
   createdTo: day,
   consentOnly: z.boolean().default(false),
-}).default({ tagIds: [], tagMode: 'any', excludeTagIds: [], excludeTagMode: 'any', deals: [], excludeDeals: [], ownerIds: [], teamIds: [], sources: [], contactIds: [], consentOnly: false });
+  /** Comprou (algum / todos) estes produtos da Greenn (código do produto). */
+  bought: productCodes,
+  boughtMode: z.enum(['any', 'all']).default('any'),
+  /** Não comprou nenhum destes produtos. */
+  notBought: productCodes,
+}).default({ tagIds: [], tagMode: 'any', excludeTagIds: [], excludeTagMode: 'any', deals: [], excludeDeals: [], ownerIds: [], teamIds: [], sources: [], contactIds: [], consentOnly: false, bought: [], boughtMode: 'any', notBought: [] });
 export type Audience = z.infer<typeof audience>;
 
 /** O que acontece quando a pessoa aperta uma tecla na ligação. */
