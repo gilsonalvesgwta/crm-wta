@@ -248,3 +248,26 @@ export function leadFormNote(formName: string, x: FormExtract): string {
   if (t.landingPage) lines.push(`Página: ${t.landingPage}`);
   return lines.join('\n').slice(0, 10000);
 }
+
+/**
+ * Ajusta o texto da resposta para o tipo do campo: opção pelo nome (sem acento/maiúscula),
+ * data dd/mm/aaaa, número e valor em reais com vírgula. O resto segue como veio.
+ */
+export function coerceAnswer(def: { type: string; options: { value: string; label: string }[] }, v: string): unknown {
+  const s = v.trim();
+  const opt = (t: string) => def.options.find((o) => formKey(o.label) === formKey(t) || formKey(o.value) === formKey(t))?.value ?? t;
+  switch (def.type) {
+    case 'select': return opt(s);
+    case 'multi_select': return s.split(/[;,]/).map((x) => x.trim()).filter(Boolean).map(opt);
+    case 'date': {
+      const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);
+      return m ? `${m[3]}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}` : s.slice(0, 10);
+    }
+    case 'number': return s.replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+    case 'currency': {
+      const n = Number(s.replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+      return Number.isFinite(n) ? Math.round(n * 100) : s;
+    }
+    default: return s;
+  }
+}

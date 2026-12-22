@@ -5,7 +5,7 @@ import { ChevronDown, ClipboardList, Copy, FileInput, Pencil, Plus, RefreshCw, T
 import { ApiError, api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { dateTime } from '@/lib/admin-types';
-import { useDirectory, usePipelines } from '@/components/crm/data';
+import { useDirectory, useFields, usePipelines } from '@/components/crm/data';
 import { MemberSelect, TagPicker } from '@/components/crm/pickers';
 import { Panel } from '@/components/ui/panel';
 import { Field } from '@/components/ui/field';
@@ -20,11 +20,12 @@ import { Empty, LoadError, Loading } from '@/components/ui/states';
 type FieldUse = 'nome' | 'sobrenome' | 'email' | 'telefone' | 'origem' | 'resposta' | 'ignorado';
 type LeadForm = {
   id: string; name: string; active: boolean; url: string; pipelineId: string | null; stageId: string | null; reuseOpenDeal: boolean;
-  dealTitle: string | null; ownerId: string | null; tagIds: string[]; redirectUrl: string | null;
+  dealTitle: string | null; ownerId: string | null; tagIds: string[]; redirectUrl: string | null; fieldMap?: MapItem[];
   receivedCount: number; lastReceivedAt: string | null; lastError: string | null; lastFields: { label: string; value: string; use?: FieldUse }[] | null;
   pipelineName: string | null; stageName: string | null; ownerName: string | null;
 };
-type Draft = { name: string; active: boolean; pipelineId: string; stageId: string; reuseOpenDeal: boolean; dealTitle: string; ownerId: string | null; tagIds: string[]; redirectUrl: string };
+type MapItem = { field: string; to: string };
+type Draft = { name: string; active: boolean; pipelineId: string; stageId: string; reuseOpenDeal: boolean; dealTitle: string; ownerId: string | null; tagIds: string[]; redirectUrl: string; fieldMap: MapItem[] };
 
 const USE_LABEL: Record<FieldUse, string> = {
   nome: 'Nome', sobrenome: 'Sobrenome', email: 'E-mail', telefone: 'Telefone', origem: 'Origem (UTM)', resposta: 'Resposta (na nota)', ignorado: 'Ignorado (técnico)',
@@ -74,7 +75,7 @@ function HowTo({ url }: { url: string }) {
 function FormDialog({ open, form, onClose, onSaved }: { open: boolean; form: LeadForm | null; onClose: () => void; onSaved: () => void }) {
   const { data: pipelines } = usePipelines();
   const { data: dir } = useDirectory();
-  const blank: Draft = { name: '', active: true, pipelineId: '', stageId: '', reuseOpenDeal: true, dealTitle: '', ownerId: dir?.me || null, tagIds: [], redirectUrl: '' };
+  const blank: Draft = { name: '', active: true, pipelineId: '', stageId: '', reuseOpenDeal: true, dealTitle: '', ownerId: dir?.me || null, tagIds: [], redirectUrl: '', fieldMap: [] };
   const [d, setD] = useState<Draft>(blank);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -87,7 +88,7 @@ function FormDialog({ open, form, onClose, onSaved }: { open: boolean; form: Lea
     setFieldErr({});
     setD(form ? {
       name: form.name, active: form.active, pipelineId: form.pipelineId ?? '', stageId: form.stageId ?? '', reuseOpenDeal: form.reuseOpenDeal,
-      dealTitle: form.dealTitle ?? '', ownerId: form.ownerId, tagIds: form.tagIds, redirectUrl: form.redirectUrl ?? '',
+      dealTitle: form.dealTitle ?? '', ownerId: form.ownerId, tagIds: form.tagIds, redirectUrl: form.redirectUrl ?? '', fieldMap: form.fieldMap ?? [],
     } : blank);
   }
   const live = (pipelines ?? []).filter((p) => !p.archived);
@@ -102,6 +103,7 @@ function FormDialog({ open, form, onClose, onSaved }: { open: boolean; form: Lea
     const body = {
       name: d.name, active: d.active, pipelineId: d.pipelineId || null, stageId: d.pipelineId ? d.stageId || null : null, reuseOpenDeal: d.reuseOpenDeal,
       dealTitle: d.dealTitle || null, ownerId: d.ownerId || dir?.me || null, tagIds: d.tagIds, redirectUrl: d.redirectUrl || null,
+      fieldMap: d.fieldMap.filter((m) => m.to && m.to !== 'note'),
     };
     try {
       if (form) await api('PUT', `/api/v1/lead-forms/${form.id}`, body);
@@ -139,7 +141,7 @@ function FormDialog({ open, form, onClose, onSaved }: { open: boolean; form: Lea
         {pipe ? (
           <>
             <Field label="Título do negócio (opcional)" value={d.dealTitle} onChange={(e) => set({ dealTitle: e.target.value })} maxLength={200}
-              placeholder={`${d.name || 'Formulário'} – {{nome}}`} hint="Use {{nome}} para o nome do lead. Em branco: nome do formulário + nome do lead." />
+              placeholder={`${d.name || 'Formulário'} – {{nome}}`} hint="Use {{nome}} para o nome do lead e {{Nome da pergunta}} para uma resposta, ex.: {{nome}} – {{Série de interesse}}. Em branco: nome do formulário + nome do lead." />
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-0.5" checked={d.reuseOpenDeal} onChange={(e) => set({ reuseOpenDeal: e.target.checked })} />
               <span>Se o contato já tiver um negócio em andamento neste funil, não criar outro: só acrescentar as respostas na nota dele.</span>
@@ -148,6 +150,7 @@ function FormDialog({ open, form, onClose, onSaved }: { open: boolean; form: Lea
         ) : null}
         <MemberSelect label="Responsável" value={d.ownerId || dir?.me || null} onChange={(v) => set({ ownerId: v })} allowNone={false} error={fieldErr.ownerId} />
         <TagPicker label="Etiquetas do lead" value={d.tagIds} onChange={(ids) => set({ tagIds: ids.slice(0, 10) })} />
+        <AnswerMap form={form} map={d.fieldMap} hasDeal={!!pipe} onChange={(fieldMap) => set({ fieldMap })} />
         <Field label="Página de obrigado (opcional)" value={d.redirectUrl} onChange={(e) => set({ redirectUrl: e.target.value })} error={fieldErr.redirectUrl}
           placeholder="https://seusite.com.br/obrigado" hint="Só para formulário HTML feito à mão: depois do envio, a pessoa vai para esta página." />
         <label className="flex items-center gap-2 text-sm">
@@ -259,5 +262,61 @@ export default function LeadFormsPage() {
         O formulário para de receber respostas. Os contatos e negócios que já entraram continuam no CRM.
       </Confirm>
     </div>
+  );
+}
+
+/**
+ * Para onde vai cada resposta do formulário: campo do negócio, campo do contato, etiqueta
+ * (com o texto da resposta) ou só a nota. As perguntas vêm do último envio recebido.
+ */
+function AnswerMap({ form, map, hasDeal, onChange }: { form: LeadForm | null; map: MapItem[]; hasDeal: boolean; onChange: (m: MapItem[]) => void }) {
+  const dealFields = (useFields('deal').data ?? []).filter((f) => !f.archived);
+  const contactFields = (useFields('contact').data ?? []).filter((f) => !f.archived);
+  const fromLast = (form?.lastFields ?? []).filter((f) => f.use === 'resposta').map((f) => f.label);
+  const labels = [...new Set([...fromLast, ...map.map((m) => m.field)])];
+  const target = (label: string) => map.find((m) => m.field === label)?.to ?? 'note';
+  const setTo = (label: string, to: string) => onChange([...map.filter((m) => m.field !== label), ...(to === 'note' ? [] : [{ field: label, to }])]);
+  const sample = (label: string) => form?.lastFields?.find((f) => f.label === label)?.value;
+  return (
+    <fieldset className="flex flex-col gap-2 rounded-[8px] border border-line p-3">
+      <legend className="px-1 text-sm font-semibold">Para onde vai cada resposta</legend>
+      {!labels.length ? (
+        <p className="text-[13px] text-muted">
+          Faça <b>um envio de teste</b> pelo formulário do site. As perguntas (ex.: Série de interesse, Melhor dia para visita) aparecem aqui para você escolher o campo de cada uma. Nome, e-mail e WhatsApp o CRM já reconhece sozinho.
+        </p>
+      ) : (
+        <>
+          <p className="text-[12px] text-muted">Todas as respostas continuam na anotação. Escolha também um campo para ver e filtrar organizado.</p>
+          <ul className="flex flex-col gap-2">
+            {labels.map((label) => (
+              <li key={label} className="grid items-center gap-2 sm:grid-cols-[1fr_1fr]">
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-medium">{label}</p>
+                  {sample(label) ? <p className="truncate text-[12px] text-muted">Ex.: {sample(label)}</p> : null}
+                </div>
+                <select aria-label={`Para onde vai: ${label}`} value={target(label)} onChange={(e) => setTo(label, e.target.value)}
+                  className="h-10 min-w-0 rounded-[6px] border border-line-strong bg-surface px-2.5 text-sm">
+                  <option value="note">Só na anotação</option>
+                  <option value="tag">Virar etiqueta (com a resposta)</option>
+                  {hasDeal && dealFields.length ? (
+                    <optgroup label="Campo do negócio">
+                      {dealFields.map((f) => <option key={f.key} value={`deal:${f.key}`}>{f.label}</option>)}
+                    </optgroup>
+                  ) : null}
+                  {contactFields.length ? (
+                    <optgroup label="Campo do contato">
+                      {contactFields.map((f) => <option key={f.key} value={`contact:${f.key}`}>{f.label}</option>)}
+                    </optgroup>
+                  ) : null}
+                </select>
+              </li>
+            ))}
+          </ul>
+          <p className="text-[12px] text-muted">
+            Falta um campo? Crie em <Link href="/configuracoes/campos" className="text-accent hover:underline">Configurações › Campos</Link>. Em campo de opções, a resposta precisa ter o mesmo nome de uma opção (senão fica só na anotação).
+          </p>
+        </>
+      )}
+    </fieldset>
   );
 }
