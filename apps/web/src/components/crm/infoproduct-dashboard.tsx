@@ -129,7 +129,7 @@ function DailyChart({ days }: { days: Metrics['daily'] }) {
 export function InfoproductDashboard() {
   const { can } = useSession();
   const canClassify = can('products:admin');
-  const [range, setRange] = useState('30');
+  const [range, setRange] = useState('hoje');
   const [productId, setProductId] = useState('');
   const r = useMemo(() => rangeOf(range), [range]);
   const qs = new URLSearchParams({ from: r.from.toISOString(), to: r.to.toISOString(), ...(productId ? { productId } : {}) }).toString();
