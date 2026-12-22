@@ -16,6 +16,14 @@ export type DealGroup = z.infer<typeof dealGroup>;
 /** Códigos de produto da Greenn. */
 export const productCodes = z.array(z.string().trim().regex(/^[0-9A-Za-z_-]{1,40}$/, { message: 'Código de produto inválido.' })).max(50).default([]);
 
+/** Compras: "nunca comprou nada" e quem foi ao checkout sem pagar (carrinho abandonado, PIX/boleto não pago, cartão recusado). */
+export const checkoutFields = {
+  notBoughtAny: z.boolean().default(false),
+  checkoutKinds: z.array(z.enum(['abandoned', 'unpaid', 'refused'])).max(3).default([]),
+  checkoutProducts: productCodes,
+  checkoutDays: z.number().int().min(1, { message: 'De 1 a 365 dias.' }).max(365, { message: 'De 1 a 365 dias.' }).nullable().default(null),
+};
+
 export const audience = z.object({
   tagIds: ids,
   /** any: tem alguma das etiquetas; all: tem todas. */
@@ -41,7 +49,8 @@ export const audience = z.object({
   boughtMode: z.enum(['any', 'all']).default('any'),
   /** Não comprou nenhum destes produtos. */
   notBought: productCodes,
-}).default({ tagIds: [], tagMode: 'any', excludeTagIds: [], excludeTagMode: 'any', deals: [], excludeDeals: [], ownerIds: [], teamIds: [], sources: [], contactIds: [], consentOnly: false, bought: [], boughtMode: 'any', notBought: [] });
+  ...checkoutFields,
+}).default({ tagIds: [], tagMode: 'any', excludeTagIds: [], excludeTagMode: 'any', deals: [], excludeDeals: [], ownerIds: [], teamIds: [], sources: [], contactIds: [], consentOnly: false, bought: [], boughtMode: 'any', notBought: [], notBoughtAny: false, checkoutKinds: [], checkoutProducts: [], checkoutDays: null });
 export type Audience = z.infer<typeof audience>;
 
 /** O que acontece quando a pessoa aperta uma tecla na ligação. */

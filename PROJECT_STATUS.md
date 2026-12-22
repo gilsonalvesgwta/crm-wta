@@ -12,6 +12,10 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Público "foi ao checkout e não pagou" (22 dez 2026)
+
+- Campanhas › Público › "Compras e checkout (Greenn)": "Foi até o checkout e não pagou" (carrinho abandonado, PIX/boleto não pago, cartão recusado), de qual produto (ou qualquer) e nos últimos N dias; "Ainda não comprou" ganhou "Nenhum produto (nunca comprou nada)". Resumo "Quem recebe" em português. Automações ganham o "nunca comprou nada".
+
 ### Compras por produto: público "comprou X e não comprou Y" (22 dez 2026)
 
 - Ficha do contato: quadro "Compras" (produto, papel, valor, data, reembolsado).

@@ -90,7 +90,8 @@ const AUDIENCE_LEFT_REASONS = [AUDIENCE_LEFT, 'Saiu do público ao editar a camp
 function fullAudience(au: Audience) {
   return { ...au, tagIds: au.tagIds ?? [], excludeTagIds: au.excludeTagIds ?? [], ownerIds: au.ownerIds ?? [],
     teamIds: au.teamIds ?? [], sources: au.sources ?? [], contactIds: au.contactIds ?? [], consentOnly: !!au.consentOnly,
-    bought: au.bought ?? [], boughtMode: au.boughtMode ?? 'any', notBought: au.notBought ?? [] };
+    bought: au.bought ?? [], boughtMode: au.boughtMode ?? 'any', notBought: au.notBought ?? [],
+    notBoughtAny: !!au.notBoughtAny, checkoutKinds: au.checkoutKinds ?? [], checkoutProducts: au.checkoutProducts ?? [], checkoutDays: au.checkoutDays ?? null };
 }
 
 /** Contatos do público, com o endereço do canal e o último consentimento de marketing (onlyContacts: só confere estes). */
@@ -126,7 +127,7 @@ function audienceSql(p: Params, a: Audience, channel: Channel, onlyContacts?: st
   }
   if (a.contactIds.length) conds.push(`c.id = any(${p.add(a.contactIds)}::uuid[])`);
   // Compras (Greenn): comprou estes e ainda não comprou aqueles.
-  conds.push(...purchaseCond('c.id', { bought: a.bought ?? [], boughtMode: a.boughtMode ?? 'any', notBought: a.notBought ?? [] }, (v) => p.add(v)));
+  conds.push(...purchaseCond('c.id', a, (v) => p.add(v)));
   if (a.createdFrom) conds.push(`c.created_at >= (${p.add(a.createdFrom)}::date at time zone (select timezone from tenants where id = app.tenant_id()))`);
   if (a.createdTo) conds.push(`c.created_at < ((${p.add(a.createdTo)}::date + 1) at time zone (select timezone from tenants where id = app.tenant_id()))`);
   const ch = p.add(consentChannel(channel));
