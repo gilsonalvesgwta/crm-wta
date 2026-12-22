@@ -583,3 +583,24 @@ test('Público "foi ao checkout e não pagou" + "nunca comprou nada"', async () 
   assert.deepEqual(await pv({ checkoutKinds: ['unpaid'], checkoutProducts: ['210817'] }), ['Pix Pendente']);
   assert.equal((await admin.post('/api/v1/campaigns/preview', { channel: 'whatsapp', audience: { checkoutDays: 999 } })).status, 422);
 });
+
+test('Escola: escolher o nicho cria o funil Matrículas e os campos do aluno; painel com visitas, matrículas e série', async () => {
+  const on = await admin.req('PATCH', '/api/v1/tenant', { niche: 'escola' });
+  assert.equal(on.status, 200, JSON.stringify(on.body));
+  assert.deepEqual(on.body.setup, { pipelineCreated: true, fieldsCreated: 7 });
+  assert.deepEqual((await admin.req('PATCH', '/api/v1/tenant', { niche: 'escola' })).body.setup, { pipelineCreated: false, fieldsCreated: 0 });
+  const pipe = (await admin.get('/api/v1/pipelines')).body.find((x: { name: string }) => x.name === 'Matrículas');
+  assert.deepEqual(pipe.stages.map((s: { name: string }) => s.name), ['Novo lead', 'Em atendimento', 'Visita agendada', 'Visita realizada', 'Matrícula em negociação', 'Matriculado', 'Perdido']);
+  const st = Object.fromEntries(pipe.stages.map((s: { name: string; id: string }) => [s.name, s.id])) as Record<string, string>;
+  const c = (await admin.post('/api/v1/contacts', { firstName: 'Mãe da Bia' })).body.id as string;
+  const d = (await admin.post('/api/v1/deals', { pipelineId: pipe.id, title: 'Bia – 1º ano', contactId: c, custom: { serie_interesse: '1_ano', turno: 'manha' } })).body;
+  assert.ok(d.id, JSON.stringify(d));
+  for (const s of ['Visita agendada', 'Visita realizada', 'Matriculado']) assert.equal((await admin.post(`/api/v1/deals/${d.id}/move`, { stageId: st[s] })).status, 200, s);
+  assert.equal((await sales.get(`/api/v1/school-metrics?from=${day(3)}&to=${day(0)}`)).status, 403);
+  const r = await admin.get(`/api/v1/school-metrics?from=${day(3)}&to=${day(0)}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.totals.scheduled, r.body.totals.visited, r.body.totals.enrolled], [1, 1, 1]);
+  const g = r.body.grades.find((x: { grade: string }) => x.grade === '1º ano');
+  assert.deepEqual([g.leads, g.visited, g.enrolled], [1, 1, 1]);
+  await admin.req('PATCH', '/api/v1/tenant', { niche: 'consorcio' });
+});

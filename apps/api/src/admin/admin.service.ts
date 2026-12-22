@@ -8,6 +8,7 @@ import type { Actor } from '../access/actor.js';
 import { AuthService } from '../auth/auth.service.js';
 import { audit } from './audit.js';
 import { setupRealEstate } from '../crm/realestate.service.js';
+import { setupSchool } from '../crm/school.service.js';
 import { CONFIG, type Config } from '../config.js';
 import { assertWithin, seatsInUse, tenantBaseUrl } from '../crm/limits.js';
 
@@ -62,8 +63,8 @@ export class AdminService {
         [patch.name ?? null, patch.timezone ?? null, patch.locale ?? null, patch.niche ?? null]);
       await audit(q, actor, 'tenant.updated', 'tenant', actor.tenantId, { before, after: patch });
       // Imobiliária: cria o funil e os campos do imóvel (o que já existe fica como está).
-      if (patch.niche === 'imobiliaria') {
-        const setup = await setupRealEstate(q);
+      if (patch.niche === 'imobiliaria' || patch.niche === 'escola') {
+        const setup = patch.niche === 'escola' ? await setupSchool(q) : await setupRealEstate(q);
         if (setup.pipelineCreated || setup.fieldsCreated) await audit(q, actor, 'tenant.niche_setup', 'tenant', actor.tenantId, setup);
         return { ...r.rows[0]!, setup };
       }
