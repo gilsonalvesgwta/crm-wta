@@ -321,6 +321,22 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
   const greennProducts = useLoad(() => api<{ products?: { id: string; name: string | null }[] }>('GET', '/api/v1/greenn-sales').then((r) => r.products ?? []).catch(() => []), []);
 
   const setAction = (i: number, a: Action) => setD({ ...d, actions: d.actions.map((x, j) => (j === i ? a : x)) });
+  // Filtro de compras = o primeiro passo "Só continuar se" (conferido na hora, depois das esperas do começo).
+  const purchaseStep = d.actions.find((x): x is Extract<Action, { type: 'check_purchases' }> => x.type === 'check_purchases') ?? null;
+  const setPurchaseFilter = (r: { bought: string[]; boughtMode: 'any' | 'all'; notBought: string[] }) => {
+    const empty = !r.bought.length && !r.notBought.length;
+    const idx = d.actions.findIndex((x) => x.type === 'check_purchases');
+    if (idx >= 0) {
+      setD({ ...d, actions: empty ? d.actions.filter((_, j) => j !== idx) : d.actions.map((x, j) => (j === idx ? { type: 'check_purchases', ...r } : x)) });
+      return;
+    }
+    if (empty) return;
+    let at = 0;
+    while (at < d.actions.length && d.actions[at]!.type === 'wait') at++;
+    const step: Action = { type: 'check_purchases', ...r };
+    const wait: Action[] = isGreennTrigger(d.trigger.type) && at === 0 ? [{ type: 'wait', minutes: 10 }] : [];
+    setD({ ...d, actions: [...d.actions.slice(0, at), ...wait, step, ...d.actions.slice(at)] });
+  };
   const move = (i: number, by: number) => {
     const list = [...d.actions];
     const [a] = list.splice(i, 1);
@@ -441,6 +457,14 @@ function RuleDialog({ id, initial, accounts, variables, onClose, onSaved }: {
                 {(tags ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </Select>
               <Field label="Origem" value={d.filters.source ?? ''} onChange={(e) => setD({ ...d, filters: { ...d.filters, source: e.target.value } })} placeholder="Ex.: site, instagram" />
+            </div>
+            <div className="mt-4 flex flex-col gap-2 rounded-[8px] border border-line p-3">
+              <p className="text-[13px] font-semibold">Compras (Greenn): só para quem comprou… e ainda não comprou…</p>
+              <p className="text-[12px] text-muted">
+                Ex.: comprou o Louvor Fácil e ainda não comprou o Modo Teclado. Vale qualquer compra da pessoa (antes, agora ou no order bump), paga e não reembolsada.
+                Confere na hora do envio: vira o passo &quot;Só continuar se&quot; em &quot;2. Fazer&quot;{isGreennTrigger(d.trigger.type) ? ', depois de uma espera de 10 minutos para o order bump do mesmo pedido chegar' : ''}.
+              </p>
+              <PurchaseRuleFields value={purchaseStep ?? { bought: [], boughtMode: 'any', notBought: [] }} onChange={setPurchaseFilter} />
             </div>
           </details>
         </fieldset>
