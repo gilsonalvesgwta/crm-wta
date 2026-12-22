@@ -41,8 +41,12 @@ const UTM: Record<string, keyof FormExtract['touch']> = {
   utm_source: 'source', utm_medium: 'medium', utm_campaign: 'campaign', utm_term: 'term', utm_content: 'content',
   origem: 'source', source: 'source', campanha: 'campaign', campaign: 'campaign',
   page_url: 'landingPage', pagina: 'landingPage', landing_page: 'landingPage', url: 'landingPage', referrer: 'referrer', referer: 'referrer',
+  // Campos ocultos com nome em português (comuns no Elementor).
+  fonte: 'source', midia: 'medium', meio: 'medium', medium: 'medium', conteudo: 'content', content: 'content', anuncio: 'content',
+  termo: 'term', term: 'term', palavra_chave: 'term', url_da_pagina: 'landingPage', pagina_url: 'landingPage', endereco_da_pagina: 'landingPage',
 };
-const TRACKING = new Set(['fbclid', 'gclid', 'wbraid', 'gbraid', 'ttclid', 'msclkid', 'fbp', 'fbc', '_fbp', '_fbc']);
+const TRACKING = new Set(['fbclid', 'gclid', 'wbraid', 'gbraid', 'ttclid', 'msclkid', 'fbp', 'fbc', '_fbp', '_fbc',
+  'facebook_browser_id', 'facebook_click_id', 'identificador_do_evento', 'id_do_evento', 'evento_id', 'client_user_agent', 'user_agent', 'ip_do_cliente']);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -164,11 +168,13 @@ function collect(body: unknown): { label: string; value: string }[] {
   // Elementor (JSON): meta.page_url = página onde o formulário foi enviado.
   const meta = b.meta as Record<string, { value?: unknown }> | undefined;
   if (meta && typeof meta === 'object') push('page_url', text(meta.page_url?.value));
+  // Elementor (formulário enviado como campos de formulário): meta[page_url][value].
+  if (typeof b['meta[page_url][value]'] === 'string') push('page_url', text(b['meta[page_url][value]']));
 
   // Demais campos simples (formulário HTML, Contact Form 7, WPForms, Elementor simples, JSON plano), um nível dentro de objetos.
   const walk = (o: Record<string, unknown>, prefix: string, depth: number) => {
     for (const [k, v] of Object.entries(o)) {
-      if (!prefix && (/^fields(\[|$)/.test(k) || k === 'meta')) continue;
+      if (!prefix && (/^(fields|meta|form)(\[|$)/.test(k))) continue;
       const t = text(v);
       if (t !== null) push(prefix ? `${prefix} ${k}` : k, t);
       else if (v && typeof v === 'object' && !Array.isArray(v) && depth < 2) walk(v as Record<string, unknown>, prefix ? `${prefix} ${k}` : k, depth + 1);
@@ -241,12 +247,35 @@ export function leadFormResponseKey(body: unknown, query: Record<string, unknown
 /** Nota com as respostas do formulário. */
 export function leadFormNote(formName: string, x: FormExtract): string {
   const lines = [`Formulário "${formName}"`];
-  for (const a of x.answers) lines.push(`${a.label}: ${a.value}`);
+  if (x.answers.length) {
+    lines.push('', 'Respostas');
+    for (const a of x.answers) lines.push(`• ${a.label}: ${a.value}`);
+  }
   const t = x.touch;
-  const origin = [t.source && `origem ${t.source}`, t.medium && `meio ${t.medium}`, t.campaign && `campanha ${t.campaign}`, t.content && `anúncio ${t.content}`, t.term && `termo ${t.term}`].filter(Boolean);
-  if (origin.length) lines.push(`Origem: ${origin.join(', ')}`);
-  if (t.landingPage) lines.push(`Página: ${t.landingPage}`);
+  const from = [
+    t.source || t.medium ? `• Origem: ${[sourceName(t.source), mediumName(t.medium)].filter(Boolean).join(' · ')}` : null,
+    t.campaign ? `• Campanha: ${t.campaign}` : null,
+    t.content ? `• Anúncio: ${t.content}` : null,
+    t.term ? `• Palavra-chave: ${t.term}` : null,
+    t.landingPage ? `• Página: ${shortUrl(t.landingPage)}` : null,
+  ].filter((l): l is string => !!l);
+  if (from.length) lines.push('', 'De onde veio', ...from);
   return lines.join('\n').slice(0, 10000);
+}
+
+const SOURCES: Record<string, string> = {
+  facebook: 'Facebook', fb: 'Facebook', meta: 'Meta (Facebook/Instagram)', instagram: 'Instagram', ig: 'Instagram', google: 'Google',
+  youtube: 'YouTube', tiktok: 'TikTok', whatsapp: 'WhatsApp', linkedin: 'LinkedIn', email: 'E-mail', bing: 'Bing', kwai: 'Kwai',
+};
+const MEDIUMS: Record<string, string> = {
+  paid: 'anúncio pago', cpc: 'anúncio pago', ppc: 'anúncio pago', paid_social: 'anúncio pago', paidsocial: 'anúncio pago', ads: 'anúncio pago', pago: 'anúncio pago',
+  organic: 'orgânico', organico: 'orgânico', social: 'rede social', email: 'e-mail', referral: 'indicação de site', bio: 'link da bio', stories: 'stories',
+};
+const sourceName = (s: string | null) => (s ? SOURCES[formKey(s)] ?? s : null);
+const mediumName = (s: string | null) => (s ? MEDIUMS[formKey(s)] ?? s : null);
+/** Endereço sem "https://" nem parâmetros (lp.site.com.br/matriculas-2027). */
+function shortUrl(u: string): string {
+  try { const x = new URL(u); return `${x.host}${x.pathname.replace(/\/$/, '')}`; } catch { return u.slice(0, 200); }
 }
 
 /**
