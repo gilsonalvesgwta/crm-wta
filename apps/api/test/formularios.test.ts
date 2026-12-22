@@ -263,4 +263,36 @@ describe('formulários: endereço exclusivo, sem chave e sem n8n', () => {
     assert.equal((await admin.del(`/api/v1/lead-forms/${form.id}`)).status, 204);
     assert.equal((await send(rot.body.url, '{"nome":"X","email":"x@x.test"}', 'application/json')).statusCode, 404);
   });
+
+  test('Elementor (escola): cada resposta no campo certo do negócio, etiqueta e título com a resposta', async () => {
+    const serie = await admin.post('/api/v1/custom-fields', { entity: 'deal', key: 'serie_interesse', label: 'Série de interesse', type: 'select',
+      options: [{ value: 'infantil_1', label: 'Infantil 1' }, { value: 'ano_1', label: '1º ano' }] });
+    assert.equal(serie.status, 201, JSON.stringify(serie.body));
+    assert.equal((await admin.post('/api/v1/custom-fields', { entity: 'deal', key: 'melhor_dia', label: 'Melhor dia para visita', type: 'text' })).status, 201);
+    const c = await admin.post('/api/v1/lead-forms', { name: 'Matrículas 2027', pipelineId, stageId: stages['Contato feito'], dealTitle: '{{nome}} – {{Série de interesse}}',
+      fieldMap: [{ field: 'Série de interesse', to: 'deal:serie_interesse' }, { field: 'Série de interesse', to: 'tag' }, { field: 'Melhor dia para visita', to: 'deal:melhor_dia' }] });
+    assert.equal(c.status, 201, JSON.stringify(c.body));
+    assert.equal((await admin.post('/api/v1/lead-forms', { name: 'X', fieldMap: [{ field: 'a', to: 'deal:Bad Key' }] })).status, 422);
+    const body = [
+      ['fields[name][title]', 'Nome do responsável'], ['fields[name][value]', 'Marina Lopes'],
+      ['fields[whats][title]', 'WhatsApp'], ['fields[whats][value]', '(41) 99876-5432'],
+      ['fields[serie][title]', 'Série de interesse'], ['fields[serie][value]', '1º Ano'],
+      ['fields[dia][title]', 'Melhor dia para visita'], ['fields[dia][value]', 'Quinta à tarde'],
+      ['form[name]', 'MATRICULAS 2027'],
+    ].map(([k, v]) => `${encodeURIComponent(k!)}=${encodeURIComponent(v!)}`).join('&');
+    const r = await send(c.body.url, body, 'application/x-www-form-urlencoded', {}, '203.0.113.77');
+    assert.equal(r.statusCode, 200, r.body);
+    const ct = (await f.admin.query<{ id: string; first_name: string }>(
+      `select c.id, c.first_name from contacts c join contact_phones p on p.contact_id = c.id where p.e164 = '+5541998765432'`)).rows[0]!;
+    assert.equal(ct.first_name, 'Marina');
+    const d = (await f.admin.query<{ title: string; custom: Record<string, unknown> }>('select title, custom from deals where contact_id = $1', [ct.id])).rows[0]!;
+    assert.equal(d.title, 'Marina Lopes – 1º Ano');
+    assert.deepEqual([d.custom.serie_interesse, d.custom.melhor_dia], ['ano_1', 'Quinta à tarde'], 'opção pelo nome, sem diferença de maiúscula');
+    const tag = (await f.admin.query<{ name: string }>('select t.name from contact_tags ct join tags t on t.id = ct.tag_id where ct.contact_id = $1', [ct.id])).rows.map((x) => x.name);
+    assert.ok(tag.includes('1º Ano'), JSON.stringify(tag));
+    const note = (await f.admin.query<{ body: string }>('select n.body from notes n join deals d on d.id = n.deal_id where d.contact_id = $1', [ct.id])).rows[0]!.body;
+    assert.match(note, /Melhor dia para visita: Quinta à tarde/, 'a resposta continua na anotação');
+    const item = (await admin.get('/api/v1/lead-forms')).body.items.find((x: { id: string }) => x.id === c.body.id);
+    assert.equal(item.fieldMap.length, 3);
+  });
 });

@@ -19,6 +19,10 @@ const formBody = z.object({
   ownerId: uuid.nullable().optional(),
   tagIds: z.array(uuid).max(10, { message: 'No máximo 10 etiquetas.' }).optional(),
   redirectUrl: optText(2000).refine((v) => !v || /^https?:\/\/[^\s]+$/.test(v), { message: 'Informe um endereço começando com https://' }),
+  fieldMap: z.array(z.object({
+    field: z.string().trim().min(1).max(200),
+    to: z.string().regex(/^(tag|(deal|contact):[a-z0-9_]{1,60})$/, { message: 'Destino inválido.' }),
+  })).max(40).optional(),
 });
 
 /** Formulários externos: cadastro (Configurações › Formulários). */

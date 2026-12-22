@@ -5,7 +5,9 @@ import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
 import { normalizeEmail, normalizePhone } from '../domain/contact-data.js';
-import { extractLeadForm, leadFormNote, leadFormResponseKey, type FormExtract } from '../domain/lead-form.js';
+import { coerceAnswer, extractLeadForm, formKey, leadFormNote, leadFormResponseKey, type FormExtract } from '../domain/lead-form.js';
+import { applyCustomFields } from '../domain/custom-fields.js';
+import { fieldDefs } from '../crm/fields.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
 import { actorForMembership } from '../crm/system-actor.js';
@@ -14,12 +16,15 @@ import { InboundService } from './inbound.service.js';
 export type LeadFormInput = {
   name: string; active?: boolean; pipelineId?: string | null; stageId?: string | null; reuseOpenDeal?: boolean;
   dealTitle?: string | null; ownerId?: string | null; tagIds?: string[]; redirectUrl?: string | null;
+  /** Para onde vai cada resposta: "deal:<campo>", "contact:<campo>" ou "tag" (etiqueta com a resposta). */
+  fieldMap?: FieldMapItem[];
 };
+export type FieldMapItem = { field: string; to: string };
 
 type Row = {
   id: string; tenant_id: string; name: string; active: boolean; token_version: number; pipeline_id: string | null; stage_id: string | null;
   reuse_open_deal: boolean; deal_title: string | null; owner_membership_id: string | null; tag_ids: string[]; redirect_url: string | null;
-  created_by: string | null;
+  created_by: string | null; field_map: FieldMapItem[];
 };
 
 const MAX_FORMS = 50;
@@ -75,7 +80,7 @@ export class LeadFormsService {
 
   private static readonly SELECT = `
     select f.id, f.name, f.active, f.token_version, f.pipeline_id as "pipelineId", f.stage_id as "stageId", f.reuse_open_deal as "reuseOpenDeal",
-           f.deal_title as "dealTitle", f.owner_membership_id as "ownerId", f.tag_ids as "tagIds", f.redirect_url as "redirectUrl",
+           f.deal_title as "dealTitle", f.owner_membership_id as "ownerId", f.tag_ids as "tagIds", f.redirect_url as "redirectUrl", f.field_map as "fieldMap",
            f.received_count as "receivedCount", f.last_received_at as "lastReceivedAt", f.last_error as "lastError", f.last_fields as "lastFields",
            f.created_at as "createdAt",
            (select p.name from pipelines p where p.id = f.pipeline_id) as "pipelineName",
@@ -119,10 +124,10 @@ export class LeadFormsService {
       if (n >= MAX_FORMS) throw Problem.badRequest('Limite de formulários.', [{ field: 'name', message: `No máximo ${MAX_FORMS} formulários por empresa.` }]);
       const { stageId, tags } = await this.check(q, input);
       const id = (await q.query<{ id: string }>(
-        `insert into lead_forms (tenant_id, name, active, pipeline_id, stage_id, reuse_open_deal, deal_title, owner_membership_id, tag_ids, redirect_url, created_by)
-         values (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
+        `insert into lead_forms (tenant_id, name, active, pipeline_id, stage_id, reuse_open_deal, deal_title, owner_membership_id, tag_ids, redirect_url, created_by, field_map)
+         values (app.tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb) returning id`,
         [input.name, input.active ?? true, input.pipelineId ?? null, stageId, input.reuseOpenDeal ?? true, input.dealTitle ?? null,
-          input.ownerId ?? actor.membershipId, tags, input.redirectUrl ?? null, actor.membershipId])).rows[0]!.id;
+          input.ownerId ?? actor.membershipId, tags, input.redirectUrl ?? null, actor.membershipId, JSON.stringify(input.fieldMap ?? [])])).rows[0]!.id;
       await audit(q, actor, 'lead_form.created', 'lead_form', id, { name: input.name });
       return this.view((await q.query<Record<string, unknown> & { id: string; token_version: number }>(`${LeadFormsService.SELECT} where f.id = $1`, [id])).rows[0]!);
     });
@@ -133,9 +138,9 @@ export class LeadFormsService {
       const { stageId, tags } = await this.check(q, input);
       const r = await q.query(
         `update lead_forms set name = $2, active = $3, pipeline_id = $4, stage_id = $5, reuse_open_deal = $6, deal_title = $7,
-                owner_membership_id = $8, tag_ids = $9, redirect_url = $10 where id = $1`,
+                owner_membership_id = $8, tag_ids = $9, redirect_url = $10, field_map = coalesce($11::jsonb, field_map) where id = $1`,
         [id, input.name, input.active ?? true, input.pipelineId ?? null, stageId, input.reuseOpenDeal ?? true, input.dealTitle ?? null,
-          input.ownerId ?? null, tags, input.redirectUrl ?? null]);
+          input.ownerId ?? null, tags, input.redirectUrl ?? null, input.fieldMap ? JSON.stringify(input.fieldMap) : null]);
       if (!r.rowCount) throw Problem.notFound('Formulário não encontrado.');
       await audit(q, actor, 'lead_form.updated', 'lead_form', id, { name: input.name });
       return this.view((await q.query<Record<string, unknown> & { id: string; token_version: number }>(`${LeadFormsService.SELECT} where f.id = $1`, [id])).rows[0]!);
@@ -304,6 +309,8 @@ export class LeadFormsService {
             [body, actor.membershipId, dealAlive ? row!.deal_id : contactId])).rows[0]!.id;
         }
       }
+      const dealAlive = row!.deal_id ? (await q.query('select 1 from deals where id = $1', [row!.deal_id])).rowCount : 0;
+      await applyFieldMap(q, form.field_map, x, contactId, dealAlive ? row!.deal_id : null);
       await q.query(
         `update lead_form_responses set note_id = $2, field_count = greatest(field_count, $3), updates = updates + 1 where id = $1`,
         [row!.id, noteId, size]);
@@ -329,7 +336,9 @@ export class LeadFormsService {
         order by d.updated_at desc limit 1`, [form.pipeline_id, email, phone])).rows[0]?.id ?? null) : null;
     const stage = form.stage_id && form.pipeline_id ? await this.db.app(ctx, async (q) =>
       (await q.query('select 1 from pipeline_stages where id = $1 and pipeline_id = $2', [form.stage_id, form.pipeline_id])).rowCount ? form.stage_id : null) : null;
-    const title = (form.deal_title?.replace(/\{\{\s*nome\s*\}\}/gi, name ?? '').trim() || `${form.name} – ${name ?? email ?? phone ?? 'Lead'}`).slice(0, 200);
+    const answer = (k: string) => x.fields.find((f) => formKey(f.label) === formKey(k))?.value ?? '';
+    const title = (form.deal_title?.replace(/\{\{\s*nome\s*\}\}/gi, name ?? '').replace(/\{\{\s*([^}]{1,80}?)\s*\}\}/g, (_m, k: string) => answer(k)).replace(/\s+/g, ' ').replace(/[\s–-]+$/, '').trim()
+      || `${form.name} – ${name ?? email ?? phone ?? 'Lead'}`).slice(0, 200);
     const r = await this.inbound.receive(actor, {
       contact: {
         name: x.firstName ? null : name, firstName: x.firstName, lastName: x.firstName ? x.lastName : null,
@@ -345,6 +354,49 @@ export class LeadFormsService {
     const noteId = await this.db.app(ctx, async (q) => (await q.query<{ id: string }>(
       `insert into notes (tenant_id, body, author_membership_id, ${dealId ? 'deal_id' : 'contact_id'}) values (app.tenant_id(), $1, $2, $3) returning id`,
       [leadFormNote(form.name, x), actor.membershipId, dealId ?? r.contactId])).rows[0]!.id);
+    await this.db.app(ctx, (q) => applyFieldMap(q, form.field_map, x, r.contactId, dealId));
     return { contactId: r.contactId, dealId, noteId };
+  }
+}
+
+/**
+ * Leva as respostas escolhidas para o campo do negócio, o campo do contato ou uma etiqueta
+ * (com o texto da resposta). Resposta que não serve para o campo (ex.: opção inexistente)
+ * fica só na nota. Não apaga nada que já esteja preenchido com outra resposta vazia.
+ */
+export async function applyFieldMap(q: Q, map: FieldMapItem[] | null | undefined, x: FormExtract, contactId: string, dealId: string | null): Promise<void> {
+  if (!map?.length) return;
+  const value = (field: string) => x.fields.find((f) => formKey(f.label) === formKey(field))?.value?.trim() || null;
+  const sets: Record<'deal' | 'contact', Record<string, unknown>> = { deal: {}, contact: {} };
+  for (const m of map) {
+    const v = value(m.field);
+    if (!v) continue;
+    if (m.to === 'tag') {
+      const name = v.slice(0, 60);
+      const t = (await q.query<{ id: string }>(
+        `with ins as (insert into tags (tenant_id, name) values (app.tenant_id(), $1) on conflict do nothing returning id)
+         select id from ins union all select id from tags where lower(name) = lower($1) limit 1`, [name])).rows[0];
+      if (t) await q.query('insert into contact_tags (tenant_id, contact_id, tag_id) values (app.tenant_id(), $1, $2) on conflict do nothing', [contactId, t.id]);
+      continue;
+    }
+    const mt = /^(deal|contact):([a-z0-9_]{1,60})$/.exec(m.to);
+    if (!mt || (mt[1] === 'deal' && !dealId)) continue;
+    sets[mt[1] as 'deal' | 'contact'][mt[2]!] = v;
+  }
+  for (const entity of ['deal', 'contact'] as const) {
+    const input = sets[entity];
+    if (!Object.keys(input).length) continue;
+    const id = entity === 'deal' ? dealId! : contactId;
+    const defs = await fieldDefs(q, entity);
+    const table = entity === 'deal' ? 'deals' : 'contacts';
+    const current = (await q.query<{ custom: Record<string, unknown> }>(`select custom from ${table} where id = $1`, [id])).rows[0]?.custom ?? {};
+    const ok: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(input)) {
+      const def = defs.find((d) => d.key === k && !d.archived);
+      if (!def) continue;
+      const r = applyCustomFields(defs, { [k]: coerceAnswer(def, String(v)) }, current, { partial: true });
+      if (!r.errors.length) ok[k] = r.value[k];
+    }
+    if (Object.keys(ok).length) await q.query(`update ${table} set custom = custom || $2::jsonb where id = $1`, [id, JSON.stringify(ok)]);
   }
 }

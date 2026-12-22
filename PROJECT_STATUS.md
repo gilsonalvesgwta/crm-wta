@@ -12,6 +12,11 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Formulários: cada resposta no campo certo (22 dez 2026)
+
+- Configurações › Formulários › editar: "Para onde vai cada resposta" (perguntas do último envio): só na anotação, virar etiqueta (com a resposta), campo do negócio ou campo do contato. Opção de lista pelo nome (sem acento/maiúscula), data dd/mm/aaaa, valor em reais. A resposta continua na anotação.
+- Título do negócio aceita {{Nome da pergunta}} (ex.: {{nome}} – {{Série de interesse}}). Migração 0063 (lead_forms.field_map).
+
 ### Público "foi ao checkout e não pagou" (22 dez 2026)
 
 - Campanhas › Público › "Compras e checkout (Greenn)": "Foi até o checkout e não pagou" (carrinho abandonado, PIX/boleto não pago, cartão recusado), de qual produto (ou qualquer) e nos últimos N dias; "Ainda não comprou" ganhou "Nenhum produto (nunca comprou nada)". Resumo "Quem recebe" em português. Automações ganham o "nunca comprou nada".
