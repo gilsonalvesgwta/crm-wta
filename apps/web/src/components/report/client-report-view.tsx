@@ -29,7 +29,7 @@ export type ClientReport = {
   campaigns: {
     rows: { name: string; spendCents: number; clicks: number; landingPageViews: number; sales: number; bumps: number; revenueCents: number; metaPurchases: number; metaPurchaseCents: number; roas: number | null; cpaCents: number | null; leads: number; conversations: number; crmLeads: number; funnel: ReportFunnel }[];
     unattributed: { sales: number; bumps: number; revenueCents: number };
-    totals: { sales: number; bumps: number; revenueCents: number; spendCents: number; clicks: number; metaPurchases: number; metaPurchaseCents: number };
+    totals: { sales: number; bumps: number; revenueCents: number; spendCents: number; clicks: number; metaPurchases: number; metaPurchaseCents: number; leads: number; conversations: number; crmLeads: number };
   } | null;
 };
 
