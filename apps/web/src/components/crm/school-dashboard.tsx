@@ -54,7 +54,7 @@ export function SchoolDashboard() {
   const m = data.data;
   const t = m?.totals;
 
-  const rows: AdRow[] = !m ? [] : group === 'ad' ? m.ads : [...m.ads.reduce((acc, a) => {
+  const rows: AdRow[] = !m?.ads ? [] : group === 'ad' ? m.ads : [...m.ads.reduce((acc, a) => {
     const k = a.campaignId ?? a.adId;
     const cur = acc.get(k) ?? { ...a, adId: k, adName: a.campaignName ?? a.adName, adsetName: null, spendCents: 0, leads: 0, scheduled: 0, visited: 0, proposals: 0, won: 0, vgvCents: 0 };
     cur.spendCents += a.spendCents; cur.leads += a.leads; cur.scheduled += a.scheduled; cur.visited += a.visited; cur.proposals += a.proposals; cur.won += a.won; cur.vgvCents += a.vgvCents;
@@ -148,7 +148,7 @@ export function SchoolDashboard() {
               )}
             </Panel>
 
-            {m.grades.length ? (
+            {m.grades?.length ? (
               <Panel title="Por série de interesse" description="Leads (negócios abertos no período), visitas realizadas e matrículas de cada série.">
                 <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela por série">
                   <table className="w-full min-w-[480px] text-sm">
@@ -173,7 +173,7 @@ export function SchoolDashboard() {
               </Panel>
             ) : null}
 
-            {m.sources.length ? (
+            {m.sources?.length ? (
               <Panel title="De onde vieram os leads">
                 <ul className="flex flex-wrap gap-2">
                   {m.sources.map((s) => <li key={s.source} className="rounded-full bg-surface-2 px-3 py-1 text-[13px]"><b>{int(s.count)}</b> {s.source}</li>)}

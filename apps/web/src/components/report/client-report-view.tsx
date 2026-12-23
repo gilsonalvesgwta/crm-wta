@@ -255,7 +255,18 @@ function OneFunnel({ kind, n, p, orders, prevOrders, newContacts, prevNewContact
   );
 }
 
-function Funnel({ f }: { f: NonNullable<ClientReport['funnel']> }) {
+/** Servidor ainda na versão anterior (um funil só): vira o funil de venda. */
+function asGroups(x: unknown): FunnelNums {
+  const o = (x ?? {}) as Partial<FunnelNums> & Record<string, number>;
+  if (o.sales && typeof o.sales === 'object') return o as FunnelNums;
+  const g: Group = { campaigns: 1, spendCents: o.spendCents ?? 0, impressions: o.impressions ?? 0, clicks: o.clicks ?? 0, landingPageViews: o.landingPageViews ?? 0,
+    checkouts: o.checkouts ?? 0, leads: 0, conversations: o.conversations ?? 0, crmLeads: 0, sales: o.orders ?? 0, revenueCents: 0 };
+  const empty: Group = { ...g, campaigns: 0, spendCents: 0, impressions: 0, clicks: 0, landingPageViews: 0, checkouts: 0, conversations: 0, sales: 0 };
+  return { sales: g, leads: empty, whatsapp: empty, orders: o.orders ?? 0, newContacts: 0 };
+}
+
+function Funnel({ f: raw }: { f: NonNullable<ClientReport['funnel']> }) {
+  const f = { show: Array.isArray(raw.show) ? raw.show : [], now: asGroups(raw.now), previous: asGroups(raw.previous) };
   const show = f.show.length ? f.show : (['sales'] as ReportFunnel[]);
   return (
     <Section title={show.length > 1 ? 'Funis das campanhas' : 'Funil das campanhas'} icon={<MousePointerClick size={15} />}>
@@ -375,18 +386,19 @@ const RESULT_LABEL: Record<ReportFunnel, [string, string]> = { sales: ['venda', 
 
 function Campaigns({ c, funnels }: { c: NonNullable<ClientReport['campaigns']>; funnels: ReportFunnel[] }) {
   const sales = funnels.includes('sales');
+  if (!Array.isArray(c?.rows)) return null;
   if (!c.rows.length && !(sales && c.unattributed.sales)) return null;
   const t = c.totals;
   const share = t.sales ? (t.sales - c.unattributed.sales) / t.sales : null;
-  const resultOf = (r: { funnel: ReportFunnel; sales: number; leads: number; conversations: number }) => (r.funnel === 'whatsapp' ? r.conversations : r.funnel === 'leads' ? r.leads : r.sales);
+  const resultOf = (r: { funnel: ReportFunnel; sales: number; leads: number; conversations: number }) => (r.funnel === 'whatsapp' ? r.conversations ?? 0 : r.funnel === 'leads' ? r.leads ?? 0 : r.sales);
   const resultText = (r: { funnel: ReportFunnel; sales: number; leads: number; conversations: number }) => {
-    const n = resultOf(r); const [one, many] = RESULT_LABEL[r.funnel]; return `${int(n)} ${n === 1 ? one : many}`;
+    const n = resultOf(r); const [one, many] = RESULT_LABEL[r.funnel] ?? RESULT_LABEL.sales; return `${int(n)} ${n === 1 ? one : many}`;
   };
   const head = ['Campanha', 'Objetivo', 'Investimento', 'Cliques', 'Resultado', 'Custo por resultado', ...(sales ? ['Faturamento', 'ROAS'] : [])];
   type Line = { key: string; name: string; muted?: boolean; total?: boolean; v: string[] };
   const lines: Line[] = c.rows.map((r, i) => ({
     key: `r${i}`, name: r.name,
-    v: [FUNNEL_INFO[r.funnel].title, brl(r.spendCents), int(r.clicks), resultText(r), brl(resultOf(r) ? Math.round(r.spendCents / resultOf(r)) : null),
+    v: [(FUNNEL_INFO[r.funnel] ?? FUNNEL_INFO.sales).title, brl(r.spendCents), int(r.clicks), resultText(r), brl(resultOf(r) ? Math.round(r.spendCents / resultOf(r)) : null),
       ...(sales ? [r.funnel === 'sales' || r.revenueCents ? brl(r.revenueCents) : '—', r.revenueCents && r.spendCents ? x2(r.revenueCents / r.spendCents) : '—'] : [])],
   }));
   if (sales && (c.unattributed.sales || c.unattributed.bumps)) {
@@ -466,7 +478,7 @@ export function ClientReportView({ data, header, hidden }: { data: ClientReport;
         {show('funnel') ? <Funnel f={data.funnel!} /> : null}
         {show('offers') ? <Offers o={data.offers!} /> : null}
         {show('audience') ? <Audience a={data.audience!} /> : null}
-        {show('campaigns') ? <Campaigns c={data.campaigns!} funnels={data.funnel?.show ?? ['sales']} /> : null}
+        {show('campaigns') ? <Campaigns c={data.campaigns!} funnels={Array.isArray(data.funnel?.show) && data.funnel!.show.length ? data.funnel!.show : ['sales']} /> : null}
       </div>
       <p className="mt-6 text-center text-[11px] text-[var(--r-muted)]">Setas comparam com o período anterior do mesmo tamanho. Vendas e faturamento vêm da plataforma de vendas; impressões, cliques e público, da Meta.</p>
     </div>
