@@ -15,15 +15,37 @@ import { FunnelService } from './funnel.service.js';
 /** Blocos do painel que o gestor liga e desliga para o cliente. */
 export const REPORT_BLOCKS = ['finance', 'daily', 'funnel', 'audience', 'offers', 'campaigns'] as const;
 export type ReportBlock = (typeof REPORT_BLOCKS)[number];
-export type ReportSettings = { title: string; blocks: Record<ReportBlock, boolean>; taxPercent: number; feePercent: number };
+/** Funis que o painel mostra, um por objetivo de campanha. */
+export const REPORT_FUNNELS = ['sales', 'leads', 'whatsapp'] as const;
+export type ReportFunnel = (typeof REPORT_FUNNELS)[number];
+export type ReportSettings = { title: string; blocks: Record<ReportBlock, boolean>; taxPercent: number; feePercent: number; funnels: ReportFunnel[] };
+
+/** Quem vende pela Greenn começa com financeiro e venda; quem capta leads, com cadastro e WhatsApp. */
+const sellsOnline = (niche: string | null) => niche === 'infoproduto';
+const defaultFunnels = (niche: string | null): ReportFunnel[] => (sellsOnline(niche) ? ['sales', 'whatsapp'] : ['leads', 'whatsapp']);
+function readFunnels(raw: unknown, niche: string | null): ReportFunnel[] {
+  const f = (raw && typeof raw === 'object' ? (raw as Record<string, unknown>).funnels : null);
+  return Array.isArray(f) ? REPORT_FUNNELS.filter((x) => f.includes(x)) : defaultFunnels(niche);
+}
+
+/** Objetivo da campanha: conversa (WhatsApp/Direct), cadastro (lead) ou venda no site. */
+export function funnelOf(r: { objective: string | null; conversations: number; leads: number }): ReportFunnel {
+  const o = (r.objective ?? '').toUpperCase();
+  if (o === 'MESSAGES' || (r.conversations > 0 && o !== 'OUTCOME_SALES' && o !== 'CONVERSIONS')) return 'whatsapp';
+  if (o === 'OUTCOME_LEADS' || o === 'LEAD_GENERATION' || (r.leads > 0 && o !== 'OUTCOME_SALES' && o !== 'CONVERSIONS')) return 'leads';
+  if (o === 'OUTCOME_ENGAGEMENT' && r.conversations > 0) return 'whatsapp';
+  return 'sales';
+}
 
 type Ctx = { tenantId: string; userId: string | null };
 const hashToken = (t: string) => createHash('sha256').update(t, 'utf8').digest('hex');
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-function readBlocks(raw: unknown): Record<ReportBlock, boolean> {
+function readBlocks(raw: unknown, niche: string | null): Record<ReportBlock, boolean> {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  return Object.fromEntries(REPORT_BLOCKS.map((k) => [k, o[k] !== false])) as Record<ReportBlock, boolean>;
+  // Sem escolha salva: quem não vende pela Greenn começa sem os blocos de faturamento.
+  const def = (k: ReportBlock) => sellsOnline(niche) || !['finance', 'daily', 'offers'].includes(k);
+  return Object.fromEntries(REPORT_BLOCKS.map((k) => [k, typeof o[k] === 'boolean' ? o[k] as boolean : def(k)])) as Record<ReportBlock, boolean>;
 }
 
 /**
@@ -49,8 +71,9 @@ export class ClientReportService {
   private async settingsIn(q: Q): Promise<ReportSettings & { shared: boolean; sharedAt: Date | null; sealed: Buffer | null }> {
     const r = (await q.query<{ title: string; blocks: unknown; tax_percent: string; fee_percent: string; share_token_hash: string | null; shared_at: Date | null; share_token_sealed: Buffer | null }>(
       'select title, blocks, tax_percent::text, fee_percent::text, share_token_hash, shared_at, share_token_sealed from client_reports')).rows[0];
+    const niche = (await q.query<{ n: string | null }>('select niche as n from tenants where id = app.tenant_id()')).rows[0]?.n ?? null;
     return {
-      title: r?.title ?? 'Resultados das campanhas', blocks: readBlocks(r?.blocks), taxPercent: Number(r?.tax_percent ?? 0), feePercent: Number(r?.fee_percent ?? 0),
+      title: r?.title ?? 'Resultados das campanhas', blocks: readBlocks(r?.blocks, niche), funnels: readFunnels(r?.blocks, niche), taxPercent: Number(r?.tax_percent ?? 0), feePercent: Number(r?.fee_percent ?? 0),
       shared: !!r?.share_token_hash, sharedAt: r?.shared_at ?? null, sealed: r?.share_token_sealed ?? null,
     };
   }
@@ -64,7 +87,7 @@ export class ClientReportService {
     AdsService.assertCompanyView(actor);
     return this.db.app(tenantCtx(actor), async (q) => {
       const s = await this.settingsIn(q);
-      return { title: s.title, blocks: s.blocks, taxPercent: s.taxPercent, feePercent: s.feePercent, shared: s.shared, sharedAt: s.sharedAt,
+      return { title: s.title, blocks: s.blocks, funnels: s.funnels, taxPercent: s.taxPercent, feePercent: s.feePercent, shared: s.shared, sharedAt: s.sharedAt,
         token: s.shared ? this.link(actor.tenantId!, s.sealed) : null };
     });
   }
@@ -73,12 +96,13 @@ export class ClientReportService {
     AdsService.assertCompanyView(actor);
     await this.db.app(tenantCtx(actor), async (q) => {
       const cur = await this.settingsIn(q);
-      const next = { title: p.title?.trim() || cur.title, blocks: { ...cur.blocks, ...(p.blocks ?? {}) }, taxPercent: p.taxPercent ?? cur.taxPercent, feePercent: p.feePercent ?? cur.feePercent };
+      const next = { title: p.title?.trim() || cur.title, blocks: { ...cur.blocks, ...(p.blocks ?? {}) }, funnels: p.funnels ?? cur.funnels,
+        taxPercent: p.taxPercent ?? cur.taxPercent, feePercent: p.feePercent ?? cur.feePercent };
       await q.query(
         `insert into client_reports (tenant_id, title, blocks, tax_percent, fee_percent, updated_by) values (app.tenant_id(), $1, $2::jsonb, $3, $4, $5)
          on conflict (tenant_id) do update set title = excluded.title, blocks = excluded.blocks, tax_percent = excluded.tax_percent,
            fee_percent = excluded.fee_percent, updated_by = excluded.updated_by, updated_at = now()`,
-        [next.title, JSON.stringify(next.blocks), next.taxPercent, next.feePercent, actor.userId]);
+        [next.title, JSON.stringify({ ...next.blocks, funnels: next.funnels }), next.taxPercent, next.feePercent, actor.userId]);
       await audit(q, actor, 'client_report.updated', 'tenant', actor.tenantId, next);
     });
     return this.settings(actor);
@@ -146,7 +170,11 @@ export class ClientReportService {
                 sum(meta_purchases)::text as purchases, sum(meta_purchase_cents)::text as purchase_cents
            from ad_audience where day between $1::date and $2::date group by 1, 2`, [from, to])).rows;
       const sync = (await q.query<{ at: Date | null }>(`select max(last_sync_at) as at from ad_accounts where platform = 'meta'`)).rows[0]?.at ?? null;
-      return { t, audience, sync };
+      // Contatos novos no período (leads que chegaram ao CRM por formulário, WhatsApp etc.).
+      const nc = (await q.query<{ now: number; prev: number }>(
+        `select count(*) filter (where created_at >= $1 and created_at < $2)::int as now, count(*) filter (where created_at >= $3 and created_at < $1)::int as prev
+           from contacts where deleted_at is null and created_at >= $3`, [t.f0, t.f1, t.p0t])).rows[0]!;
+      return { t, audience, sync, newContacts: { now: nc.now, previous: nc.prev } };
     });
     const { t } = meta;
     const [sales, funnel, prevFunnel, weekdays] = [
@@ -179,9 +207,11 @@ export class ClientReportService {
         const tax = Math.round((d.grossCents * (s.taxPercent + s.feePercent)) / 100);
         return { day: d.day, grossCents: d.grossCents, spendCents: d.spendCents, sales: d.sales, profitCents: d.netCents - d.spendCents - tax };
       }),
+      // Um funil por objetivo de campanha (venda no site, cadastro, conversa), cada um só com as campanhas dele.
       funnel: {
-        now: { impressions: m.impressions, clicks: m.clicks, landingPageViews: m.landingPageViews, checkouts: m.checkouts, conversations: m.conversations, orders: k.orders, spendCents: m.spendCents },
-        previous: { impressions: pm.impressions, clicks: pm.clicks, landingPageViews: pm.landingPageViews, checkouts: pm.checkouts, conversations: pm.conversations, orders: pk.orders, spendCents: pm.spendCents },
+        show: s.funnels,
+        now: groups(funnel.rows, k.orders, meta.newContacts.now),
+        previous: groups(prevFunnel.rows, pk.orders, meta.newContacts.previous),
       },
       audience: { age: pick('age'), gender: pick('gender'), weekdays },
       offers: {
@@ -192,13 +222,14 @@ export class ClientReportService {
       campaigns: {
         rows: funnel.rows.map((r) => ({
           name: r.name, spendCents: r.spendCents, clicks: r.clicks, landingPageViews: r.landingPageViews, sales: r.sales, bumps: r.bumps, revenueCents: r.revenueCents,
-          metaPurchases: r.metaPurchases, metaPurchaseCents: r.metaPurchaseCents,
+          metaPurchases: r.metaPurchases, metaPurchaseCents: r.metaPurchaseCents, leads: r.leads, conversations: r.conversations, crmLeads: r.crmLeads, funnel: funnelOf(r),
           roas: r.spendCents ? r.revenueCents / r.spendCents : null, cpaCents: r.sales ? Math.round(r.spendCents / r.sales) : null,
         })),
         unattributed: { sales: funnel.unattributed.sales, bumps: funnel.unattributed.bumps, revenueCents: funnel.unattributed.revenueCents },
         totals: { sales: funnel.totals.sales + funnel.unattributed.sales, bumps: funnel.totals.bumps + funnel.unattributed.bumps,
           revenueCents: funnel.totals.revenueCents + funnel.unattributed.revenueCents, spendCents: funnel.totals.spendCents, clicks: funnel.totals.clicks,
-          metaPurchases: funnel.totals.metaPurchases, metaPurchaseCents: funnel.totals.metaPurchaseCents },
+          metaPurchases: funnel.totals.metaPurchases, metaPurchaseCents: funnel.totals.metaPurchaseCents,
+          leads: funnel.totals.leads, conversations: funnel.totals.conversations, crmLeads: funnel.totals.crmLeads },
       },
     };
     const shown = Object.fromEntries(REPORT_BLOCKS.map((b) => [b, onlyOn && !s.blocks[b] ? null : parts[b]])) as { [K in ReportBlock]: (typeof parts)[K] | null };
@@ -210,4 +241,18 @@ export class ClientReportService {
       ...shown,
     };
   }
+}
+
+type FunnelRowLite = { objective: string | null; spendCents: number; impressions: number; clicks: number; landingPageViews: number; checkouts: number;
+  leads: number; conversations: number; crmLeads: number; sales: number; revenueCents: number };
+/** Soma das campanhas de cada objetivo. A venda do site fecha com os pedidos do período; o cadastro, com os leads da Meta. */
+function groups(rows: FunnelRowLite[], orders: number, newContacts: number) {
+  const zero = () => ({ campaigns: 0, spendCents: 0, impressions: 0, clicks: 0, landingPageViews: 0, checkouts: 0, leads: 0, conversations: 0, crmLeads: 0, sales: 0, revenueCents: 0 });
+  const g = { sales: zero(), leads: zero(), whatsapp: zero() };
+  for (const r of rows) {
+    const x = g[funnelOf(r)];
+    x.campaigns++;
+    for (const k of ['spendCents', 'impressions', 'clicks', 'landingPageViews', 'checkouts', 'leads', 'conversations', 'crmLeads', 'sales', 'revenueCents'] as const) x[k] += r[k];
+  }
+  return { ...g, orders, newContacts };
 }

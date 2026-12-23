@@ -10,13 +10,18 @@ import { Field } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { LoadError, Loading } from '@/components/ui/states';
-import { ClientReportView, ReportPeriods, type ClientReport, type ReportBlock } from './client-report-view';
+import { ClientReportView, ReportPeriods, type ClientReport, type ReportBlock, type ReportFunnel } from './client-report-view';
 
-type Settings = { title: string; blocks: Record<ReportBlock, boolean>; taxPercent: number; feePercent: number; shared: boolean; sharedAt: string | null; token: string | null };
+type Settings = { title: string; blocks: Record<ReportBlock, boolean>; funnels: ReportFunnel[]; taxPercent: number; feePercent: number; shared: boolean; sharedAt: string | null; token: string | null };
+const FUNNEL_LABELS: [ReportFunnel, string, string][] = [
+  ['leads', 'Cadastro (lead) na página', 'Campanhas que levam para a página com formulário: impressões › cliques › visualizações › cadastros. Custo por cadastro.'],
+  ['whatsapp', 'Conversa no WhatsApp', 'Campanhas de mensagem: impressões › cliques › conversas iniciadas › leads no CRM. Custo por conversa.'],
+  ['sales', 'Venda no site', 'Campanhas de venda: impressões › cliques › página › checkout › vendas. Para quem vende online (ex.: Greenn).'],
+];
 export const BLOCK_LABELS: [ReportBlock, string, string][] = [
   ['finance', 'Resultado financeiro', 'Lucro, ROI, faturamento, investimento, impostos, taxas, CPA e ticket médio'],
   ['daily', 'Gráfico por dia', 'Faturamento x investimento dia a dia'],
-  ['funnel', 'Funil das campanhas', 'Impressões, cliques, página, checkout e vendas, com CTR, CPC e CPM'],
+  ['funnel', 'Funis das campanhas', 'Um funil por objetivo: cadastro, conversa no WhatsApp ou venda (escolha abaixo)'],
   ['offers', 'Ofertas e pagamentos', 'Order bumps, upsell, PIX, cartão, boleto e reembolsos'],
   ['audience', 'Quem compra', 'Idade, gênero e dia da semana'],
   ['campaigns', 'Campanhas', 'Investimento, vendas e ROAS de cada campanha'],
@@ -69,6 +74,7 @@ function SettingsPanel({ s, link, onSaved }: { s: Settings; link: string | null;
   const [tax, setTax] = useState(String(s.taxPercent).replace('.', ','));
   const [fee, setFee] = useState(String(s.feePercent).replace('.', ','));
   const [blocks, setBlocks] = useState(s.blocks);
+  const [funnels, setFunnels] = useState<ReportFunnel[]>(s.funnels);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<ApiError | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -81,7 +87,7 @@ function SettingsPanel({ s, link, onSaved }: { s: Settings; link: string | null;
   const save = () => {
     const t = num(tax), f = num(fee);
     if (!Number.isFinite(t) || !Number.isFinite(f)) { setErr(new ApiError(400, 'x', 'Use só números nos percentuais (ex.: 6 ou 6,5).')); return; }
-    void run('save', () => api('PUT', '/api/v1/client-report/settings', { title, taxPercent: t, feePercent: f, blocks }), 'Painel salvo. O cliente já vê assim.');
+    void run('save', () => api('PUT', '/api/v1/client-report/settings', { title, taxPercent: t, feePercent: f, blocks, funnels }), 'Painel salvo. O cliente já vê assim.');
   };
   async function copy() {
     if (!link) return;
@@ -104,6 +110,19 @@ function SettingsPanel({ s, link, onSaved }: { s: Settings; link: string | null;
             {BLOCK_LABELS.map(([k, label, help]) => (
               <label key={k} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-[10px] border border-line p-3 hover:bg-surface-2">
                 <input type="checkbox" className="mt-0.5 size-[18px] shrink-0 accent-[var(--primary)]" checked={blocks[k]} onChange={(e) => setBlocks({ ...blocks, [k]: e.target.checked })} />
+                <span><span className="block text-sm font-medium">{label}</span><span className="block text-[12px] text-muted">{help}</span></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className="mb-1 text-[13px] font-medium">Funis a mostrar</legend>
+          <p className="mb-2 text-[12px] text-muted">Um funil para cada tipo de campanha. Cada campanha entra no funil do objetivo dela (mensagem, cadastro ou venda).</p>
+          <div className="grid gap-2 md:grid-cols-3">
+            {FUNNEL_LABELS.map(([k, label, help]) => (
+              <label key={k} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-[10px] border border-line p-3 hover:bg-surface-2">
+                <input type="checkbox" className="mt-0.5 size-[18px] shrink-0 accent-[var(--primary)]" checked={funnels.includes(k)}
+                  onChange={(e) => setFunnels(e.target.checked ? [...funnels, k] : funnels.filter((x) => x !== k))} />
                 <span><span className="block text-sm font-medium">{label}</span><span className="block text-[12px] text-muted">{help}</span></span>
               </label>
             ))}

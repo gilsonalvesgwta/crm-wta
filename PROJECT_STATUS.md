@@ -12,6 +12,11 @@ Atualizado em 9 de novembro de 2026.
 
 - E-mail informado no Calendly ao agendar entra no contato (principal, se ele não tiver) e na resposta; e-mail do formulário também vira principal quando o contato não tem nenhum.
 
+### Painel do cliente: um funil por objetivo (22 dez 2026)
+
+- Funis escolhidos em "Configurar e compartilhar": Cadastro (lead) na página, Conversa no WhatsApp e Venda no site. Cada campanha entra no funil do objetivo dela (mensagem, cadastro ou venda), com custo por resultado. Tabela de campanhas com Objetivo, Resultado e Custo por resultado (faturamento/ROAS só com o funil de venda).
+- Sem configuração salva: infoproduto começa com venda + WhatsApp e blocos financeiros; os demais nichos (escola, imobiliária…) com cadastro + WhatsApp e sem faturamento.
+
 ### Nicho escola particular (22 dez 2026)
 
 - Configurações › Empresa › Tipo de negócio: "Escola particular" (migração 0064). Cria o funil "Matrículas" (Novo lead › Em atendimento › Visita agendada › Visita realizada › Matrícula em negociação › Matriculado › Perdido) e os campos do aluno no negócio (nome do aluno, série de interesse, turno, melhor dia para visita, data da visita, escola atual, ano letivo), sem mexer no que existe.
