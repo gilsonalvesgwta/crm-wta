@@ -30,11 +30,16 @@ function readFunnels(raw: unknown, niche: string | null): ReportFunnel[] {
 }
 
 /** Objetivo da campanha: conversa (WhatsApp/Direct), cadastro (lead) ou venda no site. */
-export function funnelOf(r: { objective: string | null; conversations: number; leads: number }): ReportFunnel {
+export function funnelOf(r: { objective: string | null; conversations: number; leads: number; name?: string | null }): ReportFunnel {
   const o = (r.objective ?? '').toUpperCase();
-  if (o === 'MESSAGES' || (r.conversations > 0 && o !== 'OUTCOME_SALES' && o !== 'CONVERSIONS')) return 'whatsapp';
-  if (o === 'OUTCOME_LEADS' || o === 'LEAD_GENERATION' || (r.leads > 0 && o !== 'OUTCOME_SALES' && o !== 'CONVERSIONS')) return 'leads';
-  if (o === 'OUTCOME_ENGAGEMENT' && r.conversations > 0) return 'whatsapp';
+  const n = (r.name ?? '').toLowerCase();
+  const sale = o === 'OUTCOME_SALES' || o === 'CONVERSIONS';
+  // Mensagens e engajamento (anúncio que abre o WhatsApp) são funil de conversa, mesmo antes da primeira conversa.
+  if (o === 'MESSAGES' || o === 'OUTCOME_ENGAGEMENT' || (r.conversations > 0 && !sale)) return 'whatsapp';
+  if (o === 'OUTCOME_LEADS' || o === 'LEAD_GENERATION' || (r.leads > 0 && !sale)) return 'leads';
+  // Sem objetivo claro: o nome da campanha ajuda (ex.: "[MSG WHATS]", "[CADASTRO]").
+  if (!sale && /whats|msg|mensag|conversa/.test(n)) return 'whatsapp';
+  if (!sale && /cadastro|lead|formul/.test(n)) return 'leads';
   return 'sales';
 }
 
@@ -244,7 +249,7 @@ export class ClientReportService {
   }
 }
 
-type FunnelRowLite = { objective: string | null; spendCents: number; impressions: number; clicks: number; landingPageViews: number; checkouts: number;
+type FunnelRowLite = { objective: string | null; name?: string | null; spendCents: number; impressions: number; clicks: number; landingPageViews: number; checkouts: number;
   leads: number; conversations: number; crmLeads: number; sales: number; revenueCents: number };
 /** Soma das campanhas de cada objetivo. A venda do site fecha com os pedidos do período; o cadastro, com os leads da Meta. */
 function groups(rows: FunnelRowLite[], orders: number, newContacts: number) {
