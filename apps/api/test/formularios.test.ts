@@ -187,7 +187,7 @@ describe('formulários: endereço exclusivo, sem chave e sem n8n', () => {
     assert.ok((await f.admin.query('select 1 from contact_tags where contact_id = $1 and tag_id = $2', [c.id, tagFb])).rowCount, 'etiqueta no contato');
     const note = (await f.admin.query<{ body: string }>('select body from notes where deal_id = $1', [d[0]!.id])).rows[0]!.body;
     assert.match(note, /Valor da carta: 300 mil/);
-    assert.match(note, /campanha dezembro/);
+    assert.match(note, /Campanha: dezembro/);
     assert.equal((await f.admin.query<{ source: string }>('select source from attribution_touches where contact_id = $1', [c.id])).rows[0]!.source, 'facebook');
     const item = (await admin.get('/api/v1/lead-forms')).body.items[0];
     assert.equal(item.receivedCount, 1);
