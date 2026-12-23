@@ -440,7 +440,7 @@ function StagesPanel({ pipeline, onChange }: { pipeline: Pipeline; onChange: () 
         {rows.map((r, i) => (
           <fieldset key={r.key} className="flex flex-col gap-3 rounded-[8px] border border-line p-3" style={{ borderLeft: `4px solid ${r.color}` }}>
             <legend className="sr-only">Etapa {i + 1}</legend>
-            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_150px_110px_auto]">
+            <div className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_150px_110px_auto]">
               <input aria-label={`Nome da etapa ${i + 1}`} value={r.name} onChange={(e) => set(i, { name: e.target.value })} className="h-10 rounded-[6px] border border-line-strong bg-surface px-3 text-sm font-medium" />
               <select aria-label={`Tipo da etapa ${i + 1}`} value={r.kind} onChange={(e) => set(i, { kind: e.target.value as Stage['kind'] })} className="h-10 rounded-[6px] border border-line-strong bg-surface px-2 text-sm">
                 {Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}

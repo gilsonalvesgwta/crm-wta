@@ -51,13 +51,12 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
   // Áreas administrativas só abrem com a verificação em duas etapas confirmada.
   const needsMfa = me.mfa.adminRequired && current && MFA_PERMS.has(current.perm) && !me.mfa.verified;
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-5">
+    <div className="mx-auto flex max-w-7xl flex-col gap-5">
       <h1 className="text-2xl font-semibold tracking-[-0.02em]">Configurações</h1>
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
         <nav aria-label="Seções de configurações" className="lg:sticky lg:top-4 lg:w-60 lg:shrink-0">
-          <label className="lg:hidden">
-            <span className="sr-only">Seção</span>
-            <select value={current?.href ?? ''} onChange={(e) => router.push(e.target.value)}
+          <div className="lg:hidden">
+            <select aria-label="Seção das configurações" value={current?.href ?? ''} onChange={(e) => router.push(e.target.value)}
               className="h-11 w-full rounded-[6px] border border-line-strong bg-surface px-3 text-sm font-medium">
               {shown.map((g) => (
                 <optgroup key={g.label} label={g.label}>
@@ -65,7 +64,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
                 </optgroup>
               ))}
             </select>
-          </label>
+          </div>
           <div className="hidden flex-col gap-4 rounded-[12px] border border-line bg-surface p-3 lg:flex">
             {shown.map((g) => (
               <div key={g.label} className="flex flex-col gap-0.5">

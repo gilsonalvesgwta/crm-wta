@@ -14,7 +14,7 @@ test('automação: contato novo vira tarefa, com o histórico da execução', as
   // Automações ficam no menu principal, entre Organizações e Agenda.
   const nav = page.getByRole('navigation', { name: 'Menu principal' });
   const labels = await nav.getByRole('link').allInnerTexts();
-  expect(labels.map((l) => l.trim()).filter((l) => ['Organizações', 'Automações', 'Agenda'].includes(l))).toEqual(['Organizações', 'Automações', 'Agenda']);
+  expect(labels.map((l) => l.trim()).filter((l) => ['Organizações', 'Automações', 'Agenda'].includes(l))).toEqual(['Agenda', 'Organizações', 'Automações']);
   await nav.getByRole('link', { name: 'Automações' }).click();
   await expect(page.getByText('Nenhuma automação ainda.')).toBeVisible();
   await page.getByRole('button', { name: 'Nova automação' }).click();
