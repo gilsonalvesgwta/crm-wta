@@ -40,22 +40,36 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => { alive = false; clearInterval(t); window.removeEventListener('crm-unread', load); };
   }, [canChat]);
 
-  const work: Item[] = [
-    { href: '/inicio', label: 'Início', icon: <House size={18} strokeWidth={1.75} aria-hidden /> },
-    { href: '/conversas', label: 'Conversas', icon: <MessagesSquare size={18} strokeWidth={1.75} aria-hidden />, show: canChat, badge: unread },
-    { href: '/negocios', label: 'Negócios', icon: <Handshake size={18} strokeWidth={1.75} aria-hidden />, show: can('deals:view') },
-    { href: '/pos-venda', label: 'Pós-venda', icon: <HeartHandshake size={18} strokeWidth={1.75} aria-hidden />, show: can('deals:view') },
-    { href: '/leads', label: 'Leads', icon: <Inbox size={18} strokeWidth={1.75} aria-hidden />, show: can('leads:view') },
-    { href: '/contatos', label: 'Contatos', icon: <Users size={18} strokeWidth={1.75} aria-hidden />, show: can('contacts:view') },
-    { href: '/organizacoes', label: 'Organizações', icon: <Building size={18} strokeWidth={1.75} aria-hidden />, show: can('contacts:view') },
-    { href: '/automacoes', label: 'Automações', icon: <Zap size={18} strokeWidth={1.75} aria-hidden />, show: can('automations:view') },
-    { href: '/formularios', label: 'Formulários', icon: <ClipboardList size={18} strokeWidth={1.75} aria-hidden />, show: can('integrations:admin') },
-    { href: '/webinarios', label: 'Webinários', icon: <MonitorPlay size={18} strokeWidth={1.75} aria-hidden />, show: can('integrations:admin') },
-    { href: '/campanhas', label: 'Campanhas', icon: <Megaphone size={18} strokeWidth={1.75} aria-hidden />, show: can('campaigns:view') },
-    { href: '/instagram', label: 'Instagram', icon: <Workflow size={18} strokeWidth={1.75} aria-hidden />, show: can('campaigns:view') },
-    { href: '/whatsapp', label: 'WhatsApp', icon: <Send size={18} strokeWidth={1.75} aria-hidden />, show: can('campaigns:view') },
-    { href: '/agenda', label: 'Agenda', icon: <CalendarDays size={18} strokeWidth={1.75} aria-hidden />, show: can('tasks:manage') },
-  ].filter((i) => i.show !== false && !!me.tenantId && !(NICHE_HIDES[me.niche ?? ''] ?? []).includes(i.href));
+  const hidden = NICHE_HIDES[me.niche ?? ''] ?? [];
+  const ok = (i: Item) => i.show !== false && !!me.tenantId && !hidden.includes(i.href);
+  const ic = (C: typeof House) => <C size={18} strokeWidth={1.75} aria-hidden />;
+  /** Menu agrupado pelo que a pessoa quer fazer; os endereços continuam os mesmos. */
+  const groups: { label: string; items: Item[] }[] = [
+    { label: '', items: [{ href: '/inicio', label: 'Início', icon: ic(House) }] },
+    { label: 'Atendimento', items: [
+      { href: '/conversas', label: 'Conversas', icon: ic(MessagesSquare), show: canChat, badge: unread },
+      { href: '/agenda', label: 'Agenda', icon: ic(CalendarDays), show: can('tasks:manage') },
+    ] },
+    { label: 'Vendas', items: [
+      { href: '/leads', label: 'Leads', icon: ic(Inbox), show: can('leads:view') },
+      { href: '/negocios', label: 'Negócios', icon: ic(Handshake), show: can('deals:view') },
+      { href: '/pos-venda', label: 'Pós-venda', icon: ic(HeartHandshake), show: can('deals:view') },
+    ] },
+    { label: 'Clientes', items: [
+      { href: '/contatos', label: 'Contatos', icon: ic(Users), show: can('contacts:view') },
+      { href: '/organizacoes', label: 'Organizações', icon: ic(Building), show: can('contacts:view') },
+    ] },
+    { label: 'Marketing', items: [
+      { href: '/campanhas', label: 'Campanhas', icon: ic(Megaphone), show: can('campaigns:view') },
+      { href: '/formularios', label: 'Formulários', icon: ic(ClipboardList), show: can('integrations:admin') },
+      { href: '/webinarios', label: 'Webinários', icon: ic(MonitorPlay), show: can('integrations:admin') },
+    ] },
+    { label: 'Automação', items: [
+      { href: '/automacoes', label: 'Automações', icon: ic(Zap), show: can('automations:view') },
+      { href: '/whatsapp', label: 'Fluxos de WhatsApp', icon: ic(Send), show: can('campaigns:view') },
+      { href: '/instagram', label: 'Instagram', icon: ic(Workflow), show: can('campaigns:view') },
+    ] },
+  ].map((g) => ({ ...g, items: g.items.filter(ok) })).filter((g) => g.items.length);
   const admin = ['settings:admin', 'users:admin', 'audit:view', 'pipelines:admin', 'products:admin', 'contacts:delete', 'channels:admin', 'integrations:admin'].some(can);
   const tenant = me.tenants.find((t) => t.id === me.tenantId);
   const initials = me.user.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
@@ -89,9 +103,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             : <img src="/brand/wta-marca.svg" alt="WTA" width={106} height={24} className="h-6 w-auto" />}
           <button type="button" className="lg:hidden" aria-label="Fechar menu" onClick={() => setOpen(false)}><X size={20} /></button>
         </div>
-        <div className="flex flex-col gap-0.5">
-          <p className="px-3 pb-1.5 text-xs font-medium text-side-muted">Trabalho</p>
-          {work.map(link)}
+        <div className="flex flex-col gap-3">
+          {groups.map((g) => (
+            <div key={g.label || 'inicio'} className="flex flex-col gap-0.5">
+              {g.label ? <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-side-muted">{g.label}</p> : null}
+              {g.items.map(link)}
+            </div>
+          ))}
         </div>
         <div className="flex flex-col gap-0.5 border-t border-side-border pt-3">
           {me.user.isPlatformAdmin ? link({ href: '/plataforma', label: 'Plataforma', icon: <Building2 size={18} strokeWidth={1.75} aria-hidden /> }) : null}

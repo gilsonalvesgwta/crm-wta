@@ -44,11 +44,11 @@ test('infoproduto: escolher o nicho muda o painel inicial para as vendas da Gree
     await shot(page, '60-painel-infoproduto');
 
     // A visão comercial continua numa aba.
-    await page.getByRole('button', { name: 'Visão comercial' }).click();
+    await page.getByRole('button', { name: 'Comercial', exact: true }).click();
     await expect(page.getByText('Em negociação')).toBeVisible();
 
     // Funil de campanhas: sem anúncio importado, as vendas aparecem como "sem anúncio identificado".
-    await page.getByRole('button', { name: 'Funil de campanhas' }).click();
+    await page.getByRole('button', { name: 'Campanhas e anúncios' }).click();
     await page.getByRole('button', { name: '30 dias' }).click();
     await expect(page.getByText('sem anúncio identificado', { exact: false })).toBeVisible();
     await page.getByRole('button', { name: 'Escolher métricas' }).click();
