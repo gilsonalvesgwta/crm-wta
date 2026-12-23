@@ -76,7 +76,8 @@ export class SessionGuard implements CanActivate {
     }
 
     if (flag(META_PLATFORM)) {
-      if (!actor.isPlatformAdmin) throw Problem.notFound();
+      // No "ver como" o administrador da plataforma vê só o que o perfil vê.
+      if (!actor.isPlatformAdmin || actor.viewAs) throw Problem.notFound();
       if (this.cfg.REQUIRE_MFA && !actor.mfaVerified) {
         throw Problem.forbidden('Ative a verificação em duas etapas para administrar a plataforma.', 'mfa-required');
       }

@@ -62,14 +62,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       { href: '/organizacoes', label: 'Organizações', icon: ic(Building), show: can('contacts:view'), module: 'organizacoes' },
     ] },
     { label: 'Marketing', items: [
-      { href: '/campanhas', label: 'Campanhas', icon: ic(Megaphone), show: can('campaigns:view'), module: 'campanhas' },
-      { href: '/formularios', label: 'Formulários', icon: ic(ClipboardList), show: can('integrations:admin'), module: 'formularios' },
-      { href: '/webinarios', label: 'Webinários', icon: ic(MonitorPlay), show: can('integrations:admin'), module: 'webinarios' },
+      { href: '/campanhas', label: 'Campanhas', icon: ic(Megaphone), show: can('campaigns:edit'), module: 'campanhas' },
+      { href: '/formularios', label: 'Formulários', icon: ic(ClipboardList), show: can('campaigns:edit'), module: 'formularios' },
+      { href: '/webinarios', label: 'Webinários', icon: ic(MonitorPlay), show: can('campaigns:edit'), module: 'webinarios' },
     ] },
     { label: 'Automação', items: [
       { href: '/automacoes', label: 'Automações', icon: ic(Zap), show: can('automations:view'), module: 'automacoes' },
-      { href: '/whatsapp', label: 'Fluxos de WhatsApp', icon: ic(Send), show: can('campaigns:view'), module: 'fluxos_whatsapp' },
-      { href: '/instagram', label: 'Instagram', icon: ic(Workflow), show: can('campaigns:view'), module: 'instagram' },
+      { href: '/whatsapp', label: 'Fluxos de WhatsApp', icon: ic(Send), show: can('campaigns:edit'), module: 'fluxos_whatsapp' },
+      { href: '/instagram', label: 'Instagram', icon: ic(Workflow), show: can('campaigns:edit'), module: 'instagram' },
     ] },
   ].map((g) => ({ ...g, items: g.items.filter(ok) })).filter((g) => g.items.length);
   const admin = ['settings:admin', 'users:admin', 'audit:view', 'pipelines:admin', 'products:admin', 'contacts:delete', 'channels:admin', 'integrations:admin'].some(can);
@@ -114,7 +114,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           ))}
         </div>
         <div className="flex flex-col gap-0.5 border-t border-side-border pt-3">
-          {me.user.isPlatformAdmin ? link({ href: '/plataforma', label: 'Plataforma', icon: <Building2 size={18} strokeWidth={1.75} aria-hidden /> }) : null}
+          {me.user.isPlatformAdmin && !me.viewAs ? link({ href: '/plataforma', label: 'Plataforma', icon: <Building2 size={18} strokeWidth={1.75} aria-hidden /> }) : null}
           {admin && me.tenantId ? link({ href: '/configuracoes', label: 'Configurações', icon: <Settings size={18} strokeWidth={1.75} aria-hidden /> }) : null}
           {link({ href: '/conta', label: 'Minha conta', icon: <UserRound size={18} strokeWidth={1.75} aria-hidden /> })}
           <p className="px-3 pt-2 text-[11px] text-side-muted" title="Versão instalada">versão {process.env.NEXT_PUBLIC_VERSAO ?? 'dev'}</p>

@@ -1,4 +1,5 @@
 'use client';
+import { useSession } from '@/components/shell/session';
 import { use, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Archive, ExternalLink, MoreHorizontal, Pause, Play, Upload } from 'lucide-react';
@@ -95,6 +96,7 @@ export default function FormPage({ params }: { params: Promise<{ id: string }> }
   const [archive, setArchive] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [tab, setTab] = useState<PageTab>('editar');
+  const canIntegrate = useSession().can('integrations:admin');
   const [utm, setUtm] = useState<string | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const flush = useRef<(() => Promise<void>) | null>(null);
@@ -170,14 +172,14 @@ export default function FormPage({ params }: { params: Promise<{ id: string }> }
       {err ? <Alert tone="error">{err}</Alert> : null}
       {ok ? <Alert tone="success">{ok}</Alert> : null}
       <div role="tablist" aria-label="Seções do formulário" className="flex flex-wrap gap-1 border-b border-line">
-        {PAGE_TABS.map(([k, l]) => (
+        {PAGE_TABS.filter(([k]) => k !== 'integracoes' || canIntegrate).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { void flush.current?.(); setTab(k); }}
             className={`-mb-px h-10 border-b-2 px-3 text-sm font-medium ${tab === k ? 'border-primary text-ink' : 'border-transparent text-muted hover:text-ink'}`}>{l}</button>
         ))}
       </div>
       {tab === 'editar' ? <FormEditor key={`${f.id}-${editorKey}`} form={f} onSaved={(x) => form.setData(x)} flushRef={flush} onIntegrations={() => { void flush.current?.(); setTab('integracoes'); }} /> : null}
       {tab === 'destino' ? <CrmDestination key={f.id} form={f} onSaved={(x) => form.setData(x)} /> : null}
-      {tab === 'integracoes' ? <FormIntegrations key={f.id} form={f} /> : null}
+      {tab === 'integracoes' && canIntegrate ? <FormIntegrations key={f.id} form={f} /> : null}
       {tab === 'compartilhar' ? <LinksPanel form={f} onSaved={(x) => form.setData(x)} /> : null}
       {tab === 'respostas' ? <ResponsesPanel formId={f.id} utm={utm} onClearUtm={() => setUtm(null)} /> : null}
       {tab === 'analise' ? <FormAnalyticsPanel formId={f.id} onLeads={(x) => { setUtm(x); setTab('respostas'); }} /> : null}
