@@ -1,0 +1,15 @@
+
+> crm-wta@ typecheck /home/runner/work/crm-wta/crm-wta
+> pnpm -r --if-present typecheck
+
+Scope: 2 of 3 workspace projects
+apps/api typecheck$ tsc -p tsconfig.json --noEmit
+apps/web typecheck$ tsc --noEmit
+apps/api typecheck: Done
+apps/web typecheck: src/components/report/client-report-view.tsx(397,85): error TS2339: Property 'leads' does not exist on type '{ sales: number; bumps: number; revenueCents: number; spendCents: number; clicks: number; metaPurchases: number; metaPurchaseCents: number; }'.
+apps/web typecheck: src/components/report/client-report-view.tsx(397,150): error TS2339: Property 'conversations' does not exist on type '{ sales: number; bumps: number; revenueCents: number; spendCents: number; clicks: number; metaPurchases: number; metaPurchaseCents: number; }'.
+apps/web typecheck: Failed
+/home/runner/work/crm-wta/crm-wta/apps/web:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @crm/web@ typecheck: `tsc --noEmit`
+Exit status 2
+ ELIFECYCLE  Command failed with exit code 2.
