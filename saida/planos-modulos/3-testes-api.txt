@@ -1,0 +1,20 @@
+
+> @crm/api@ test /home/runner/work/crm-wta/crm-wta/apps/api
+> rm -rf .test-out && tsc -p tsconfig.json --outDir .test-out && node --test --test-concurrency=1 --test-reporter=spec ".test-out/test/**/*.test.js"
+
+src/admin/admin.controller.ts(312,44): error TS2345: Argument of type '{ name: string; description: string | null | undefined; priceCents: number; currency: string; billingPeriod: "monthly" | "quarterly" | "yearly" | "one_time"; durationDays: number; limits: { ...; }; active?: boolean | undefined; position?: number | undefined; }' is not assignable to parameter of type 'PlanInput'.
+  The types of 'limits.modules' are incompatible between these types.
+    Type 'string[] | undefined' is not assignable to type '("conversas" | "agenda" | "leads" | "pos_venda" | "distribuicao" | "organizacoes" | "campanhas" | "voz" | "formularios" | "formularios_site" | "webinarios" | "meta_ads" | "greenn" | "automacoes" | "fluxos_whatsapp" | "instagram" | "google")[] | undefined'.
+      Type 'string[]' is not assignable to type '("conversas" | "agenda" | "leads" | "pos_venda" | "distribuicao" | "organizacoes" | "campanhas" | "voz" | "formularios" | "formularios_site" | "webinarios" | "meta_ads" | "greenn" | "automacoes" | "fluxos_whatsapp" | "instagram" | "google")[]'.
+        Type 'string' is not assignable to type '"conversas" | "agenda" | "leads" | "pos_venda" | "distribuicao" | "organizacoes" | "campanhas" | "voz" | "formularios" | "formularios_site" | "webinarios" | "meta_ads" | "greenn" | "automacoes" | "fluxos_whatsapp" | "instagram" | "google"'.
+src/admin/admin.controller.ts(318,55): error TS2345: Argument of type '{ name?: string | undefined; description?: string | null | undefined; priceCents?: number | undefined; currency?: string | undefined; billingPeriod?: "monthly" | "quarterly" | "yearly" | "one_time" | undefined; durationDays?: number | undefined; limits?: { ...; } | undefined; active?: boolean | undefined; position?:...' is not assignable to parameter of type 'PlanInput'.
+  Types of property 'limits' are incompatible.
+    Type '{ max_users?: number | null | undefined; max_whatsapp?: number | null | undefined; max_email_accounts?: number | null | undefined; max_automations?: number | null | undefined; max_forms?: number | ... 1 more ... | undefined; custom_domain?: boolean | undefined; api_access?: boolean | undefined; modules?: string[] | ...' is not assignable to type 'PlanLimits | undefined'.
+      Type '{ max_users?: number | null | undefined; max_whatsapp?: number | null | undefined; max_email_accounts?: number | null | undefined; max_automations?: number | null | undefined; max_forms?: number | ... 1 more ... | undefined; custom_domain?: boolean | undefined; api_access?: boolean | undefined; modules?: string[] | ...' is not assignable to type 'PlanLimits'.
+        Types of property 'modules' are incompatible.
+          Type 'string[] | undefined' is not assignable to type '("conversas" | "agenda" | "leads" | "pos_venda" | "distribuicao" | "organizacoes" | "campanhas" | "voz" | "formularios" | "formularios_site" | "webinarios" | "meta_ads" | "greenn" | "automacoes" | "fluxos_whatsapp" | "instagram" | "google")[] | undefined'.
+            Type 'string[]' is not assignable to type '("conversas" | "agenda" | "leads" | "pos_venda" | "distribuicao" | "organizacoes" | "campanhas" | "voz" | "formularios" | "formularios_site" | "webinarios" | "meta_ads" | "greenn" | "automacoes" | "fluxos_whatsapp" | "instagram" | "google")[]'.
+              Type 'string' is not assignable to type '"conversas" | "agenda" | "leads" | "pos_venda" | "distribuicao" | "organizacoes" | "campanhas" | "voz" | "formularios" | "formularios_site" | "webinarios" | "meta_ads" | "greenn" | "automacoes" | "fluxos_whatsapp" | "instagram" | "google"'.
+/home/runner/work/crm-wta/crm-wta/apps/api:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @crm/api@ test: `rm -rf .test-out && tsc -p tsconfig.json --outDir .test-out && node --test --test-concurrency=1 --test-reporter=spec ".test-out/test/**/*.test.js"`
+Exit status 2

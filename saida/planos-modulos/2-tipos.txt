@@ -1,0 +1,25 @@
+
+> crm-wta@ typecheck /home/runner/work/crm-wta/crm-wta
+> pnpm -r --if-present typecheck
+
+Scope: 2 of 3 workspace projects
+apps/api typecheck$ tsc -p tsconfig.json --noEmit
+apps/web typecheck$ tsc --noEmit
+apps/api typecheck: src/admin/admin.controller.ts(312,44): error TS2345: Argument of type '{ name: string; description: string | null | undefined; priceCents: number; currency: string; billingPeriod: "monthly" | "quarterly" | "yearly" | "one_time"; durationDays: number; limits: { ...; }; active?: boolean | undefined; position?: number | undefined; }' is not assignable to parameter of type 'PlanInput'.
+apps/api typecheck:   The types of 'limits.modules' are incompatible between these types.
+apps/api typecheck:     Type 'string[] | undefined' is not assignable to type '("conversas" | "agenda" | "leads" | "pos_venda" | "distribuicao" | "organizacoes" | "campanhas" | "voz" | "formularios" | "formularios_site" | "webinarios" | "meta_ads" | "greenn" | "automacoes" | "fluxos_whatsapp" | "instagram" | "google")[] | undefined'.
+apps/api typecheck:       Type 'string[]' is not assignable to type '("conversas" | "agenda" | "leads" | "pos_venda" | "distribuicao" | "organizacoes" | "campanhas" | "voz" | "formularios" | "formularios_site" | "webinarios" | "meta_ads" | "greenn" | "automacoes" | "fluxos_whatsapp" | "instagram" | "google")[]'.
+apps/api typecheck:         Type 'string' is not assignable to type '"conversas" | "agenda" | "leads" | "pos_venda" | "distribuicao" | "organizacoes" | "campanhas" | "voz" | "formularios" | "formularios_site" | "webinarios" | "meta_ads" | "greenn" | "automacoes" | "fluxos_whatsapp" | "instagram" | "google"'.
+apps/api typecheck: src/admin/admin.controller.ts(318,55): error TS2345: Argument of type '{ name?: string | undefined; description?: string | null | undefined; priceCents?: number | undefined; currency?: string | undefined; billingPeriod?: "monthly" | "quarterly" | "yearly" | "one_time" | undefined; durationDays?: number | undefined; limits?: { ...; } | undefined; active?: boolean | undefined; position?:...' is not assignable to parameter of type 'PlanInput'.
+apps/api typecheck:   Types of property 'limits' are incompatible.
+apps/api typecheck:     Type '{ max_users?: number | null | undefined; max_whatsapp?: number | null | undefined; max_email_accounts?: number | null | undefined; max_automations?: number | null | undefined; max_forms?: number | ... 1 more ... | undefined; custom_domain?: boolean | undefined; api_access?: boolean | undefined; modules?: string[] | ...' is not assignable to type 'PlanLimits | undefined'.
+apps/api typecheck:       Type '{ max_users?: number | null | undefined; max_whatsapp?: number | null | undefined; max_email_accounts?: number | null | undefined; max_automations?: number | null | undefined; max_forms?: number | ... 1 more ... | undefined; custom_domain?: boolean | undefined; api_access?: boolean | undefined; modules?: string[] | ...' is not assignable to type 'PlanLimits'.
+apps/api typecheck:         Types of property 'modules' are incompatible.
+apps/api typecheck:           Type 'string[] | undefined' is not assignable to type '("conversas" | "agenda" | "leads" | "pos_venda" | "distribuicao" | "organizacoes" | "campanhas" | "voz" | "formularios" | "formularios_site" | "webinarios" | "meta_ads" | "greenn" | "automacoes" | "fluxos_whatsapp" | "instagram" | "google")[] | undefined'.
+apps/api typecheck:             Type 'string[]' is not assignable to type '("conversas" | "agenda" | "leads" | "pos_venda" | "distribuicao" | "organizacoes" | "campanhas" | "voz" | "formularios" | "formularios_site" | "webinarios" | "meta_ads" | "greenn" | "automacoes" | "fluxos_whatsapp" | "instagram" | "google")[]'.
+apps/api typecheck:               Type 'string' is not assignable to type '"conversas" | "agenda" | "leads" | "pos_venda" | "distribuicao" | "organizacoes" | "campanhas" | "voz" | "formularios" | "formularios_site" | "webinarios" | "meta_ads" | "greenn" | "automacoes" | "fluxos_whatsapp" | "instagram" | "google"'.
+apps/api typecheck: Failed
+/home/runner/work/crm-wta/crm-wta/apps/api:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @crm/api@ typecheck: `tsc -p tsconfig.json --noEmit`
+Exit status 2
+ ELIFECYCLE  Command failed with exit code 2.
