@@ -71,6 +71,18 @@ export class AdminController {
     return this.admin.updateTenant(a, parse(tenantPatch, b));
   }
 
+  @Require('settings:admin', 'tenant')
+  @Get('tenant/reset-data')
+  resetPreview(@CurrentActor() a: Actor) {
+    return this.admin.resetPreview(a);
+  }
+
+  @Require('settings:admin', 'tenant')
+  @Post('tenant/reset-data')
+  resetData(@CurrentActor() a: Actor, @Body() b: unknown) {
+    return this.admin.resetData(a, parse(z.object({ confirm: z.string().max(200) }), b).confirm);
+  }
+
   @Get('branding')
   branding(@CurrentActor() a: Actor) {
     return this.admin.branding(a);

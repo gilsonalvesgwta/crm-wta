@@ -9,6 +9,8 @@ import { AuthService } from '../auth/auth.service.js';
 import { audit } from './audit.js';
 import { setupRealEstate } from '../crm/realestate.service.js';
 import { setupSchool } from '../crm/school.service.js';
+import { syncNicheFields } from '../crm/niche-fields.js';
+import { showDeleted } from '../crm/contact-trash.service.js';
 import { CONFIG, type Config } from '../config.js';
 import { assertWithin, seatsInUse, tenantBaseUrl } from '../crm/limits.js';
 
@@ -63,12 +65,58 @@ export class AdminService {
         [patch.name ?? null, patch.timezone ?? null, patch.locale ?? null, patch.niche ?? null]);
       await audit(q, actor, 'tenant.updated', 'tenant', actor.tenantId, { before, after: patch });
       // Imobiliária: cria o funil e os campos do imóvel (o que já existe fica como está).
+      if (patch.niche) await syncNicheFields(q, patch.niche);
       if (patch.niche === 'imobiliaria' || patch.niche === 'escola') {
         const setup = patch.niche === 'escola' ? await setupSchool(q) : await setupRealEstate(q);
         if (setup.pipelineCreated || setup.fieldsCreated) await audit(q, actor, 'tenant.niche_setup', 'tenant', actor.tenantId, setup);
         return { ...r.rows[0]!, setup };
       }
       return r.rows[0]!;
+    });
+  }
+
+  // ---- Zerar dados de teste ----------------------------------------------------
+
+  /** Quantos registros o "zerar dados" apagaria. */
+  async resetPreview(actor: Actor) {
+    return this.db.app(tenantCtx(actor), async (q) => {
+      await showDeleted(q, true);
+      const r = (await q.query<Record<string, number>>(
+        `select (select count(*) from contacts)::int as contacts, (select count(*) from deals)::int as deals,
+                (select count(*) from leads)::int as leads, (select count(*) from organizations)::int as organizations,
+                (select count(*) from conversations)::int as conversations,
+                (select count(*) from lead_form_responses)::int as "formResponses"`)).rows[0]!;
+      await showDeleted(q, false);
+      return r;
+    });
+  }
+
+  /**
+   * Apaga de vez contatos, negócios, leads, organizações, conversas e respostas
+   * de formulário da empresa (com anotações, tarefas e histórico deles).
+   * Funis, campos, formulários, canais, automações, campanhas e Meta ficam.
+   * Pede o nome da empresa digitado.
+   */
+  async resetData(actor: Actor, confirm: string) {
+    return this.db.app(tenantCtx(actor), async (q) => {
+      const t = (await q.query<{ name: string }>('select name from tenants where id = app.tenant_id()')).rows[0]!;
+      const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+      if (norm(confirm) !== norm(t.name)) {
+        throw Problem.badRequest('Confirmação errada.', [{ field: 'confirm', message: `Digite o nome da empresa (${t.name}) para confirmar.` }]);
+      }
+      await showDeleted(q, true);
+      const n = (sql: string) => q.query(sql).then((r) => r.rowCount ?? 0);
+      const deleted = {
+        deals: await n('delete from deals'),
+        leads: await n('delete from leads'),
+        contacts: await n('delete from contacts'),
+        organizations: await n('delete from organizations'),
+        formResponses: await n('delete from lead_form_responses'),
+      };
+      await q.query('delete from contact_deletions');
+      await showDeleted(q, false);
+      await audit(q, actor, 'tenant.data_reset', 'tenant', actor.tenantId, deleted);
+      return { deleted };
     });
   }
 

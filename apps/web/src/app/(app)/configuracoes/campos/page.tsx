@@ -28,7 +28,9 @@ export default function FieldsSettings() {
   const [entity, setEntity] = useState<FieldDef['entity']>('contact');
   const [dialog, setDialog] = useState<FieldDef | 'new' | null>(null);
   if (!data) return <Loading />;
-  const list = data.filter((f) => f.entity === entity);
+  const all = data.filter((f) => f.entity === entity);
+  const list = all.filter((f) => !f.archived);
+  const archived = all.filter((f) => f.archived);
 
   return (
     <div className="flex flex-col gap-5">
@@ -40,7 +42,23 @@ export default function FieldsSettings() {
       </nav>
       <Panel title={`Campos de ${ENTITY[entity].toLowerCase()}`} description="Campos próprios da empresa, além dos padrões. Aparecem nos formulários, nas fichas, na importação e na exportação."
         actions={<Button onClick={() => setDialog('new')}><Plus size={16} aria-hidden />Novo campo</Button>}>
-        {!list.length ? <p className="text-[13px] text-muted">Nenhum campo personalizado.</p> : (
+        {!list.length ? <p className="text-[13px] text-muted">Nenhum campo personalizado.</p> : <FieldList list={list} onEdit={setDialog} />}
+        {archived.length ? (
+          <details className="mt-4 rounded-[10px] border border-line px-3 py-2">
+            <summary className="cursor-pointer text-sm font-medium text-muted">Arquivados ({archived.length}) · de outro nicho ou arquivados por você; os valores ficam guardados</summary>
+            <div className="pt-2"><FieldList list={archived} onEdit={setDialog} /></div>
+          </details>
+        ) : null}
+      </Panel>
+      <Dialog open={!!dialog} onClose={() => setDialog(null)} title={dialog === 'new' ? 'Novo campo' : 'Editar campo'}>
+        {dialog ? <FieldForm entity={entity} field={dialog === 'new' ? null : dialog} onDone={async () => { await refresh(); setDialog(null); }} onCancel={() => setDialog(null)} /> : null}
+      </Dialog>
+    </div>
+  );
+}
+
+function FieldList({ list, onEdit }: { list: FieldDef[]; onEdit: (f: FieldDef) => void }) {
+  return (
           <ul className="flex flex-col">
             {list.map((f) => (
               <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-2.5 first:border-t-0 first:pt-0">
@@ -50,17 +68,11 @@ export default function FieldsSettings() {
                 </div>
                 <div className="flex items-center gap-2">
                   {f.archived ? <Badge>Arquivado</Badge> : null}
-                  <Button variant="ghost" onClick={() => setDialog(f)}>Editar</Button>
+                  <Button variant="ghost" onClick={() => onEdit(f)}>Editar</Button>
                 </div>
               </li>
             ))}
           </ul>
-        )}
-      </Panel>
-      <Dialog open={!!dialog} onClose={() => setDialog(null)} title={dialog === 'new' ? 'Novo campo' : 'Editar campo'}>
-        {dialog ? <FieldForm entity={entity} field={dialog === 'new' ? null : dialog} onDone={async () => { await refresh(); setDialog(null); }} onCancel={() => setDialog(null)} /> : null}
-      </Dialog>
-    </div>
   );
 }
 
