@@ -1,3 +1,4 @@
+import { isLeadContact } from './lead-rule.js';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Actor } from '../access/actor.js';
 import { tenantCtx } from '../access/decorators.js';
@@ -86,7 +87,7 @@ export class SchoolService {
                          (select coalesce(nullif(t.click_ids->>'ad_id', ''), (select n.ad_id from names n where n.ad_name = t.content))
                             from attribution_touches t where t.contact_id = c.id order by t.occurred_at, t.id limit 1)) as ad_id,
                 (select t.source from attribution_touches t where t.contact_id = c.id order by t.occurred_at, t.id limit 1) as source
-           from contacts c where c.deleted_at is null and c.created_at >= ${t0} and c.created_at < ${t1}`, lim)).rows;
+           from contacts c where c.deleted_at is null and c.created_at >= ${t0} and c.created_at < ${t1} and ${isLeadContact('c')}`, lim)).rows;
 
       // Etapas alcançadas no período (pela história do funil) e fechamentos.
       const reached = (await q.query<{ deal_id: string; contact_id: string | null; top: number }>(

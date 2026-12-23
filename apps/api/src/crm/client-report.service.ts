@@ -1,3 +1,4 @@
+import { isLeadContact } from './lead-rule.js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Actor } from '../access/actor.js';
@@ -170,10 +171,10 @@ export class ClientReportService {
                 sum(meta_purchases)::text as purchases, sum(meta_purchase_cents)::text as purchase_cents
            from ad_audience where day between $1::date and $2::date group by 1, 2`, [from, to])).rows;
       const sync = (await q.query<{ at: Date | null }>(`select max(last_sync_at) as at from ad_accounts where platform = 'meta'`)).rows[0]?.at ?? null;
-      // Contatos novos no período (leads que chegaram ao CRM por formulário, WhatsApp etc.).
+      // Leads novos no período: anúncio, formulário ou negócio criado (conversa comum de WhatsApp não conta).
       const nc = (await q.query<{ now: number; prev: number }>(
         `select count(*) filter (where created_at >= $1 and created_at < $2)::int as now, count(*) filter (where created_at >= $3 and created_at < $1)::int as prev
-           from contacts where deleted_at is null and created_at >= $3`, [t.f0, t.f1, t.p0t])).rows[0]!;
+           from contacts c where deleted_at is null and created_at >= $3 and ${isLeadContact('c')}`, [t.f0, t.f1, t.p0t])).rows[0]!;
       return { t, audience, sync, newContacts: { now: nc.now, previous: nc.prev } };
     });
     const { t } = meta;
