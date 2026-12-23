@@ -2,13 +2,14 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Post, Put, Query, Res 
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { Actor } from '../access/actor.js';
-import { CurrentActor, Require } from '../access/decorators.js';
+import { CurrentActor, PlanModule, Require } from '../access/decorators.js';
 import { parse } from '../http/validate.js';
 import { GoogleService } from './google.service.js';
 
 const purpose = z.object({ purpose: z.enum(['calendar', 'contacts']).default('calendar') });
 
 /** Google Agenda (de cada pessoa) e Google Contatos (da empresa). */
+@PlanModule('google')
 @Controller('v1/google')
 export class GoogleController {
   constructor(@Inject(GoogleService) private readonly svc: GoogleService) {}

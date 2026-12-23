@@ -11,6 +11,8 @@ type Session = {
   reload: () => Promise<void>;
   setBranding: (b: Branding) => void;
   can: (permission: string) => boolean;
+  /** A função está no plano da empresa. */
+  has: (module: string) => boolean;
 };
 
 const Ctx = createContext<Session | null>(null);
@@ -70,9 +72,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return <div className="flex min-h-screen items-center justify-center text-muted"><Spinner label="Carregando" /></div>;
   }
   const can = (p: string) => p in me.permissions;
+  const has = (m: string) => !Array.isArray(me.modules) || me.modules.includes(m);
   const setBranding = (b: Branding) => {
     applyTheme(b);
     setBrandingState(b);
   };
-  return <Ctx.Provider value={{ me, branding, reload: load, setBranding, can }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ me, branding, reload: load, setBranding, can, has }}>{children}</Ctx.Provider>;
 }

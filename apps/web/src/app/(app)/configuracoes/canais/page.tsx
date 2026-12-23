@@ -1,4 +1,5 @@
 'use client';
+import { useSession } from '@/components/shell/session';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Mail, MessageCircle, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
@@ -24,6 +25,7 @@ type Qr = { account: ChannelAccount; qr: string | null; pairingCode: string | nu
 const limitText = (l: Limit, what: string) => (l.max === null ? `${l.used} ${what}` : `${l.used} de ${l.max} ${what} do plano`);
 
 export default function ChannelsPage() {
+  const { has } = useSession();
   const { data, error, loading, reload } = useLoad(() => api<Data>('GET', '/api/v1/channels'));
   const [qr, setQr] = useState<Qr | null>(null);
   const [newWa, setNewWa] = useState(false);
@@ -147,7 +149,7 @@ export default function ChannelsPage() {
         </p>
       </Panel>
 
-      <VoicePanel />
+      {has('voz') ? <VoicePanel /> : null}
 
       {newWa ? <NewWhatsapp onClose={() => setNewWa(false)} onCreated={(q) => { setNewWa(false); setQr(q); void reload(); }} /> : null}
       {qr ? <QrDialog initial={qr} onClose={(connected) => { setQr(null); if (connected) setMsg('WhatsApp conectado.'); void reload(); }} /> : null}

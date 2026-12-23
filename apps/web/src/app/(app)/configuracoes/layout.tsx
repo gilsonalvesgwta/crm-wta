@@ -6,7 +6,7 @@ import { useSession } from '@/components/shell/session';
 import { ApiError } from '@/lib/api';
 import { LoadError } from '@/components/ui/states';
 
-type Tab = { href: string; label: string; perm: string };
+type Tab = { href: string; label: string; perm: string; module?: string };
 /** Configurações agrupadas pelo assunto; os endereços continuam os mesmos. */
 const groups: { label: string; tabs: Tab[] }[] = [
   { label: 'Sua empresa', tabs: [
@@ -18,7 +18,7 @@ const groups: { label: string; tabs: Tab[] }[] = [
     { href: '/configuracoes/usuarios', label: 'Usuários', perm: 'users:admin' },
     { href: '/configuracoes/equipes', label: 'Equipes', perm: 'users:admin' },
     { href: '/configuracoes/perfis', label: 'Perfis e permissões', perm: 'users:admin' },
-    { href: '/configuracoes/distribuicao', label: 'Distribuição de leads', perm: 'deals:assign' },
+    { href: '/configuracoes/distribuicao', label: 'Distribuição de leads', perm: 'deals:assign', module: 'distribuicao' },
   ] },
   { label: 'Vendas', tabs: [
     { href: '/configuracoes/funis', label: 'Funis', perm: 'pipelines:admin' },
@@ -29,7 +29,7 @@ const groups: { label: string; tabs: Tab[] }[] = [
   ] },
   { label: 'Canais e integrações', tabs: [
     { href: '/configuracoes/canais', label: 'Canais: WhatsApp, Meta, e-mail e voz', perm: 'channels:admin' },
-    { href: '/configuracoes/formularios', label: 'Formulários do site', perm: 'integrations:admin' },
+    { href: '/configuracoes/formularios', label: 'Formulários do site', perm: 'integrations:admin', module: 'formularios_site' },
     { href: '/configuracoes/integracoes', label: 'Integrações: Greenn, Google, API e n8n', perm: 'integrations:admin' },
   ] },
   { label: 'Segurança', tabs: [
@@ -43,9 +43,9 @@ const MFA_PERMS = new Set(['settings:admin', 'users:admin', 'channels:admin', 'i
 
 export default function SettingsLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { can, me } = useSession();
+  const { can, me, has } = useSession();
   const router = useRouter();
-  const allowed = (t: Tab) => can(t.perm) && (t.perm !== 'deals:assign' || me.permissions['deals:assign'] === 'tenant');
+  const allowed = (t: Tab) => can(t.perm) && (!t.module || has(t.module)) && (t.perm !== 'deals:assign' || me.permissions['deals:assign'] === 'tenant');
   const shown = groups.map((g) => ({ ...g, tabs: g.tabs.filter(allowed) })).filter((g) => g.tabs.length);
   const current = tabs.find((t) => pathname.startsWith(t.href));
   // Áreas administrativas só abrem com a verificação em duas etapas confirmada.

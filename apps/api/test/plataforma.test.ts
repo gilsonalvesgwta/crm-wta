@@ -248,3 +248,42 @@ describe('Greenn', () => {
     assert.ok(ev.body.events.some((e: { action: string }) => e.action === 'unmatched'));
   });
 });
+
+describe('funções por plano e ver como', () => {
+  test('plano com só algumas funções: a API recusa as outras ações e o /me lista o que vale', async () => {
+    await createUser(f, 'admin@funcoes-b.test', [{ tenant: f.tenantB, role: 'admin' }]);
+    const b = await login('admin@funcoes-b.test', true);
+    const p = await owner.post('/api/v1/platform/plans', { name: 'Só conversas', limits: { modules: ['conversas', 'leads'] } });
+    assert.equal(p.status, 201, JSON.stringify(p.body));
+    assert.equal((await owner.post('/api/v1/platform/plans', { name: 'Inválido', limits: { modules: ['nao_existe'] } })).status, 422);
+    const s = await owner.put(`/api/v1/platform/tenants/${f.tenantB}/subscription`, {
+      planId: p.body.id, status: 'active', currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    });
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+    const me = await b.get('/api/v1/auth/me');
+    assert.deepEqual(me.body.modules, ['conversas', 'leads']);
+    const camp = await b.post('/api/v1/automations', { name: 'x', trigger: { type: 'deal.created' }, actions: [] });
+    assert.equal(camp.status, 403, JSON.stringify(camp.body));
+    assert.equal(camp.body.type, 'plan-module');
+    assert.equal((await b.get('/api/v1/automations')).status, 200, 'listas continuam abrindo');
+    // Plano antigo, sem lista de funções (empresa A), continua com tudo.
+    assert.equal((await adminA.get('/api/v1/auth/me')).body.modules, null, 'plano sem lista de funções libera tudo');
+
+    // Ver como: o administrador olha com o perfil de vendas, sem salvar nada.
+    const sales = await f.admin.query<{ id: string }>("select id from roles where tenant_id = $1 and key = 'sales'", [f.tenantB]);
+    const v = await b.post('/api/v1/auth/view-as', { roleId: sales.rows[0]!.id });
+    assert.equal(v.status, 200, JSON.stringify(v.body));
+    const me2 = await b.get('/api/v1/auth/me');
+    assert.equal(me2.body.viewAs.roleId, sales.rows[0]!.id);
+    assert.equal(me2.body.permissions['users:admin'], undefined, 'sem as permissões de administrador');
+    const blocked = await b.post('/api/v1/contacts', { firstName: 'Não salva' });
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.body.type, 'view-as');
+    assert.equal((await b.post('/api/v1/auth/view-as', { roleId: null })).status, 200);
+    const me3 = await b.get('/api/v1/auth/me');
+    assert.equal(me3.body.viewAs, null);
+    assert.equal(me3.body.permissions['users:admin'], 'tenant');
+    // Quem não administra usuários não pode usar.
+    assert.equal((await owner.post('/api/v1/auth/view-as', { roleId: sales.rows[0]!.id })).status === 200, false);
+  });
+});

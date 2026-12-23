@@ -15,6 +15,8 @@ export type Actor = {
   permissions: Map<Permission, Scope>;
   /** Presente quando a requisição veio com uma chave de API. */
   apiKeyId?: string;
+  /** Administrador vendo o sistema com outro perfil (só leitura). */
+  viewAs?: { roleId: string; roleName: string };
 };
 
 declare module 'fastify' {

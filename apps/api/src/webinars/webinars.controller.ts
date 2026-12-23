@@ -5,7 +5,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Query
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Actor } from '../access/actor.js';
-import { CurrentActor, ExternalWebhook, Public, Require } from '../access/decorators.js';
+import { CurrentActor, ExternalWebhook, PlanModule, Public, Require } from '../access/decorators.js';
 import { parse } from '../http/validate.js';
 import { WebinarsPublicService } from './webinars-public.service.js';
 import { WebinarsService } from './webinars.service.js';
@@ -23,6 +23,7 @@ const moderateBody = z.object({ replayApproved: z.boolean().optional(), hidden: 
 const rangeQuery = z.object({ from: z.string().datetime({ offset: true }).optional(), to: z.string().datetime({ offset: true }).optional() });
 
 /** Webinários da empresa (menu Webinários). */
+@PlanModule('webinarios')
 @Controller('v1/webinars')
 export class WebinarsController {
   constructor(@Inject(WebinarsService) private readonly svc: WebinarsService) {}

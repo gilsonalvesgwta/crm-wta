@@ -59,6 +59,10 @@ export type Me = {
   /** Nicho da empresa: muda o painel inicial. */
   niche?: 'consorcio' | 'infoproduto' | 'imobiliaria' | 'escola' | 'outro' | null;
   permissions: Record<string, 'own' | 'team' | 'tenant'>;
+  /** Funções liberadas pelo plano (null = todas). */
+  modules?: string[] | null;
+  /** Administrador vendo o sistema com outro perfil (só olhar). */
+  viewAs?: { roleId: string; roleName: string } | null;
 };
 
 export type LoginResponse = {

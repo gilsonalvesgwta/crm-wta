@@ -5,7 +5,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Pu
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Actor } from '../access/actor.js';
-import { CurrentActor, ExternalWebhook, Public, Require } from '../access/decorators.js';
+import { CurrentActor, ExternalWebhook, PlanModule, Public, Require } from '../access/decorators.js';
 import { parse } from '../http/validate.js';
 import { readUpload } from '../crm/crm.controller.js';
 import { CONFIG, type Config } from '../config.js';
@@ -33,6 +33,7 @@ const crmBody = z.object({
 });
 
 /** Formulários de qualificação do CRM (menu Formulários). */
+@PlanModule('formularios')
 @Controller('v1/forms')
 export class FormsController {
   constructor(

@@ -1,3 +1,5 @@
+import { enabledModules } from '../domain/plans.js';
+import { tenantLimits } from '../crm/limits.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
 import { CONFIG, type Config } from '../config.js';
@@ -131,6 +133,19 @@ export class AuthService {
     return this.db.app({ tenantId: actor.tenantId, userId: actor.userId }, async (q) =>
       (await q.query<{ niche: string }>('select niche from tenants where id = app.tenant_id()')).rows[0]?.niche ?? null)
       .catch(() => null);
+  }
+
+  /** Funções que o plano da empresa libera (null = todas). */
+  async modules(actor: Actor): Promise<string[] | null> {
+    if (!actor.tenantId) return null;
+    return this.db.app({ tenantId: actor.tenantId, userId: actor.userId }, async (q) => enabledModules(await tenantLimits(q)))
+      .catch(() => null);
+  }
+
+  async roleName(actor: Actor, roleId: string): Promise<string | null> {
+    if (!actor.tenantId) return null;
+    return this.db.app({ tenantId: actor.tenantId, userId: actor.userId }, async (q) =>
+      (await q.query<{ name: string }>('select name from roles where id = $1', [roleId])).rows[0]?.name ?? null);
   }
 
   async selectTenant(actor: Actor, tenantId: string, info: ClientInfo): Promise<void> {

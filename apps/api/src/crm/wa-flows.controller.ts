@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { Actor } from '../access/actor.js';
-import { CurrentActor, Require } from '../access/decorators.js';
+import { CurrentActor, PlanModule, Require } from '../access/decorators.js';
 import { parse } from '../http/validate.js';
 import { WA_TRIGGERS } from '../domain/flows.js';
 import { IgFlowsService } from './ig-flows.service.js';
@@ -14,6 +14,7 @@ const id = (v: string) => parse(S.uuid, v);
  * um modelo aprovado com botões e o clique continua a conversa pelo fluxo.
  * Mesmo desenho e motor dos fluxos do Instagram; a biblioteca de mídia é a mesma.
  */
+@PlanModule('fluxos_whatsapp')
 @Controller('v1/whatsapp')
 export class WaFlowsController {
   constructor(@Inject(IgFlowsService) private readonly svc: IgFlowsService) {}

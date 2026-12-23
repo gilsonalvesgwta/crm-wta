@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query, Res }
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { Actor } from '../access/actor.js';
-import { CurrentActor, Public, Require } from '../access/decorators.js';
+import { CurrentActor, PlanModule, Public, Require } from '../access/decorators.js';
 import { parse } from '../http/validate.js';
 import { ClientReportService, REPORT_BLOCKS } from './client-report.service.js';
 
@@ -20,6 +20,7 @@ const settingsBody = z.object({
 });
 
 /** Painel do cliente no CRM: ver, configurar e ligar/desligar o link. */
+@PlanModule('meta_ads')
 @Controller('v1/client-report')
 export class ClientReportController {
   constructor(@Inject(ClientReportService) private readonly svc: ClientReportService) {}

@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Actor } from '../access/actor.js';
-import { CurrentActor, ExternalWebhook, Public, Require } from '../access/decorators.js';
+import { CurrentActor, ExternalWebhook, PlanModule, Public, Require } from '../access/decorators.js';
 import { voiceProviderBody, voiceTestBody } from '../domain/voice.js';
 import { parse } from '../http/validate.js';
 import { readUpload } from './crm.controller.js';
@@ -11,6 +11,7 @@ import { VoiceService } from './voice.service.js';
 const id = (v: string) => parse(uuid, v);
 
 /** Operadoras de voz e áudios das ligações. */
+@PlanModule('voz')
 @Controller('v1/voice')
 export class VoiceController {
   constructor(@Inject(VoiceService) private readonly svc: VoiceService) {}

@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
-import { LIMITS, PERIODS, limitText, money } from '@/lib/plans';
+import { LIMITS, MODULES, MODULE_PRESETS, PERIODS, limitText, money } from '@/lib/plans';
 import { Panel } from '@/components/ui/panel';
 import { Field } from '@/components/ui/field';
 import { Select } from '@/components/ui/select';
@@ -19,7 +19,7 @@ export type Offer = { id: string; externalProduct: string; label: string | null;
 export type Plan = {
   id: string; name: string; description: string | null; priceCents: number; currency: string;
   billingPeriod: 'monthly' | 'quarterly' | 'yearly' | 'one_time'; durationDays: number;
-  limits: Record<string, number | boolean | null>; active: boolean; position: number; tenantCount: number; offers: Offer[];
+  limits: Record<string, number | boolean | null | string[]>; active: boolean; position: number; tenantCount: number; offers: Offer[];
 };
 
 const DURATION: Record<Plan['billingPeriod'], number> = { monthly: 30, quarterly: 90, yearly: 365, one_time: 365 };
@@ -78,6 +78,8 @@ export function PlansTab() {
                       <dd className="text-right font-medium">{limitText(l.kind === 'bool' ? !!p.limits[l.key] : p.limits[l.key] ?? null)}</dd>
                     </div>
                   ))}
+                  <dt className="text-muted">Funções</dt>
+                  <dd className="text-right font-medium">{Array.isArray(p.limits.modules) ? `${p.limits.modules.length} de ${MODULES.length}` : 'Todas'}</dd>
                 </dl>
                 <p className="text-[13px] text-muted">
                   {p.tenantCount} {p.tenantCount === 1 ? 'empresa' : 'empresas'} ·{' '}
@@ -111,6 +113,8 @@ function EditPlan({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
   });
   const [limits, setLimits] = useState<LimitDraft>(() => Object.fromEntries(LIMITS.map((l) => [l.key,
     l.kind === 'bool' ? !!plan?.limits[l.key] : plan?.limits[l.key] == null ? '' : String(plan.limits[l.key])])));
+  const saved = plan?.limits.modules;
+  const [mods, setMods] = useState<string[] | null>(() => (Array.isArray(saved) ? saved : null));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<ApiError | null>(null);
@@ -122,11 +126,12 @@ function EditPlan({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
       setErr(new ApiError(422, 'validation', 'Ajuste o preço.', [{ field: 'priceCents', message: 'Use um valor como 97,00.' }]));
       return;
     }
-    const lim: Record<string, number | boolean | null> = {};
+    const lim: Record<string, number | boolean | null | string[]> = {};
     for (const l of LIMITS) {
       const v = limits[l.key];
       lim[l.key] = l.kind === 'bool' ? !!v : v === '' ? null : Number(v);
     }
+    if (mods) lim.modules = mods;
     setBusy(true);
     setErr(null);
     setMsg(null);
@@ -180,6 +185,39 @@ function EditPlan({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
                 {l.label}
               </label>
             ))}
+          </fieldset>
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-1 font-semibold">Funções do plano</legend>
+            <p className="text-[13px] text-muted">O que não estiver marcado some do menu das empresas deste plano. Os dados que já existem ficam guardados.</p>
+            <div className="flex flex-wrap gap-2">
+              <span className="self-center text-[13px] text-muted">Começar de:</span>
+              {MODULE_PRESETS.map((pr) => (
+                <Button key={pr.label} type="button" variant="secondary" onClick={() => setMods(pr.modules ? [...pr.modules] : null)}>{pr.label}</Button>
+              ))}
+            </div>
+            <label className="flex min-h-11 items-center gap-2.5 font-medium">
+              <input type="checkbox" checked={mods === null} className="size-[18px] accent-[var(--primary)]"
+                onChange={(e) => setMods(e.target.checked ? null : MODULES.map((m) => m.key))} />
+              Todas as funções (inclui as que forem criadas no futuro)
+            </label>
+            <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+              {[...new Set(MODULES.map((m) => m.group))].map((g) => (
+                <div key={g} className="flex flex-col">
+                  <p className="pt-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{g}</p>
+                  {MODULES.filter((m) => m.group === g).map((m) => (
+                    <label key={m.key} className="flex min-h-10 items-center gap-2.5 text-sm">
+                      <input type="checkbox" className="size-[18px] accent-[var(--primary)]" checked={mods === null || mods.includes(m.key)}
+                        onChange={(e) => {
+                          const cur = mods ?? MODULES.map((x) => x.key);
+                          setMods(e.target.checked ? [...cur, m.key] : cur.filter((k) => k !== m.key));
+                        }} />
+                      {m.label}
+                    </label>
+                  ))}
+                </div>
+              ))}
+            </div>
+            <p className="text-[13px] text-muted">Sempre incluídos: Início, Negócios, Contatos, funis, campos, usuários e permissões.</p>
           </fieldset>
           <label className="flex min-h-11 items-center gap-2.5">
             <input type="checkbox" checked={f.active} className="size-[18px] accent-[var(--primary)]" onChange={(e) => setF({ ...f, active: e.target.checked })} />

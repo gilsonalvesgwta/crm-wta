@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Pu
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Actor } from '../access/actor.js';
-import { CurrentActor, Public, Require } from '../access/decorators.js';
+import { CurrentActor, PlanModule, Public, Require } from '../access/decorators.js';
 import { CONFIG, type Config } from '../config.js';
 import { Problem } from '../http/problem.js';
 import { TranscriptionService } from './transcription.service.js';
@@ -477,6 +477,7 @@ export class LeadsController {
   }
 
   @Require('leads:work')
+  @PlanModule('leads')
   @Post('leads')
   create(@CurrentActor() a: Actor, @Body() b: unknown) {
     return this.leads.create(a, parse(S.leadBody, b));
@@ -489,12 +490,14 @@ export class LeadsController {
   }
 
   @Require('leads:work')
+  @PlanModule('leads')
   @Patch('leads/:id')
   update(@CurrentActor() a: Actor, @Param('id') v: string, @Body() b: unknown) {
     return this.leads.update(a, id(v), parse(S.leadPatch, b));
   }
 
   @Require('deals:assign')
+  @PlanModule('leads')
   @Post('leads/:id/assign')
   @HttpCode(200)
   assign(@CurrentActor() a: Actor, @Param('id') v: string, @Body() b: unknown) {
@@ -502,6 +505,7 @@ export class LeadsController {
   }
 
   @Require('leads:work')
+  @PlanModule('leads')
   @Post('leads/:id/qualify')
   @HttpCode(200)
   qualify(@CurrentActor() a: Actor, @Param('id') v: string, @Body() b: unknown) {
@@ -509,6 +513,7 @@ export class LeadsController {
   }
 
   @Require('leads:work')
+  @PlanModule('leads')
   @Post('leads/:id/disqualify')
   @HttpCode(200)
   disqualify(@CurrentActor() a: Actor, @Param('id') v: string, @Body() b: unknown) {
@@ -516,6 +521,7 @@ export class LeadsController {
   }
 
   @Require('leads:work')
+  @PlanModule('leads')
   @Post('leads/:id/reopen')
   @HttpCode(200)
   reopen(@CurrentActor() a: Actor, @Param('id') v: string) {
@@ -529,18 +535,21 @@ export class LeadsController {
   }
 
   @Require('deals:assign', 'tenant')
+  @PlanModule('distribuicao')
   @Post('assignment-rules')
   createRule(@CurrentActor() a: Actor, @Body() b: unknown) {
     return this.leads.saveRule(a, null, parse(S.ruleBody, b));
   }
 
   @Require('deals:assign', 'tenant')
+  @PlanModule('distribuicao')
   @Patch('assignment-rules/:id')
   updateRule(@CurrentActor() a: Actor, @Param('id') v: string, @Body() b: unknown) {
     return this.leads.saveRule(a, id(v), parse(S.rulePatch, b));
   }
 
   @Require('deals:assign', 'tenant')
+  @PlanModule('distribuicao')
   @Delete('assignment-rules/:id')
   @HttpCode(204)
   async deleteRule(@CurrentActor() a: Actor, @Param('id') v: string) {

@@ -1,13 +1,14 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { Actor } from '../access/actor.js';
-import { CurrentActor, Require } from '../access/decorators.js';
+import { CurrentActor, PlanModule, Require } from '../access/decorators.js';
 import { aftersaleBody, aftersaleQuery } from '../domain/aftersale.js';
 import { parse } from '../http/validate.js';
 import { AftersaleService } from './aftersale.service.js';
 import { uuid } from './schemas.js';
 
 /** Pós-venda: lista de clientes para contatar e a configuração dos lembretes. */
+@PlanModule('pos_venda')
 @Controller('v1/aftersale')
 export class AftersaleController {
   constructor(@Inject(AftersaleService) private readonly svc: AftersaleService) {}

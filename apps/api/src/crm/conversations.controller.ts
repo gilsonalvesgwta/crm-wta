@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Qu
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Actor } from '../access/actor.js';
-import { CurrentActor, Require } from '../access/decorators.js';
+import { CurrentActor, PlanModule, Require } from '../access/decorators.js';
 import { parse } from '../http/validate.js';
 import { readMessageUpload, sendBody } from './channels.controller.js';
 import { ConversationsService } from './conversations.service.js';
@@ -44,6 +44,7 @@ const quickReply = z.object({
   shared: z.boolean().default(false),
 });
 
+@PlanModule('conversas')
 @Controller('v1/conversations')
 export class ConversationsController {
   constructor(@Inject(ConversationsService) private readonly svc: ConversationsService) {}
