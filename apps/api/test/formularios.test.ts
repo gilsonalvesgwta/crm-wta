@@ -83,7 +83,29 @@ describe('formulários: leitura do envio', () => {
     assert.deepEqual(x.answers, [{ label: 'Qual seu objetivo?', value: 'Imóvel' }], 'técnicos (form_id, fbclid) ficam de fora');
     const note = leadFormNote('Página de captura', x);
     assert.match(note, /Qual seu objetivo\?: Imóvel/);
-    assert.match(note, /Origem: origem facebook, campanha dezembro/);
+    assert.match(note, /Origem: Facebook/);
+    assert.match(note, /Campanha: dezembro/);
+  });
+
+  test('Elementor com campos ocultos de rastreamento: nota limpa e origem preenchida', () => {
+    const page = 'https://lp.colegio.test/matriculas-2027/?utm_source=facebook&utm_medium=paid&utm_campaign=teste&utm_content=anuncio01';
+    const x = extractLeadForm({
+      'fields[n][title]': 'Nome do responsável', 'fields[n][value]': 'Rita Alves', 'fields[w][title]': 'WhatsApp', 'fields[w][value]': '(41) 99876-1111',
+      'fields[s][title]': 'Série de interesse', 'fields[s][value]': '1º ano', 'fields[m][title]': 'Mídia', 'fields[m][value]': 'paid',
+      'fields[c][title]': 'Conteúdo', 'fields[c][value]': 'anuncio01', 'fields[f][title]': 'Facebook Browser ID', 'fields[f][value]': 'fb.2.1.2',
+      'fields[e][title]': 'Identificador do evento', 'fields[e][value]': 'abc-123', 'fields[u][title]': 'URL da página', 'fields[u][value]': page,
+      'meta[date][title]': 'Date', 'meta[date][value]': 'dezembro 22, 2026', 'meta[remote_ip][title]': 'Remote IP', 'meta[remote_ip][value]': '1.2.3.4',
+      'meta[page_url][title]': 'Page URL', 'meta[page_url][value]': page, 'meta[credit][value]': 'PRO Elements', 'form[name]': 'MATRICULAS',
+      utm_source: 'facebook', utm_campaign: 'teste',
+    });
+    assert.deepEqual(x.answers, [{ label: 'Série de interesse', value: '1º ano' }], 'rastreamento e dados técnicos fora das respostas');
+    assert.deepEqual([x.touch.medium, x.touch.content], ['paid', 'anuncio01']);
+    const note = leadFormNote('Matrículas 2027', x);
+    assert.match(note, /Respostas\n• Série de interesse: 1º ano/);
+    assert.match(note, /• Origem: Facebook · anúncio pago/);
+    assert.match(note, /• Anúncio: anuncio01/);
+    assert.match(note, /• Página: lp\.colegio\.test\/matriculas-2027$/m);
+    assert.doesNotMatch(note, /meta\[|Remote|Browser|Identificador|Elements/);
   });
   test('Elementor (dados avançados), Typeform e Tally', () => {
     const el = extractLeadForm({ 'fields[name][title]': 'Nome', 'fields[name][value]': 'João', 'fields[phone][title]': 'Telefone', 'fields[phone][value]': '11999990000',
@@ -165,7 +187,7 @@ describe('formulários: endereço exclusivo, sem chave e sem n8n', () => {
     assert.ok((await f.admin.query('select 1 from contact_tags where contact_id = $1 and tag_id = $2', [c.id, tagFb])).rowCount, 'etiqueta no contato');
     const note = (await f.admin.query<{ body: string }>('select body from notes where deal_id = $1', [d[0]!.id])).rows[0]!.body;
     assert.match(note, /Valor da carta: 300 mil/);
-    assert.match(note, /campanha dezembro/);
+    assert.match(note, /Campanha: dezembro/);
     assert.equal((await f.admin.query<{ source: string }>('select source from attribution_touches where contact_id = $1', [c.id])).rows[0]!.source, 'facebook');
     const item = (await admin.get('/api/v1/lead-forms')).body.items[0];
     assert.equal(item.receivedCount, 1);
