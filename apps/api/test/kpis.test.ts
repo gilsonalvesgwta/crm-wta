@@ -599,6 +599,10 @@ test('Escola: escolher o nicho cria o funil Matrículas e os campos do aluno; pa
   const d = (await admin.post('/api/v1/deals', { pipelineId: pipe.id, title: 'Bia – 1º ano', contactId: c, custom: { serie_interesse: '1_ano', turno: 'manha' } })).body;
   assert.ok(d.id, JSON.stringify(d));
   for (const s of ['Visita agendada', 'Visita realizada', 'Matriculado']) assert.equal((await admin.post(`/api/v1/deals/${d.id}/move`, { stageId: st[s] })).status, 200, s);
+  const before = (await admin.get(`/api/v1/school-metrics?from=${day(3)}&to=${day(0)}`)).body.totals.leads;
+  // Conversa comum (suporte, administrativo): contato sem anúncio, formulário nem negócio não é lead.
+  assert.ok((await admin.post('/api/v1/contacts', { firstName: 'Fornecedor da cantina' })).body.id);
+  assert.equal((await admin.get(`/api/v1/school-metrics?from=${day(3)}&to=${day(0)}`)).body.totals.leads, before, 'conversa comum não vira lead');
   assert.equal((await sales.get(`/api/v1/school-metrics?from=${day(3)}&to=${day(0)}`)).status, 403);
   const r = await admin.get(`/api/v1/school-metrics?from=${day(3)}&to=${day(0)}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));

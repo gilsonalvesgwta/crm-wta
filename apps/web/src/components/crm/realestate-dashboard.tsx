@@ -107,7 +107,7 @@ export function RealEstateDashboard() {
                   );
                 })}
               </ol>
-              <p className="mt-2 text-[12px] text-muted">Conta os negócios que chegaram a cada etapa no período (pulou etapa, conta também). Mova os cards no funil “{m.pipeline?.name ?? 'Imobiliária'}” para os números ficarem certos.</p>
+              <p className="mt-2 text-[12px] text-muted">Lead novo é quem chegou por anúncio ou formulário, ou ganhou um negócio. Conversa comum de WhatsApp (suporte, administrativo) não conta: se for um interessado, crie o negócio dele. Conta os negócios que chegaram a cada etapa no período (pulou etapa, conta também). Mova os cards no funil “{m.pipeline?.name ?? 'Imobiliária'}” para os números ficarem certos.</p>
             </section>
 
             <Panel title="Leads por campanha e anúncio" description="Origem do lead: o anúncio de WhatsApp que ele clicou ou o anúncio do primeiro contato (UTM)." actions={
