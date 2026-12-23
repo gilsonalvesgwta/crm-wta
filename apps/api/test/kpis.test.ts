@@ -607,3 +607,31 @@ test('Escola: escolher o nicho cria o funil Matrículas e os campos do aluno; pa
   assert.deepEqual([g.leads, g.visited, g.enrolled], [1, 1, 1]);
   await admin.req('PATCH', '/api/v1/tenant', { niche: 'consorcio' });
 });
+
+test('Nicho deixa à vista só os campos dele; zerar dados apaga contatos e negócios e mantém as configurações', async () => {
+  const deal = async () => Object.fromEntries(((await adminB.get('/api/v1/custom-fields?entity=deal')).body as { key: string; archived: boolean }[]).map((x) => [x.key, x.archived]));
+  assert.equal((await adminB.req('PATCH', '/api/v1/tenant', { niche: 'imobiliaria' })).status, 200);
+  assert.equal((await adminB.req('PATCH', '/api/v1/tenant', { niche: 'escola' })).status, 200);
+  let m = await deal();
+  assert.equal(m.tipo_imovel, true, 'campo de imobiliária arquivado na escola');
+  assert.equal(m.serie_interesse, false);
+  assert.equal((await adminB.req('PATCH', '/api/v1/tenant', { niche: 'imobiliaria' })).status, 200);
+  m = await deal();
+  assert.deepEqual([m.tipo_imovel, m.serie_interesse], [false, true]);
+  assert.equal((await adminB.req('PATCH', '/api/v1/tenant', { niche: 'escola' })).status, 200);
+
+  const pipe = (await adminB.get('/api/v1/pipelines')).body.find((x: { name: string }) => x.name === 'Matrículas');
+  const c = (await adminB.post('/api/v1/contacts', { firstName: 'Teste Formulário' })).body.id as string;
+  assert.ok((await adminB.post('/api/v1/deals', { pipelineId: pipe.id, title: 'Teste', contactId: c })).body.id);
+  const pv = await adminB.get('/api/v1/tenant/reset-data');
+  assert.equal(pv.status, 200, JSON.stringify(pv.body));
+  assert.deepEqual([pv.body.contacts, pv.body.deals], [1, 1]);
+  assert.equal((await adminB.post('/api/v1/tenant/reset-data', { confirm: 'Empresa A' })).status, 422, 'nome errado');
+  const r = await adminB.post('/api/v1/tenant/reset-data', { confirm: ' empresa b ' });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.deepEqual([r.body.deleted.contacts, r.body.deleted.deals], [1, 1]);
+  assert.equal((await adminB.get('/api/v1/tenant/reset-data')).body.contacts, 0);
+  assert.ok((await adminB.get('/api/v1/pipelines')).body.some((x: { name: string }) => x.name === 'Matrículas'), 'funil continua');
+  assert.ok((await admin.get('/api/v1/contacts')).body.total > 0, 'outra empresa não é afetada');
+  assert.equal((await sales.get('/api/v1/tenant/reset-data')).status, 403);
+});

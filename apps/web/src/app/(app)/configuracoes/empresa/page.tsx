@@ -75,6 +75,7 @@ export default function CompanyPage() {
     </Panel>
     <NichePanel current={data!.niche} onSaved={(t) => { setData(t); void reloadSession(); }} />
     <PlanPanel />
+    <ResetPanel company={data!.name} />
     </div>
   );
 }
@@ -138,7 +139,7 @@ function NichePanel({ current, onSaved }: { current: Niche; onSaved: (t: Tenant)
     finally { setBusy(null); }
   }
   return (
-    <Panel title="Tipo de negócio" description="O painel inicial se adapta ao seu nicho. Trocar não apaga nenhum dado: só muda o que aparece primeiro.">
+    <Panel title="Tipo de negócio" description="O painel inicial se adapta ao seu nicho. Trocar não apaga nenhum dado: muda o painel inicial e deixa à vista só os campos do nicho (os de outro nicho ficam arquivados, com os valores guardados).">
       {err ? <Alert tone="error">{err}</Alert> : null}
       {done ? <Alert tone="success">{done}</Alert> : null}
       <div role="radiogroup" aria-label="Tipo de negócio" className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -150,6 +151,57 @@ function NichePanel({ current, onSaved }: { current: Niche; onSaved: (t: Tenant)
           </button>
         ))}
       </div>
+    </Panel>
+  );
+}
+
+type ResetCounts = { contacts: number; deals: number; leads: number; organizations: number; conversations: number; formResponses: number };
+
+/** Apaga de vez os dados de teste (contatos, negócios, leads, conversas). As configurações ficam. */
+function ResetPanel({ company }: { company: string }) {
+  const [open, setOpen] = useState(false);
+  const [counts, setCounts] = useState<ResetCounts | null>(null);
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+
+  async function start() {
+    setErr(null); setDone(null); setConfirm('');
+    try { setCounts(await api<ResetCounts>('GET', '/api/v1/tenant/reset-data')); setOpen(true); }
+    catch (e) { setErr(e instanceof ApiError ? e.title : 'Não foi possível carregar.'); }
+  }
+  async function run() {
+    setBusy(true); setErr(null);
+    try {
+      const r = await api<{ deleted: { contacts: number; deals: number; leads: number } }>('POST', '/api/v1/tenant/reset-data', { confirm });
+      setDone(`Pronto! Apagamos ${r.deleted.contacts} contato(s), ${r.deleted.deals} negócio(s) e ${r.deleted.leads} lead(s). As configurações continuam iguais.`);
+      setOpen(false);
+    } catch (e) { setErr(e instanceof ApiError ? (e.fieldError('confirm') ?? e.title) : 'Não foi possível apagar.'); }
+    finally { setBusy(false); }
+  }
+  const items = counts ? ([
+    [counts.contacts, 'contato(s)'], [counts.deals, 'negócio(s)'], [counts.leads, 'lead(s)'], [counts.organizations, 'organização(ões)'],
+    [counts.conversations, 'conversa(s) com as mensagens'], [counts.formResponses, 'resposta(s) de formulário'],
+  ] as const) : [];
+
+  return (
+    <Panel title="Zerar dados de teste" description="Para começar do zero depois dos testes. Apaga de vez contatos, negócios, leads, conversas e respostas de formulário, com as anotações e tarefas deles.">
+      {done ? <Alert tone="success">{done}</Alert> : null}
+      {err ? <Alert tone="error">{err}</Alert> : null}
+      <p className="text-[13px] text-muted">Continuam como estão: funis, campos, etiquetas, formulários, canais de WhatsApp e Instagram, automações, campanhas, usuários, integração com a Meta e vendas da Greenn.</p>
+      {!open ? <Button variant="secondary" className="self-start" onClick={() => void start()}>Zerar dados…</Button> : (
+        <div className="flex max-w-lg flex-col gap-3 rounded-[12px] border border-line bg-bad-soft p-4">
+          <p className="text-sm font-semibold">Isto não pode ser desfeito. Vamos apagar:</p>
+          <ul className="list-disc pl-5 text-sm">{items.map(([n, label]) => <li key={label}><b>{n}</b> {label}</li>)}</ul>
+          <Field label={`Para confirmar, digite o nome da empresa: ${company}`} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
+          <div className="flex flex-wrap gap-2">
+            <Button variant="danger" loading={busy} disabled={norm(confirm) !== norm(company)} onClick={() => void run()}>Apagar tudo de vez</Button>
+            <Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button>
+          </div>
+        </div>
+      )}
     </Panel>
   );
 }
