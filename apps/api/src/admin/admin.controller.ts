@@ -5,7 +5,7 @@ import { CurrentActor, ExternalWebhook, PlatformAdmin, Public, Require } from '.
 import type { Actor } from '../access/actor.js';
 import { AdminService } from './admin.service.js';
 import { forgetPlanCache } from '../access/session.guard.js';
-import { PLAN_MODULE_KEYS } from '../domain/plans.js';
+import { PLAN_MODULE_KEYS, type PlanModuleKey } from '../domain/plans.js';
 import { PlatformService } from './platform.service.js';
 
 const uuid = z.string().uuid({ message: 'Identificador inválido.' });
@@ -224,7 +224,7 @@ const limitsBody = z.object({
   max_forms: z.number().int().min(0).max(100000).nullable().optional(),
   custom_domain: z.boolean().optional(),
   api_access: z.boolean().optional(),
-  modules: z.array(z.enum(PLAN_MODULE_KEYS as [string, ...string[]])).max(50).optional(),
+  modules: z.array(z.enum(PLAN_MODULE_KEYS as [PlanModuleKey, ...PlanModuleKey[]])).max(50).optional(),
 });
 const planBody = z.object({
   name: name(120, 'o nome do plano'),
