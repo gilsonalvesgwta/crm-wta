@@ -122,12 +122,15 @@ export type Res = { status: number; body: any; headers: Record<string, unknown> 
 /** Cliente HTTP com cookie, como um navegador. */
 export class Browser {
   cookie: string | null = null;
+  /** Outros cookies (ex.: ver como). */
+  extra = new Map<string, string>();
   constructor(private readonly app: NestFastifyApplication, readonly ip = '10.0.0.1') {}
 
   async req(method: string, url: string, body?: unknown, extra: Record<string, string> = {}): Promise<Res> {
     const headers: Record<string, string> = { ...extra };
     if (method !== 'GET' && !('x-crm-request' in extra)) headers['x-crm-request'] = '1';
-    if (this.cookie) headers.cookie = this.cookie;
+    const all = [this.cookie, ...[...this.extra].map(([k, v]) => `${k}=${v}`)].filter(Boolean).join('; ');
+    if (all) headers.cookie = all;
     const r = await this.app.inject({
       method: method as 'GET',
       url,
@@ -140,6 +143,7 @@ export class Browser {
       const [pair] = String(c).split(';');
       const [name, value] = pair!.split('=');
       if (name === 'crm_session') this.cookie = value ? `crm_session=${value}` : null;
+      else if (name) { if (value) this.extra.set(name, value); else this.extra.delete(name); }
     }
     let parsed: unknown = null;
     try {
