@@ -274,7 +274,7 @@ test('campanha de WhatsApp: cinco passos, público, envio no ritmo e relatório'
 
 test('painel da operação: status agora, tendências, mapa de calor e atendentes', async ({ page }) => {
   await loginAdmin(page);
-  await page.getByRole('button', { name: 'Operação de atendimento' }).click();
+  await page.getByRole('button', { name: 'Atendimento', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Status da operação agora' })).toBeVisible();
   await expect(page.getByText('Mensagens recebidas', { exact: true })).toBeVisible();
   await expect(page.getByText('Conversas sem responsável', { exact: true })).toBeVisible();
@@ -310,7 +310,7 @@ test('indicadores comerciais: resultado da call e números de contato, calls e v
   await expect(page.getByText('Não compareceu', { exact: true })).toBeVisible();
 
   await page.goto('/inicio');
-  await page.getByRole('button', { name: 'Indicadores comerciais' }).click();
+  await page.getByRole('button', { name: 'Indicadores', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Números do período' })).toBeVisible();
   for (const t of ['Leads contatados', 'Calls agendadas', 'Calls realizadas', 'Vendas na call', 'Vendas no follow-up', 'Vendas no total']) {
     await expect(page.getByText(t, { exact: true }).first()).toBeVisible();
@@ -403,7 +403,7 @@ test('KPIs: investimento lançado e importado da Meta, planilha por período e f
   await expect(page.getByRole('heading', { name: 'Prospecção lançada' })).toBeVisible();
 
   // O vendedor lança a prospecção do dia no Início.
-  await page.getByRole('button', { name: 'Visão comercial' }).click();
+  await page.getByRole('button', { name: 'Comercial', exact: true }).click();
   const card = page.locator('form', { hasText: 'Prospecção ativa' });
   await card.getByLabel('Prospecções em Prospecção ativa').fill('30');
   await card.getByRole('button', { name: 'Salvar' }).click();

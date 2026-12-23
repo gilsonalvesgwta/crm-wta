@@ -124,7 +124,7 @@ function Home() {
 
       {me.tenantId && can('reports:view') ? (
         <div role="group" aria-label="Visão do painel" className="flex gap-1 overflow-x-auto border-b border-line">
-          {([...(info ? [['', 'Vendas']] as const : realEstate ? [['', 'Imobiliária']] as const : school ? [['', 'Escola']] as const : []), [commercialKey, 'Visão comercial'], ['indicadores', 'Indicadores comerciais'], ['operacao', 'Operação de atendimento'], ...(kpiAccess ? [['kpis', 'KPIs'], ['funil', 'Funil de campanhas'], ['cliente', 'Painel do cliente']] as const : [])] as const).map(([v, label]) => (
+          {([...(info ? [['', 'Vendas']] as const : realEstate ? [['', 'Imobiliária']] as const : school ? [['', 'Escola']] as const : []), [commercialKey, 'Comercial'], ['indicadores', 'Indicadores'], ['operacao', 'Atendimento'], ...(kpiAccess ? [['kpis', 'KPIs'], ['funil', 'Campanhas e anúncios'], ['cliente', 'Painel do cliente']] as const : [])] as const).map(([v, label]) => (
             <button key={v} type="button" aria-pressed={view.visao === v} onClick={() => setView({ visao: v })}
               className={`h-11 border-b-2 px-3 text-sm ${view.visao === v ? 'border-primary font-semibold text-ink' : 'border-transparent font-medium text-muted hover:text-ink'}`}>{label}</button>
           ))}

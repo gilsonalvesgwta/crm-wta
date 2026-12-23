@@ -152,7 +152,7 @@ export function RealEstateDashboard() {
                 <ul className="flex flex-wrap gap-2">
                   {m.sources.map((s) => <li key={s.source} className="rounded-full bg-surface-2 px-3 py-1 text-[13px]"><b>{int(s.count)}</b> {s.source}</li>)}
                 </ul>
-                <p className="mt-3 text-[12px] text-muted">Quer ver o caminho completo do anúncio? Abra a aba <Link href="/inicio?visao=funil" className="text-accent hover:underline">Funil de campanhas</Link>.</p>
+                <p className="mt-3 text-[12px] text-muted">Quer ver o caminho completo do anúncio? Abra a aba <Link href="/inicio?visao=funil" className="text-accent hover:underline">Campanhas e anúncios</Link>.</p>
               </Panel>
             ) : null}
           </>
