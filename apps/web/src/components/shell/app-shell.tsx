@@ -117,6 +117,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {tenant.name}<ChevronDown size={14} aria-hidden />
               </Link>
             ) : <span className="px-2 font-medium text-muted">{tenant.name}</span>
+          ) : me.tenants.length ? (
+            <Link href={`/entrar/empresa?voltar=${encodeURIComponent(pathname)}`}
+              className="flex h-10 items-center gap-2 rounded-[6px] border border-line px-3 font-medium hover:bg-surface-2">
+              Escolher empresa<ChevronDown size={14} aria-hidden />
+            </Link>
           ) : null}
           <div ref={menuBox} className="relative">
             <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-label={`Menu de ${me.user.name}`} onClick={() => setMenu(!menu)}
