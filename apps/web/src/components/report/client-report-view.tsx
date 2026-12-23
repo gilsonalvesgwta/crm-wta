@@ -1,14 +1,16 @@
 'use client';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import {
-  ArrowDownRight, ArrowUpRight, Banknote, Barcode, CalendarDays, CreditCard, Gift, Landmark, Megaphone, MousePointerClick,
+  ArrowDownRight, ArrowUpRight, Banknote, Barcode, CalendarDays, CreditCard, Gift, Landmark, Megaphone, MessageCircle, MousePointerClick,
   Percent, Receipt, RotateCcw, ShoppingBag, Sparkles, Target, TrendingUp, Users, Wallet,
 } from 'lucide-react';
 import { money } from '@/lib/crm';
 
 export type ReportBlock = 'finance' | 'daily' | 'funnel' | 'audience' | 'offers' | 'campaigns';
 type Money = { grossCents: number; netCents: number; refundedCents: number; spendCents: number; taxCents: number; feeCents: number; profitCents: number; roi: number | null; roas: number | null; orders: number; sales: number; avgTicketCents: number | null; cpaCents: number | null };
-type FunnelNums = { impressions: number; clicks: number; landingPageViews: number; checkouts: number; conversations: number; orders: number; spendCents: number };
+export type ReportFunnel = 'sales' | 'leads' | 'whatsapp';
+type Group = { campaigns: number; spendCents: number; impressions: number; clicks: number; landingPageViews: number; checkouts: number; leads: number; conversations: number; crmLeads: number; sales: number; revenueCents: number };
+type FunnelNums = { sales: Group; leads: Group; whatsapp: Group; orders: number; newContacts: number };
 type Aud = { value: string; spendCents: number; impressions: number; clicks: number; purchases: number; purchaseCents: number };
 export type ClientReport = {
   title: string; company: string; logoUrl: string | null;
@@ -17,7 +19,7 @@ export type ClientReport = {
   blocks: Record<ReportBlock, boolean>;
   finance: { now: Money; previous: Money; taxPercent: number; feePercent: number } | null;
   daily: { day: string; grossCents: number; spendCents: number; sales: number; profitCents: number }[] | null;
-  funnel: { now: FunnelNums; previous: FunnelNums } | null;
+  funnel: { show: ReportFunnel[]; now: FunnelNums; previous: FunnelNums } | null;
   audience: { age: Aud[]; gender: Aud[]; weekdays: { weekday: number; sales: number; grossCents: number }[] } | null;
   offers: {
     orders: number; mainOrders: number; bumpRate: number | null; upsellRate: number | null; refundRate: number | null; refundedCents: number;
@@ -25,9 +27,9 @@ export type ClientReport = {
     payments: { label: string; paid: number; grossCents: number }[];
   } | null;
   campaigns: {
-    rows: { name: string; spendCents: number; clicks: number; landingPageViews: number; sales: number; bumps: number; revenueCents: number; metaPurchases: number; metaPurchaseCents: number; roas: number | null; cpaCents: number | null }[];
+    rows: { name: string; spendCents: number; clicks: number; landingPageViews: number; sales: number; bumps: number; revenueCents: number; metaPurchases: number; metaPurchaseCents: number; roas: number | null; cpaCents: number | null; leads: number; conversations: number; crmLeads: number; funnel: ReportFunnel }[];
     unattributed: { sales: number; bumps: number; revenueCents: number };
-    totals: { sales: number; bumps: number; revenueCents: number; spendCents: number; clicks: number; metaPurchases: number; metaPurchaseCents: number };
+    totals: { sales: number; bumps: number; revenueCents: number; spendCents: number; clicks: number; metaPurchases: number; metaPurchaseCents: number; leads: number; conversations: number; crmLeads: number };
   } | null;
 };
 
@@ -187,34 +189,50 @@ function Daily({ days }: { days: NonNullable<ClientReport['daily']> }) {
   );
 }
 
-/** Funil afunilando de verdade: cada etapa mais estreita, com a passagem de uma para a outra. */
-function Funnel({ f }: { f: NonNullable<ClientReport['funnel']> }) {
-  const n = f.now, p = f.previous;
-  const steps: [string, number, number][] = [
-    ['Impressões', n.impressions, p.impressions], ['Cliques no link', n.clicks, p.clicks], ['Visualizações da página', n.landingPageViews, p.landingPageViews],
-    ['Checkouts iniciados', n.checkouts, p.checkouts], ['Vendas', n.orders, p.orders],
-  ];
+const FUNNEL_INFO: Record<ReportFunnel, { title: string; result: string; icon: ReactNode }> = {
+  sales: { title: 'Venda no site', result: 'venda', icon: <ShoppingBag size={15} /> },
+  leads: { title: 'Cadastro (lead) na página', result: 'cadastro', icon: <Users size={15} /> },
+  whatsapp: { title: 'Conversa no WhatsApp', result: 'conversa', icon: <MessageCircle size={15} /> },
+};
+
+/** Um funil (afunilando de verdade), só com as campanhas daquele objetivo. */
+function OneFunnel({ kind, n, p, orders, prevOrders, newContacts, prevNewContacts }: {
+  kind: ReportFunnel; n: Group; p: Group; orders: number; prevOrders: number; newContacts: number; prevNewContacts: number;
+}) {
+  const info = FUNNEL_INFO[kind];
+  const steps: [string, number, number][] = kind === 'sales'
+    ? [['Impressões', n.impressions, p.impressions], ['Cliques no link', n.clicks, p.clicks], ['Visualizações da página', n.landingPageViews, p.landingPageViews], ['Checkouts iniciados', n.checkouts, p.checkouts], ['Vendas', orders, prevOrders]]
+    : kind === 'leads'
+      ? [['Impressões', n.impressions, p.impressions], ['Cliques no link', n.clicks, p.clicks], ['Visualizações da página', n.landingPageViews, p.landingPageViews], ['Cadastros', n.leads, p.leads]]
+      : [['Impressões', n.impressions, p.impressions], ['Cliques', n.clicks, p.clicks], ['Conversas iniciadas', n.conversations, p.conversations], ['Leads no CRM', n.crmLeads, p.crmLeads]];
+  const results = kind === 'sales' ? orders : kind === 'leads' ? n.leads : n.conversations;
+  const prevResults = kind === 'sales' ? prevOrders : kind === 'leads' ? p.leads : p.conversations;
+  const cost = results ? Math.round(n.spendCents / results) : null;
+  const prevCost = prevResults ? Math.round(p.spendCents / prevResults) : null;
   const side: [string, string, ReactNode][] = [
-    ['CTR', pct(div(n.clicks, n.impressions), 2), <Delta key="a" now={div(n.clicks, n.impressions)} before={div(p.clicks, p.impressions)} />],
-    ['Custo por clique', brl(n.clicks ? Math.round(n.spendCents / n.clicks) : null), <Delta key="b" now={div(n.spendCents, n.clicks)} before={div(p.spendCents, p.clicks)} lowerIsBetter />],
-    ['CPM', brl(n.impressions ? Math.round((n.spendCents * 1000) / n.impressions) : null), <Delta key="c" now={div(n.spendCents, n.impressions)} before={div(p.spendCents, p.impressions)} lowerIsBetter />],
-    ['Custo por checkout', brl(n.checkouts ? Math.round(n.spendCents / n.checkouts) : null), <Delta key="d" now={div(n.spendCents, n.checkouts)} before={div(p.spendCents, p.checkouts)} lowerIsBetter />],
-    ['Página → checkout', pct(div(n.checkouts, n.landingPageViews)), <Delta key="e" now={div(n.checkouts, n.landingPageViews)} before={div(p.checkouts, p.landingPageViews)} />],
-    ['Checkout → venda', pct(div(n.orders, n.checkouts)), <Delta key="f" now={div(n.orders, n.checkouts)} before={div(p.orders, p.checkouts)} />],
+    ['Investimento', brl(n.spendCents), <Delta key="i" now={n.spendCents} before={p.spendCents} lowerIsBetter />],
+    [`Custo por ${info.result}`, brl(cost), <Delta key="c" now={cost} before={prevCost} lowerIsBetter />],
+    ['CTR', pct(div(n.clicks, n.impressions), 2), <Delta key="t" now={div(n.clicks, n.impressions)} before={div(p.clicks, p.impressions)} />],
+    ['Custo por clique', brl(n.clicks ? Math.round(n.spendCents / n.clicks) : null), <Delta key="k" now={div(n.spendCents, n.clicks)} before={div(p.spendCents, p.clicks)} lowerIsBetter />],
+    ...(kind === 'leads' ? [['Leads novos no CRM', int(newContacts), <Delta key="l" now={newContacts} before={prevNewContacts} />] as [string, string, ReactNode]] : []),
+    ...(kind === 'sales' ? [['Checkout → venda', pct(div(orders, n.checkouts)), <Delta key="v" now={div(orders, n.checkouts)} before={div(prevOrders, p.checkouts)} />] as [string, string, ReactNode]] : []),
   ];
   return (
-    <Section title="Funil das campanhas" icon={<MousePointerClick size={15} />} note={n.conversations ? `${int(n.conversations)} conversas no WhatsApp/Direct` : undefined}>
+    <div className="flex flex-col gap-3">
+      <h3 className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-[var(--r-ink)]">
+        <span aria-hidden className="text-[var(--r-accent)]">{info.icon}</span>{info.title}
+        <span className="text-[12px] font-normal text-[var(--r-muted)]">{n.campaigns ? `${int(n.campaigns)} campanha(s)` : 'nenhuma campanha com esse objetivo no período'}</span>
+      </h3>
       <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr]">
         <Card className="p-4 sm:p-5">
           <ol className="flex flex-col items-center gap-1.5">
             {steps.map(([label, v, pv], i) => {
-              const width = 100 - i * 13;
               const prev = i ? steps[i - 1]![1] : null;
               return (
                 <li key={label} className="flex w-full flex-col items-center">
                   {prev !== null ? <span className="my-0.5 text-[11px] text-[var(--r-muted)]">↓ {pct(div(v, prev))} passaram</span> : null}
                   <div className="flex items-center justify-between gap-2 rounded-[12px] px-4 py-2.5 text-white"
-                    style={{ width: `${width}%`, background: 'linear-gradient(90deg, #1d5bb8, #3f4fc4 60%, #5a3fc0)' }}>
+                    style={{ width: `${100 - i * (52 / Math.max(steps.length - 1, 1))}%`, background: 'linear-gradient(90deg, #1d5bb8, #3f4fc4 60%, #5a3fc0)' }}>
                     <span className="truncate text-[12px] font-medium sm:text-[13px]">{label}</span>
                     <b className="text-[15px] tabular-nums sm:text-[17px]" title={pv ? `Período anterior: ${int(pv)}` : undefined}>{int(v)}</b>
                   </div>
@@ -223,7 +241,7 @@ function Funnel({ f }: { f: NonNullable<ClientReport['funnel']> }) {
             })}
           </ol>
         </Card>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 content-start gap-3">
           {side.map(([label, value, delta]) => (
             <Card key={label} className="flex flex-col gap-1 p-3.5">
               <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-[var(--r-muted)]">{label}</p>
@@ -232,6 +250,20 @@ function Funnel({ f }: { f: NonNullable<ClientReport['funnel']> }) {
             </Card>
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+function Funnel({ f }: { f: NonNullable<ClientReport['funnel']> }) {
+  const show = f.show.length ? f.show : (['sales'] as ReportFunnel[]);
+  return (
+    <Section title={show.length > 1 ? 'Funis das campanhas' : 'Funil das campanhas'} icon={<MousePointerClick size={15} />}>
+      <div className="flex flex-col gap-6">
+        {show.map((k) => (
+          <OneFunnel key={k} kind={k} n={f.now[k]} p={f.previous[k]} orders={f.now.orders} prevOrders={f.previous.orders}
+            newContacts={f.now.newContacts} prevNewContacts={f.previous.newContacts} />
+        ))}
       </div>
     </Section>
   );
@@ -339,36 +371,46 @@ function Offers({ o }: { o: NonNullable<ClientReport['offers']> }) {
   );
 }
 
-function Campaigns({ c }: { c: NonNullable<ClientReport['campaigns']> }) {
-  if (!c.rows.length && !c.unattributed.sales) return null;
+const RESULT_LABEL: Record<ReportFunnel, [string, string]> = { sales: ['venda', 'vendas'], leads: ['cadastro', 'cadastros'], whatsapp: ['conversa', 'conversas'] };
+
+function Campaigns({ c, funnels }: { c: NonNullable<ClientReport['campaigns']>; funnels: ReportFunnel[] }) {
+  const sales = funnels.includes('sales');
+  if (!c.rows.length && !(sales && c.unattributed.sales)) return null;
   const t = c.totals;
   const share = t.sales ? (t.sales - c.unattributed.sales) / t.sales : null;
-  const head = ['Campanha', 'Investimento', 'Cliques', 'Vendas', 'Faturamento', 'ROAS', 'Custo por venda', 'Compras (Meta)'];
-  const cells = (r: { spendCents: number | null; clicks: number | null; sales: number; bumps: number; revenueCents: number; metaPurchases: number | null }) => [
-    r.spendCents === null ? '—' : brl(r.spendCents), r.clicks === null ? '—' : int(r.clicks), `${int(r.sales)}${r.bumps ? ` + ${int(r.bumps)} bump` : ''}`, brl(r.revenueCents),
-    r.spendCents ? x2(r.revenueCents / r.spendCents) : '—', r.spendCents && r.sales ? brl(Math.round(r.spendCents / r.sales)) : '—', r.metaPurchases === null ? '—' : int(r.metaPurchases),
-  ];
-  const lines: { key: string; name: string; muted?: boolean; total?: boolean; v: string[] }[] = [
-    ...c.rows.map((r, i) => ({ key: `r${i}`, name: r.name, v: cells(r) })),
-    ...(c.unattributed.sales || c.unattributed.bumps ? [{ key: 'none', name: 'Sem anúncio identificado', muted: true, v: cells({ spendCents: null, clicks: null, sales: c.unattributed.sales, bumps: c.unattributed.bumps, revenueCents: c.unattributed.revenueCents, metaPurchases: null }) }] : []),
-    { key: 'total', name: 'Total', total: true, v: cells({ spendCents: t.spendCents, clicks: t.clicks, sales: t.sales, bumps: t.bumps, revenueCents: t.revenueCents, metaPurchases: t.metaPurchases }) },
-  ];
+  const resultOf = (r: { funnel: ReportFunnel; sales: number; leads: number; conversations: number }) => (r.funnel === 'whatsapp' ? r.conversations : r.funnel === 'leads' ? r.leads : r.sales);
+  const resultText = (r: { funnel: ReportFunnel; sales: number; leads: number; conversations: number }) => {
+    const n = resultOf(r); const [one, many] = RESULT_LABEL[r.funnel]; return `${int(n)} ${n === 1 ? one : many}`;
+  };
+  const head = ['Campanha', 'Objetivo', 'Investimento', 'Cliques', 'Resultado', 'Custo por resultado', ...(sales ? ['Faturamento', 'ROAS'] : [])];
+  type Line = { key: string; name: string; muted?: boolean; total?: boolean; v: string[] };
+  const lines: Line[] = c.rows.map((r, i) => ({
+    key: `r${i}`, name: r.name,
+    v: [FUNNEL_INFO[r.funnel].title, brl(r.spendCents), int(r.clicks), resultText(r), brl(resultOf(r) ? Math.round(r.spendCents / resultOf(r)) : null),
+      ...(sales ? [r.funnel === 'sales' || r.revenueCents ? brl(r.revenueCents) : '—', r.revenueCents && r.spendCents ? x2(r.revenueCents / r.spendCents) : '—'] : [])],
+  }));
+  if (sales && (c.unattributed.sales || c.unattributed.bumps)) {
+    lines.push({ key: 'none', name: 'Vendas sem anúncio identificado', muted: true,
+      v: ['—', '—', '—', `${int(c.unattributed.sales)} vendas${c.unattributed.bumps ? ` + ${int(c.unattributed.bumps)} bump` : ''}`, '—', brl(c.unattributed.revenueCents), '—'] });
+  }
+  lines.push({ key: 'total', name: 'Total', total: true,
+    v: ['', brl(t.spendCents), int(t.clicks), [funnels.includes('leads') ? `${int(t.leads)} cadastros` : '', funnels.includes('whatsapp') ? `${int(t.conversations)} conversas` : '', sales ? `${int(t.sales)} vendas` : ''].filter(Boolean).join(' · '),
+      '—', ...(sales ? [brl(t.revenueCents), t.spendCents ? x2(t.revenueCents / t.spendCents) : '—'] : [])] });
   return (
-    <Section title="Campanhas" icon={<Percent size={15} />}
-      note={share === null ? undefined : `${pct(share, 0)} das vendas com anúncio identificado`}>
+    <Section title="Campanhas" icon={<Percent size={15} />} note={sales && share !== null ? `${pct(share, 0)} das vendas com anúncio identificado` : undefined}>
       <Card className="overflow-hidden">
         <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="Tabela de campanhas">
           <table className="w-full text-[13px]">
             <thead>
               <tr className="border-b border-[var(--r-line)] text-left text-[11px] uppercase tracking-[0.04em] text-[var(--r-muted)]">
-                {head.map((h, i) => <th key={h} className={`px-4 py-3 font-medium ${i ? 'text-right' : ''}`}>{h}</th>)}
+                {head.map((h, i) => <th key={h} className={`px-4 py-3 font-medium ${i > 1 ? 'text-right' : ''}`}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
               {lines.map((l) => (
                 <tr key={l.key} className={`border-b border-[var(--r-line)]/60 last:border-0 ${l.total ? 'bg-[var(--r-card2)] font-semibold' : ''}`}>
-                  <td className={`max-w-[320px] truncate px-4 py-3 ${l.muted ? 'italic text-[var(--r-muted)]' : 'font-medium text-[var(--r-ink)]'}`}>{l.name}</td>
-                  {l.v.map((v, i) => <td key={i} className={`whitespace-nowrap px-4 py-3 text-right tabular-nums ${l.muted ? 'text-[var(--r-muted)]' : 'text-[var(--r-ink)]'}`}>{v}</td>)}
+                  <td className={`max-w-[300px] truncate px-4 py-3 ${l.muted ? 'italic text-[var(--r-muted)]' : 'font-medium text-[var(--r-ink)]'}`}>{l.name}</td>
+                  {l.v.map((v, i) => <td key={i} className={`whitespace-nowrap px-4 py-3 ${i ? 'text-right tabular-nums' : ''} ${l.muted || !i ? 'text-[var(--r-muted)]' : 'text-[var(--r-ink)]'}`}>{v}</td>)}
                 </tr>
               ))}
             </tbody>
@@ -378,18 +420,16 @@ function Campaigns({ c }: { c: NonNullable<ClientReport['campaigns']> }) {
           {lines.map((l) => (
             <li key={l.key} className={`p-4 ${l.total ? 'bg-[var(--r-card2)]' : ''}`}>
               <p className={`mb-2 font-medium ${l.muted ? 'italic text-[var(--r-muted)]' : 'text-[var(--r-ink)]'}`}>{l.name}</p>
-              <dl className="grid grid-cols-3 gap-2 text-[12px]">
+              <dl className="grid grid-cols-2 gap-2 text-[12px]">
                 {head.slice(1).map((k, i) => (
-                  <div key={k}><dt className="text-[var(--r-muted)]">{k}</dt><dd className="font-semibold tabular-nums text-[var(--r-ink)]">{l.v[i]}</dd></div>
+                  <div key={k}><dt className="text-[var(--r-muted)]">{k}</dt><dd className="font-semibold tabular-nums text-[var(--r-ink)]">{l.v[i] || '—'}</dd></div>
                 ))}
               </dl>
             </li>
           ))}
         </ul>
         <p className="border-t border-[var(--r-line)] px-4 py-3 text-[11px] text-[var(--r-muted)]">
-          <b className="text-[var(--r-ink)]">Vendas</b>: vendas reais da plataforma, ligadas à campanha pelo link do anúncio (UTM) ou pelo clique no anúncio de WhatsApp.
-          {' '}<b className="text-[var(--r-ink)]">Sem anúncio identificado</b>: compras em que o link não trouxe a origem.
-          {' '}<b className="text-[var(--r-ink)]">Compras (Meta)</b>: o que o pixel da Meta atribuiu à campanha (é o número do Gerenciador de Anúncios).
+          <b className="text-[var(--r-ink)]">Resultado</b>: o que cada campanha busca — conversas iniciadas no WhatsApp, cadastros na página (contados pela Meta) ou vendas reais da plataforma ligadas ao anúncio.
         </p>
       </Card>
     </Section>
@@ -426,7 +466,7 @@ export function ClientReportView({ data, header, hidden }: { data: ClientReport;
         {show('funnel') ? <Funnel f={data.funnel!} /> : null}
         {show('offers') ? <Offers o={data.offers!} /> : null}
         {show('audience') ? <Audience a={data.audience!} /> : null}
-        {show('campaigns') ? <Campaigns c={data.campaigns!} /> : null}
+        {show('campaigns') ? <Campaigns c={data.campaigns!} funnels={data.funnel?.show ?? ['sales']} /> : null}
       </div>
       <p className="mt-6 text-center text-[11px] text-[var(--r-muted)]">Setas comparam com o período anterior do mesmo tamanho. Vendas e faturamento vêm da plataforma de vendas; impressões, cliques e público, da Meta.</p>
     </div>

@@ -16,6 +16,7 @@ const settingsBody = z.object({
   blocks: z.object(Object.fromEntries(REPORT_BLOCKS.map((b) => [b, z.boolean().optional()])) as Record<(typeof REPORT_BLOCKS)[number], z.ZodOptional<z.ZodBoolean>>).optional(),
   taxPercent: percent.optional(),
   feePercent: percent.optional(),
+  funnels: z.array(z.enum(['sales', 'leads', 'whatsapp'])).max(3).optional(),
 });
 
 /** Painel do cliente no CRM: ver, configurar e ligar/desligar o link. */

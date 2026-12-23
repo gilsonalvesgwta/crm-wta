@@ -447,9 +447,10 @@ test('Painel do cliente: impostos e taxas no lucro, público da Meta, blocos esc
   const s0 = await admin.get('/api/v1/client-report/settings');
   assert.equal(s0.status, 200, JSON.stringify(s0.body));
   assert.deepEqual([s0.body.shared, s0.body.blocks.audience, s0.body.taxPercent], [false, true, 0]);
+  assert.deepEqual([s0.body.blocks.finance, s0.body.funnels], [false, ['leads', 'whatsapp']], 'quem capta leads começa sem faturamento e com cadastro + WhatsApp');
   assert.equal((await sales.req('PUT', '/api/v1/client-report/settings', { taxPercent: 10 })).status, 403);
   assert.equal((await admin.req('PUT', '/api/v1/client-report/settings', { taxPercent: 150 })).status, 422);
-  const saved = await admin.req('PUT', '/api/v1/client-report/settings', { title: 'Louvor Fácil — Resultados', taxPercent: 10, feePercent: 5, blocks: { audience: false } });
+  const saved = await admin.req('PUT', '/api/v1/client-report/settings', { title: 'Louvor Fácil — Resultados', taxPercent: 10, feePercent: 5, blocks: { audience: false, finance: true }, funnels: ['sales', 'leads'] });
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
 
   const r = await admin.get(`/api/v1/client-report?${q}`);
@@ -464,6 +465,8 @@ test('Painel do cliente: impostos e taxas no lucro, público da Meta, blocos esc
   assert.deepEqual(r.body.audience.gender.map((x: { value: string }) => x.value), ['female', 'male']);
   assert.equal(r.body.title, 'Louvor Fácil — Resultados');
   assert.ok(Array.isArray(r.body.campaigns.rows) && Array.isArray(r.body.daily));
+  assert.deepEqual(r.body.funnel.show, ['sales', 'leads']);
+  assert.ok(r.body.funnel.now.sales && r.body.funnel.now.whatsapp && typeof r.body.funnel.now.newContacts === 'number');
   assert.equal(r.body.campaigns.totals.sales, r.body.campaigns.rows.reduce((n: number, x: { sales: number }) => n + x.sales, 0) + r.body.campaigns.unattributed.sales, 'campanhas + sem origem = total');
 
   const anon = new Browser(app, '10.62.9.77');
