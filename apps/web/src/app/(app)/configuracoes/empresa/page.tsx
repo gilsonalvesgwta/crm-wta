@@ -167,10 +167,15 @@ function ResetPanel({ company }: { company: string }) {
   const [done, setDone] = useState<string | null>(null);
   const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
 
+  const [loading, setLoading] = useState(false);
   async function start() {
-    setErr(null); setDone(null); setConfirm('');
+    setErr(null); setDone(null); setConfirm(''); setLoading(true);
     try { setCounts(await api<ResetCounts>('GET', '/api/v1/tenant/reset-data')); setOpen(true); }
-    catch (e) { setErr(e instanceof ApiError ? e.title : 'Não foi possível carregar.'); }
+    catch (e) {
+      setErr(e instanceof ApiError
+        ? (e.status === 404 ? 'O servidor ainda está na versão anterior. Atualize o serviço crmwta_api no Portainer e tente de novo.' : e.title)
+        : 'Não foi possível falar com o servidor. Tente de novo.');
+    } finally { setLoading(false); }
   }
   async function run() {
     setBusy(true); setErr(null);
@@ -191,14 +196,14 @@ function ResetPanel({ company }: { company: string }) {
       {done ? <Alert tone="success">{done}</Alert> : null}
       {err ? <Alert tone="error">{err}</Alert> : null}
       <p className="text-[13px] text-muted">Continuam como estão: funis, campos, etiquetas, formulários, canais de WhatsApp e Instagram, automações, campanhas, usuários, integração com a Meta e vendas da Greenn.</p>
-      {!open ? <Button variant="secondary" className="self-start" onClick={() => void start()}>Zerar dados…</Button> : (
+      {!open ? <Button type="button" variant="danger" className="self-start" loading={loading} onClick={() => void start()}>Zerar dados de teste</Button> : (
         <div className="flex max-w-lg flex-col gap-3 rounded-[12px] border border-line bg-bad-soft p-4">
           <p className="text-sm font-semibold">Isto não pode ser desfeito. Vamos apagar:</p>
           <ul className="list-disc pl-5 text-sm">{items.map(([n, label]) => <li key={label}><b>{n}</b> {label}</li>)}</ul>
           <Field label={`Para confirmar, digite o nome da empresa: ${company}`} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
           <div className="flex flex-wrap gap-2">
-            <Button variant="danger" loading={busy} disabled={norm(confirm) !== norm(company)} onClick={() => void run()}>Apagar tudo de vez</Button>
-            <Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button>
+            <Button type="button" variant="primary" className="!bg-bad !text-white" loading={busy} disabled={norm(confirm) !== norm(company)} onClick={() => void run()}>Apagar tudo de vez</Button>
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button>
           </div>
         </div>
       )}
