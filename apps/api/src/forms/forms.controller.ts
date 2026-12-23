@@ -43,37 +43,37 @@ export class FormsController {
     @Inject(CONFIG) private readonly cfg: Config,
   ) {}
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Get()
   async list(@CurrentActor() a: Actor) {
     return { items: await this.svc.list(a) };
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post()
   create(@CurrentActor() a: Actor, @Body() b: unknown) {
     return this.svc.create(a, parse(createBody, b));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post('import')
   importWta(@CurrentActor() a: Actor, @Body() b: unknown) {
     return this.svc.importWta(a, b);
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Get(':id')
   get(@CurrentActor() a: Actor, @Param('id') id: string) {
     return this.svc.get(a, parse(uuid, id));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Put(':id')
   update(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
     return this.svc.update(a, parse(uuid, id), parse(updateBody, b));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Put(':id/crm')
   updateCrm(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
     const body = parse(crmBody, b);
@@ -93,14 +93,14 @@ export class FormsController {
     return this.hooks.update(a, parse(uuid, id), parse(integrationsBody, b));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post(':id/webhooks/test')
   @HttpCode(200)
   testWebhook(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
     return this.hooks.test(a, parse(uuid, id), parse(testBody, b));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Get(':id/payload-sample')
   payloadSample(@CurrentActor() a: Actor, @Param('id') id: string) {
     return this.hooks.sample(a, parse(uuid, id));
@@ -126,68 +126,68 @@ export class FormsController {
     return this.hooks.retry(a, parse(uuid, id), parse(uuid, d));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post(':id/discard')
   @HttpCode(200)
   discard(@CurrentActor() a: Actor, @Param('id') id: string) {
     return this.svc.discard(a, parse(uuid, id));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post(':id/duplicate')
   duplicate(@CurrentActor() a: Actor, @Param('id') id: string) {
     return this.svc.duplicate(a, parse(uuid, id));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post(':id/uploads')
   async upload(@CurrentActor() a: Actor, @Param('id') id: string, @Req() req: FastifyRequest) {
     const f = await readUpload(req, Math.max(this.cfg.UPLOAD_MAX_MB, 25));
     return this.svc.upload(a, parse(uuid, id), f);
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post(':id/publish')
   @HttpCode(200)
   publish(@CurrentActor() a: Actor, @Param('id') id: string) {
     return this.svc.publish(a, parse(uuid, id));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post(':id/unpublish')
   @HttpCode(200)
   unpublish(@CurrentActor() a: Actor, @Param('id') id: string) {
     return this.svc.unpublish(a, parse(uuid, id));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post(':id/pause')
   @HttpCode(200)
   pause(@CurrentActor() a: Actor, @Param('id') id: string) {
     return this.svc.setClosed(a, parse(uuid, id), true);
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post(':id/resume')
   @HttpCode(200)
   resume(@CurrentActor() a: Actor, @Param('id') id: string) {
     return this.svc.setClosed(a, parse(uuid, id), false);
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Delete(':id')
   @HttpCode(204)
   async archive(@CurrentActor() a: Actor, @Param('id') id: string) {
     await this.svc.archive(a, parse(uuid, id));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Get(':id/responses')
   responses(@CurrentActor() a: Actor, @Param('id') id: string, @Query() q: unknown) {
     return this.resp.list(a, parse(uuid, id), parse(listQuery, q ?? {}));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Get(':id/export.csv')
   async exportCsv(@CurrentActor() a: Actor, @Param('id') id: string, @Query() q: unknown, @Res() reply: FastifyReply) {
     const r = await this.resp.csv(a, parse(uuid, id), parse(responseFilter, q ?? {}));
@@ -195,33 +195,33 @@ export class FormsController {
     void reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', `attachment; filename="${r.name}-${date}.csv"`).send(r.data);
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Get(':id/analytics')
   analytics(@CurrentActor() a: Actor, @Param('id') id: string, @Query() q: unknown) {
     return this.resp.analytics(a, parse(uuid, id), parse(analyticsQuery, q ?? {}));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post(':id/responses/reset')
   @HttpCode(200)
   resetResponses(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
     return this.resp.reset(a, parse(uuid, id), parse(z.object({ confirm: z.string().max(20).default('') }), b ?? {}).confirm);
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Get(':id/responses/:responseId')
   response(@CurrentActor() a: Actor, @Param('id') id: string, @Param('responseId') rid: string) {
     return this.resp.get(a, parse(uuid, id), parse(uuid, rid));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post(':id/responses/:responseId/resend')
   @HttpCode(200)
   resend(@CurrentActor() a: Actor, @Param('id') id: string, @Param('responseId') rid: string, @Body() b: unknown) {
     return this.resp.resend(a, parse(uuid, id), parse(uuid, rid), parse(resendBody, b ?? {}).event);
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Delete(':id/responses/:responseId')
   @HttpCode(204)
   async removeResponse(@CurrentActor() a: Actor, @Param('id') id: string, @Param('responseId') rid: string) {
@@ -229,7 +229,7 @@ export class FormsController {
   }
 
   /** Pré-visualização do rascunho, no endereço do CRM (sem rastreamento e sem gravar). */
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Get(':id/preview')
   async preview(@CurrentActor() a: Actor, @Param('id') id: string, @Res() reply: FastifyReply) {
     const html = await this.svc.preview(a, parse(uuid, id));

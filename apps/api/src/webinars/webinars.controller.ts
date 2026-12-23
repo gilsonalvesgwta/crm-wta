@@ -28,81 +28,81 @@ const rangeQuery = z.object({ from: z.string().datetime({ offset: true }).option
 export class WebinarsController {
   constructor(@Inject(WebinarsService) private readonly svc: WebinarsService) {}
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Get()
   async list(@CurrentActor() a: Actor) {
     return { items: await this.svc.list(a) };
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post()
   create(@CurrentActor() a: Actor, @Body() b: unknown) {
     return this.svc.create(a, parse(createBody, b));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Get(':id')
   get(@CurrentActor() a: Actor, @Param('id') id: string) {
     return this.svc.get(a, parse(uuid, id));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Put(':id')
   save(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
     return this.svc.save(a, parse(uuid, id), parse(updateBody, b));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post(':id/status')
   @HttpCode(200)
   status(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
     return this.svc.setStatus(a, parse(uuid, id), parse(statusBody, b).status);
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post(':id/duplicate')
   duplicate(@CurrentActor() a: Actor, @Param('id') id: string) {
     return this.svc.duplicate(a, parse(uuid, id));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Get(':id/metrics')
   metrics(@CurrentActor() a: Actor, @Param('id') id: string, @Query() q: unknown) {
     return this.svc.metrics(a, parse(uuid, id), parse(rangeQuery, q));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Get(':id/registrations')
   registrations(@CurrentActor() a: Actor, @Param('id') id: string, @Query('search') search?: string) {
     return this.svc.registrations(a, parse(uuid, id), { search: search?.slice(0, 100) ?? null });
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Get(':id/comments')
   comments(@CurrentActor() a: Actor, @Param('id') id: string) {
     return this.svc.comments(a, parse(uuid, id));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Patch(':id/comments/:messageId')
   moderate(@CurrentActor() a: Actor, @Param('id') id: string, @Param('messageId') m: string, @Body() b: unknown) {
     return this.svc.moderate(a, parse(uuid, id), parse(uuid, m), parse(moderateBody, b));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post(':id/team-message')
   @HttpCode(200)
   teamMessage(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
     return this.svc.teamMessage(a, parse(uuid, id), parse(textBody, b));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Get(':id/support')
   support(@CurrentActor() a: Actor, @Param('id') id: string) {
     return this.svc.support(a, parse(uuid, id));
   }
 
-  @Require('integrations:admin', 'tenant')
+  @Require('campaigns:edit', 'tenant')
   @Post(':id/support/:registrationId')
   @HttpCode(200)
   supportReply(@CurrentActor() a: Actor, @Param('id') id: string, @Param('registrationId') r: string, @Body() b: unknown) {

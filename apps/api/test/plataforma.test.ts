@@ -287,3 +287,19 @@ describe('funções por plano e ver como', () => {
     assert.equal((await owner.post('/api/v1/auth/view-as', { roleId: sales.rows[0]!.id })).status === 200, false);
   });
 });
+
+describe('perfis revisados', () => {
+  test('no ver como, a Plataforma some; Marketing cuida de formulários e webinários; Comercial não', async () => {
+    await owner.post('/api/v1/auth/tenant', { tenantId: f.tenantA });
+    const roles = await f.admin.query<{ id: string; key: string }>("select id, key from roles where tenant_id = $1 and key in ('sales', 'marketing')", [f.tenantA]);
+    const id = (k: string) => roles.rows.find((r) => r.key === k)!.id;
+    assert.equal((await owner.post('/api/v1/auth/view-as', { roleId: id('sales') })).status, 200);
+    assert.equal((await owner.get('/api/v1/platform/plans')).status, 404, 'plataforma escondida no ver como');
+    assert.equal((await owner.get('/api/v1/forms')).status, 403, 'Comercial não administra formulários');
+    assert.equal((await owner.post('/api/v1/auth/view-as', { roleId: id('marketing') })).status, 200);
+    assert.equal((await owner.get('/api/v1/forms')).status, 200, 'Marketing vê os formulários');
+    assert.equal((await owner.get('/api/v1/webinars')).status, 200, 'Marketing vê os webinários');
+    assert.equal((await owner.post('/api/v1/auth/view-as', { roleId: null })).status, 200);
+    assert.equal((await owner.get('/api/v1/platform/plans')).status, 200);
+  });
+});
