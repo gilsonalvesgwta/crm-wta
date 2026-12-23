@@ -4,6 +4,8 @@ import { parse } from '../http/validate.js';
 import { CurrentActor, ExternalWebhook, PlatformAdmin, Public, Require } from '../access/decorators.js';
 import type { Actor } from '../access/actor.js';
 import { AdminService } from './admin.service.js';
+import { forgetPlanCache } from '../access/session.guard.js';
+import { PLAN_MODULE_KEYS, type PlanModuleKey } from '../domain/plans.js';
 import { PlatformService } from './platform.service.js';
 
 const uuid = z.string().uuid({ message: 'Identificador inválido.' });
@@ -222,6 +224,7 @@ const limitsBody = z.object({
   max_forms: z.number().int().min(0).max(100000).nullable().optional(),
   custom_domain: z.boolean().optional(),
   api_access: z.boolean().optional(),
+  modules: z.array(z.enum(PLAN_MODULE_KEYS as [PlanModuleKey, ...PlanModuleKey[]])).max(50).optional(),
 });
 const planBody = z.object({
   name: name(120, 'o nome do plano'),
@@ -294,7 +297,7 @@ export class PlatformController {
   @PlatformAdmin()
   @Put('tenants/:id/subscription')
   subscription(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
-    return this.platform.setSubscription(a, parse(uuid, id), parse(subscriptionBody, b));
+    return this.platform.setSubscription(a, parse(uuid, id), parse(subscriptionBody, b)).finally(forgetPlanCache);
   }
 
   @PlatformAdmin()
@@ -306,13 +309,13 @@ export class PlatformController {
   @PlatformAdmin()
   @Post('plans')
   createPlan(@CurrentActor() a: Actor, @Body() b: unknown) {
-    return this.platform.savePlan(a, null, parse(planBody, b));
+    return this.platform.savePlan(a, null, parse(planBody, b)).finally(forgetPlanCache);
   }
 
   @PlatformAdmin()
   @Patch('plans/:id')
   updatePlan(@CurrentActor() a: Actor, @Param('id') id: string, @Body() b: unknown) {
-    return this.platform.savePlan(a, parse(uuid, id), parse(planBody.partial(), b));
+    return this.platform.savePlan(a, parse(uuid, id), parse(planBody.partial(), b)).finally(forgetPlanCache);
   }
 
   @PlatformAdmin()

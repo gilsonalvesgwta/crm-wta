@@ -1,4 +1,5 @@
 'use client';
+import { useSession } from '@/components/shell/session';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Copy, KeyRound, Trash2 } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
@@ -29,6 +30,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 }
 
 export default function IntegrationsPage() {
+  const { has } = useSession();
   const keys = useLoad(() => api<{ items: Key[] }>('GET', '/api/v1/api-keys').then((r) => r.items));
   const { data: pipelines } = usePipelines();
   const [name, setName] = useState('n8n');
@@ -143,9 +145,8 @@ export default function IntegrationsPage() {
 
       <TranscriptionSettings />
       <AiSettings />
-      <GoogleCredentialPanel />
-      <GoogleContactsPanel />
-      <GreennSalesPanel />
+      {has('google') ? <><GoogleCredentialPanel /><GoogleContactsPanel /></> : null}
+      {has('greenn') ? <GreennSalesPanel /> : null}
 
       <Confirm open={!!revoking} title={`Revogar a chave ${revoking?.name}?`} confirmLabel="Revogar"
         onConfirm={async () => {

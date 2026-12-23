@@ -52,17 +52,18 @@ export default function HomePage() {
 }
 
 function Home() {
-  const { me, can } = useSession();
+  const { me, can, has } = useSession();
   const [view, setView] = useQueryState({ visao: '' });
   const operation = view.visao === 'operacao' && can('reports:view');
   const salesView = view.visao === 'indicadores' && can('reports:view');
   // KPIs: números da empresa toda, para quem vê relatórios da empresa inteira.
   const kpiAccess = me.permissions['reports:view'] === 'tenant';
   const kpiView = view.visao === 'kpis' && kpiAccess;
-  const funnelView = view.visao === 'funil' && kpiAccess;
-  const clientView = view.visao === 'cliente' && kpiAccess;
+  const ads = kpiAccess && has('meta_ads');
+  const funnelView = view.visao === 'funil' && ads;
+  const clientView = view.visao === 'cliente' && ads;
   // Infoproduto: o painel abre nas vendas (Greenn); a visão comercial continua numa aba.
-  const info = me.niche === 'infoproduto' && kpiAccess;
+  const info = me.niche === 'infoproduto' && kpiAccess && has('greenn');
   const infoView = info && view.visao === '';
   // Imobiliária: abre no painel de leads, visitas, propostas e VGV.
   const realEstate = me.niche === 'imobiliaria' && kpiAccess;
@@ -124,7 +125,7 @@ function Home() {
 
       {me.tenantId && can('reports:view') ? (
         <div role="group" aria-label="Visão do painel" className="flex gap-1 overflow-x-auto border-b border-line">
-          {([...(info ? [['', 'Vendas']] as const : realEstate ? [['', 'Imobiliária']] as const : school ? [['', 'Escola']] as const : []), [commercialKey, 'Comercial'], ['indicadores', 'Indicadores'], ['operacao', 'Atendimento'], ...(kpiAccess ? [['kpis', 'KPIs'], ['funil', 'Campanhas e anúncios'], ['cliente', 'Painel do cliente']] as const : [])] as const).map(([v, label]) => (
+          {([...(info ? [['', 'Vendas']] as const : realEstate ? [['', 'Imobiliária']] as const : school ? [['', 'Escola']] as const : []), [commercialKey, 'Comercial'], ['indicadores', 'Indicadores'], ['operacao', 'Atendimento'], ...(kpiAccess ? [['kpis', 'KPIs']] as const : []), ...(ads ? [['funil', 'Campanhas e anúncios'], ['cliente', 'Painel do cliente']] as const : [])] as const).map(([v, label]) => (
             <button key={v} type="button" aria-pressed={view.visao === v} onClick={() => setView({ visao: v })}
               className={`h-11 border-b-2 px-3 text-sm ${view.visao === v ? 'border-primary font-semibold text-ink' : 'border-transparent font-medium text-muted hover:text-ink'}`}>{label}</button>
           ))}

@@ -3,13 +3,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useDismiss } from '@/lib/use-dismiss';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Building, Building2, CalendarDays, ChevronDown, ClipboardList, Handshake, HeartHandshake, House, Inbox, LogOut, Menu, MessagesSquare, Send, Settings, ShieldCheck, UserRound, Megaphone, Users, Workflow, X, Zap, MonitorPlay } from 'lucide-react';
+import { Eye, Building, Building2, CalendarDays, ChevronDown, ClipboardList, Handshake, HeartHandshake, House, Inbox, LogOut, Menu, MessagesSquare, Send, Settings, ShieldCheck, UserRound, Megaphone, Users, Workflow, X, Zap, MonitorPlay } from 'lucide-react';
 import { Notifications } from './notifications';
 import { NewVersionBanner } from './new-version';
+import { ViewAsBanner, ViewAsDialog } from './view-as';
 import { api } from '@/lib/api';
 import { useSession } from './session';
 
-type Item = { href: string; label: string; icon: ReactNode; show?: boolean; badge?: number };
+type Item = { href: string; label: string; icon: ReactNode; show?: boolean; badge?: number; module?: string };
 
 /** O que cada tipo de negócio não usa (some do menu; continua acessível pelo endereço). */
 const NICHE_HIDES: Record<string, string[]> = {
@@ -18,16 +19,17 @@ const NICHE_HIDES: Record<string, string[]> = {
 };
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { me, branding, can } = useSession();
+  const { me, branding, can, has } = useSession();
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [viewAsOpen, setViewAsOpen] = useState(false);
   const menuBox = useRef<HTMLDivElement>(null);
   const closeMenu = useCallback(() => setMenu(false), []);
   useDismiss(menuBox, menu, closeMenu);
   const [unread, setUnread] = useState(0);
-  const canChat = !!me.tenantId && can('conversations:reply');
+  const canChat = !!me.tenantId && can('conversations:reply') && has('conversas');
 
   // Conversas com mensagem não lida, no menu. Atualiza sozinho e quando uma conversa é aberta.
   useEffect(() => {
@@ -41,33 +43,33 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [canChat]);
 
   const hidden = NICHE_HIDES[me.niche ?? ''] ?? [];
-  const ok = (i: Item) => i.show !== false && !!me.tenantId && !hidden.includes(i.href);
+  const ok = (i: Item) => i.show !== false && !!me.tenantId && !hidden.includes(i.href) && (!i.module || has(i.module));
   const ic = (C: typeof House) => <C size={18} strokeWidth={1.75} aria-hidden />;
   /** Menu agrupado pelo que a pessoa quer fazer; os endereços continuam os mesmos. */
   const groups: { label: string; items: Item[] }[] = [
     { label: '', items: [{ href: '/inicio', label: 'Início', icon: ic(House) }] },
     { label: 'Atendimento', items: [
       { href: '/conversas', label: 'Conversas', icon: ic(MessagesSquare), show: canChat, badge: unread },
-      { href: '/agenda', label: 'Agenda', icon: ic(CalendarDays), show: can('tasks:manage') },
+      { href: '/agenda', label: 'Agenda', icon: ic(CalendarDays), show: can('tasks:manage'), module: 'agenda' },
     ] },
     { label: 'Vendas', items: [
-      { href: '/leads', label: 'Leads', icon: ic(Inbox), show: can('leads:view') },
+      { href: '/leads', label: 'Leads', icon: ic(Inbox), show: can('leads:view'), module: 'leads' },
       { href: '/negocios', label: 'Negócios', icon: ic(Handshake), show: can('deals:view') },
-      { href: '/pos-venda', label: 'Pós-venda', icon: ic(HeartHandshake), show: can('deals:view') },
+      { href: '/pos-venda', label: 'Pós-venda', icon: ic(HeartHandshake), show: can('deals:view'), module: 'pos_venda' },
     ] },
     { label: 'Clientes', items: [
       { href: '/contatos', label: 'Contatos', icon: ic(Users), show: can('contacts:view') },
-      { href: '/organizacoes', label: 'Organizações', icon: ic(Building), show: can('contacts:view') },
+      { href: '/organizacoes', label: 'Organizações', icon: ic(Building), show: can('contacts:view'), module: 'organizacoes' },
     ] },
     { label: 'Marketing', items: [
-      { href: '/campanhas', label: 'Campanhas', icon: ic(Megaphone), show: can('campaigns:view') },
-      { href: '/formularios', label: 'Formulários', icon: ic(ClipboardList), show: can('integrations:admin') },
-      { href: '/webinarios', label: 'Webinários', icon: ic(MonitorPlay), show: can('integrations:admin') },
+      { href: '/campanhas', label: 'Campanhas', icon: ic(Megaphone), show: can('campaigns:view'), module: 'campanhas' },
+      { href: '/formularios', label: 'Formulários', icon: ic(ClipboardList), show: can('integrations:admin'), module: 'formularios' },
+      { href: '/webinarios', label: 'Webinários', icon: ic(MonitorPlay), show: can('integrations:admin'), module: 'webinarios' },
     ] },
     { label: 'Automação', items: [
-      { href: '/automacoes', label: 'Automações', icon: ic(Zap), show: can('automations:view') },
-      { href: '/whatsapp', label: 'Fluxos de WhatsApp', icon: ic(Send), show: can('campaigns:view') },
-      { href: '/instagram', label: 'Instagram', icon: ic(Workflow), show: can('campaigns:view') },
+      { href: '/automacoes', label: 'Automações', icon: ic(Zap), show: can('automations:view'), module: 'automacoes' },
+      { href: '/whatsapp', label: 'Fluxos de WhatsApp', icon: ic(Send), show: can('campaigns:view'), module: 'fluxos_whatsapp' },
+      { href: '/instagram', label: 'Instagram', icon: ic(Workflow), show: can('campaigns:view'), module: 'instagram' },
     ] },
   ].map((g) => ({ ...g, items: g.items.filter(ok) })).filter((g) => g.items.length);
   const admin = ['settings:admin', 'users:admin', 'audit:view', 'pipelines:admin', 'products:admin', 'contacts:delete', 'channels:admin', 'integrations:admin'].some(can);
@@ -121,6 +123,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {open ? <button type="button" aria-label="Fechar menu" className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setOpen(false)} /> : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <ViewAsBanner />
         <NewVersionBanner />
         <header className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6">
           <button type="button" className="flex size-10 items-center justify-center rounded-[6px] border border-line lg:hidden" aria-label="Abrir menu" onClick={() => setOpen(true)}>
@@ -155,6 +158,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Link role="menuitem" href="/conta" onClick={() => setMenu(false)} className="flex h-10 items-center gap-2.5 rounded-[6px] px-3 hover:bg-surface-2">
                   <ShieldCheck size={16} aria-hidden />Conta e segurança
                 </Link>
+                {me.tenantId && !me.viewAs && me.permissions['users:admin'] === 'tenant' ? (
+                  <button role="menuitem" type="button" onClick={() => { setMenu(false); setViewAsOpen(true); }} className="flex h-10 w-full items-center gap-2.5 rounded-[6px] px-3 text-left hover:bg-surface-2">
+                    <Eye size={16} aria-hidden />Ver como outro perfil
+                  </button>
+                ) : null}
                 <button role="menuitem" type="button" onClick={logout} className="flex h-10 w-full items-center gap-2.5 rounded-[6px] px-3 text-left hover:bg-surface-2">
                   <LogOut size={16} aria-hidden />Sair
                 </button>
@@ -163,6 +171,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="flex-1 px-4 py-6 sm:px-6">{children}</main>
+        {viewAsOpen ? <ViewAsDialog onClose={() => setViewAsOpen(false)} /> : null}
       </div>
     </div>
   );

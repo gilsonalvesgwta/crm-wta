@@ -5,16 +5,23 @@ import { Db } from '../infra/db.js';
 import { CONFIG, type Config } from '../config.js';
 import { timingSafeEqual } from 'node:crypto';
 import { tokenHash } from '../domain/secrets.js';
-import { allows } from '../domain/plans.js';
+import { PLAN_MODULES, allows, allowsModule, type PlanLimits, type PlanModuleKey } from '../domain/plans.js';
 import { tenantLimits } from '../crm/limits.js';
 import { actorForMembership } from '../crm/system-actor.js';
 import { REQUIRES_MFA, mergeGrants, scopeCovers, type Permission, type Scope } from '../domain/permissions.js';
 import { Problem } from '../http/problem.js';
 import type { Actor } from './actor.js';
-import { META_NO_CSRF, META_NO_TENANT, META_PENDING_MFA, META_PLATFORM, META_PUBLIC, META_REQUIRE } from './decorators.js';
+import { META_MODULE, META_NO_CSRF, META_NO_TENANT, META_PENDING_MFA, META_PLATFORM, META_PUBLIC, META_REQUIRE, META_VIEW_AS_OK } from './decorators.js';
 
 export const SESSION_COOKIE = 'crm_session';
 export const CSRF_HEADER = 'x-crm-request';
+/** Perfil que o administrador está usando para "ver como" (só olhar). */
+export const VIEW_AS_COOKIE = 'crm_ver_como';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Limites do plano por empresa, guardados por 30 s para não consultar a cada requisição. */
+const planCache = new Map<string, { limits: PlanLimits | null; until: number }>();
+export function forgetPlanCache(): void { planCache.clear(); }
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 /** Formato das chaves de API: crm_<prefixo de 12>_<segredo>. */
@@ -55,7 +62,8 @@ export class SessionGuard implements CanActivate {
         throw Problem.forbidden('Requisição recusada.', 'csrf');
       }
       const token = req.cookies?.[SESSION_COOKIE];
-      if (token) req.actor = (await this.loadActor(token)) ?? undefined;
+      const viewAs = req.cookies?.[VIEW_AS_COOKIE];
+      if (token) req.actor = (await this.loadActor(token, typeof viewAs === 'string' && UUID.test(viewAs) ? viewAs : null)) ?? undefined;
     }
 
     if (flag(META_PUBLIC)) return true;
@@ -79,6 +87,17 @@ export class SessionGuard implements CanActivate {
       throw Problem.forbidden('Escolha uma empresa para continuar.', 'tenant-required');
     }
 
+    // Ver como: o administrador olha o sistema com outro perfil, sem salvar nada.
+    if (actor.viewAs && !SAFE_METHODS.has(req.method) && !flag(META_VIEW_AS_OK)) {
+      throw Problem.forbidden(`Você está vendo como "${actor.viewAs.roleName}": nada é salvo. Saia da visualização para fazer alterações.`, 'view-as');
+    }
+
+    const mod = this.reflector.getAllAndOverride<PlanModuleKey | undefined>(META_MODULE, targets);
+    // Só as ações (criar, alterar, enviar): as listas continuam abrindo para não quebrar telas que só consultam.
+    if (mod && actor.tenantId && !SAFE_METHODS.has(req.method) && !allowsModule(await this.planLimits(actor.tenantId, actor.userId), mod)) {
+      throw new Problem(403, `O plano da empresa não inclui: ${PLAN_MODULES[mod].label}.`, 'plan-module');
+    }
+
     const need = this.reflector.getAllAndOverride<{ permission: Permission; scope: Scope } | undefined>(META_REQUIRE, targets);
     if (need) {
       if (!scopeCovers(actor.permissions.get(need.permission), need.scope)) throw Problem.forbidden();
@@ -87,6 +106,14 @@ export class SessionGuard implements CanActivate {
       }
     }
     return true;
+  }
+
+  private async planLimits(tenantId: string, userId: string): Promise<PlanLimits | null> {
+    const hit = planCache.get(tenantId);
+    if (hit && hit.until > Date.now()) return hit.limits;
+    const limits = await this.db.app({ tenantId, userId }, (q) => tenantLimits(q));
+    planCache.set(tenantId, { limits, until: Date.now() + 30_000 });
+    return limits;
   }
 
   /**
@@ -111,7 +138,7 @@ export class SessionGuard implements CanActivate {
     });
   }
 
-  private async loadActor(token: string): Promise<Actor | null> {
+  private async loadActor(token: string, viewAsRole: string | null = null): Promise<Actor | null> {
     if (token.length > 100) return null;
     return this.db.auth(async (q) => {
       const s = await q.query<{
@@ -126,6 +153,7 @@ export class SessionGuard implements CanActivate {
 
       let permissions = new Map<Permission, Scope>();
       let teamIds: string[] = [];
+      let viewAs: Actor['viewAs'];
       if (row.tenant_id && row.membership_id) {
         await q.query("select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", [row.tenant_id, row.user_id]);
         const perms = await q.query<{ permission: string; scope: Scope }>(
@@ -134,6 +162,15 @@ export class SessionGuard implements CanActivate {
              join role_permissions rp on rp.role_id = mr.role_id
             where mr.membership_id = $1`, [row.membership_id]);
         permissions = mergeGrants(perms.rows);
+        // Ver como: só quem administra usuários da empresa toda; troca as permissões pelas do perfil.
+        if (viewAsRole && permissions.get('users:admin') === 'tenant') {
+          const role = (await q.query<{ name: string }>('select name from roles where id = $1', [viewAsRole])).rows[0];
+          if (role) {
+            const rp = await q.query<{ permission: string; scope: Scope }>('select permission, scope from role_permissions where role_id = $1', [viewAsRole]);
+            permissions = mergeGrants(rp.rows);
+            viewAs = { roleId: viewAsRole, roleName: role.name };
+          }
+        }
         const teams = await q.query<{ team_id: string }>('select team_id from team_members where membership_id = $1', [row.membership_id]);
         teamIds = teams.rows.map((t) => t.team_id);
       }
@@ -149,6 +186,7 @@ export class SessionGuard implements CanActivate {
         membershipId: row.membership_id,
         teamIds,
         permissions,
+        ...(viewAs ? { viewAs } : {}),
       };
     });
   }

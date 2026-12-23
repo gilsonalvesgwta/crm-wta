@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Qu
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { Actor } from '../access/actor.js';
-import { CurrentActor, ExternalWebhook, Public, Require } from '../access/decorators.js';
+import { CurrentActor, ExternalWebhook, PlanModule, Public, Require } from '../access/decorators.js';
 import { audience, campaignBody, contentBody, paceBody, startBody, successTagBody } from '../domain/campaigns.js';
 import { parse } from '../http/validate.js';
 import { CampaignsService } from './campaigns.service.js';
@@ -15,6 +15,7 @@ import { uuid } from './schemas.js';
 const id = (v: string) => parse(uuid, v);
 const opt = <T extends z.ZodTypeAny>(t: T) => z.preprocess((v) => (v === '' ? undefined : v), t.optional());
 
+@PlanModule('campanhas')
 @Controller('v1/campaigns')
 export class CampaignsController {
   constructor(@Inject(CampaignsService) private readonly svc: CampaignsService, @Inject(TranscriptionService) private readonly ai: TranscriptionService) {}

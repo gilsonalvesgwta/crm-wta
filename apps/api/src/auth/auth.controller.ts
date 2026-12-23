@@ -5,8 +5,8 @@ import { CONFIG, type Config } from '../config.js';
 import { parse } from '../http/validate.js';
 import { Problem } from '../http/problem.js';
 import { ALL_PERMISSIONS } from '../domain/permissions.js';
-import { CurrentActor, NoTenant, PendingMfa, Public } from '../access/decorators.js';
-import { SESSION_COOKIE } from '../access/session.guard.js';
+import { CurrentActor, NoTenant, PendingMfa, Public, ViewAsAllowed } from '../access/decorators.js';
+import { SESSION_COOKIE, VIEW_AS_COOKIE } from '../access/session.guard.js';
 import type { Actor } from '../access/actor.js';
 import { AuthService, type ClientInfo } from './auth.service.js';
 
@@ -43,6 +43,8 @@ export function clientInfo(req: FastifyRequest): ClientInfo {
   return { ip: req.ip || null, userAgent: typeof ua === 'string' ? ua.slice(0, 400) : null, host: requestHost(req) };
 }
 
+/** Conta e sessão da própria pessoa: liberado também no modo "ver como". */
+@ViewAsAllowed()
 @Controller('v1/auth')
 export class AuthController {
   constructor(
@@ -62,6 +64,7 @@ export class AuthController {
 
   private clearCookie(reply: FastifyReply) {
     reply.clearCookie(SESSION_COOKIE, { path: '/' });
+    reply.clearCookie(VIEW_AS_COOKIE, { path: '/' });
   }
 
   @Public()
@@ -107,6 +110,8 @@ export class AuthController {
       tenantId: actor.tenantId,
       tenants,
       niche: await this.auth.niche(actor),
+      modules: await this.auth.modules(actor),
+      viewAs: actor.viewAs ?? null,
       permissions: Object.fromEntries(ALL_PERMISSIONS.filter((p) => actor.permissions.has(p)).map((p) => [p, actor.permissions.get(p)])),
     };
   }
@@ -114,8 +119,28 @@ export class AuthController {
   @NoTenant()
   @Post('tenant')
   @HttpCode(204)
-  async tenant(@Body() body: unknown, @CurrentActor() actor: Actor, @Req() req: FastifyRequest) {
+  async tenant(@Body() body: unknown, @CurrentActor() actor: Actor, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
     await this.auth.selectTenant(actor, parse(tenantBody, body).tenantId, clientInfo(req));
+    reply.clearCookie(VIEW_AS_COOKIE, { path: '/' });
+  }
+
+  /**
+   * Ver como: o administrador escolhe um perfil e passa a ver o sistema como ele,
+   * só olhando (nada é salvo). roleId nulo volta ao normal.
+   */
+  @Post('view-as')
+  @HttpCode(200)
+  async viewAs(@Body() body: unknown, @CurrentActor() actor: Actor, @Res({ passthrough: true }) reply: FastifyReply) {
+    const { roleId } = parse(z.object({ roleId: z.string().uuid().nullable() }), body);
+    if (!roleId) {
+      reply.clearCookie(VIEW_AS_COOKIE, { path: '/' });
+      return { viewAs: null };
+    }
+    if (!actor.viewAs && actor.permissions.get('users:admin') !== 'tenant') throw Problem.forbidden();
+    const role = await this.auth.roleName(actor, roleId);
+    if (!role) throw Problem.notFound('Perfil não encontrado.');
+    reply.setCookie(VIEW_AS_COOKIE, roleId, { httpOnly: true, secure: this.cfg.COOKIE_SECURE, sameSite: 'lax', path: '/' });
+    return { viewAs: { roleId, roleName: role } };
   }
 
   @Public()

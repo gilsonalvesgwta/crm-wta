@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Qu
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Actor } from '../access/actor.js';
-import { CurrentActor, Require } from '../access/decorators.js';
+import { CurrentActor, PlanModule, Require } from '../access/decorators.js';
 import { parse } from '../http/validate.js';
 import { IG_TRIGGERS } from '../domain/flows.js';
 import { readUpload } from './crm.controller.js';
@@ -12,6 +12,7 @@ import * as S from './schemas.js';
 const id = (v: string) => parse(S.uuid, v);
 
 /** Fluxos do Instagram (estilo Manychat), mídias, contatos e diagnóstico. */
+@PlanModule('instagram')
 @Controller('v1/instagram')
 export class IgFlowsController {
   constructor(@Inject(IgFlowsService) private readonly svc: IgFlowsService) {}

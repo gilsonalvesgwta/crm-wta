@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { Actor } from '../access/actor.js';
-import { CurrentActor, ExternalWebhook, Public, Require } from '../access/decorators.js';
+import { CurrentActor, ExternalWebhook, PlanModule, Public, Require } from '../access/decorators.js';
 import { parse } from '../http/validate.js';
 import { SalesWebhooksService } from './sales-webhooks.service.js';
 import { SalesMetricsService } from './sales-metrics.service.js';
@@ -15,6 +15,7 @@ const settings = z.object({
 });
 
 /** Vendas da empresa na Greenn (Configurações › API e n8n). */
+@PlanModule('greenn')
 @Controller('v1/greenn-sales')
 export class SalesWebhooksController {
   constructor(@Inject(SalesWebhooksService) private readonly svc: SalesWebhooksService) {}

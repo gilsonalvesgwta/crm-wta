@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Options, Param, Post, 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Actor } from '../access/actor.js';
-import { CurrentActor, ExternalWebhook, Public, Require } from '../access/decorators.js';
+import { CurrentActor, ExternalWebhook, PlanModule, Public, Require } from '../access/decorators.js';
 import { Problem } from '../http/problem.js';
 import { parse } from '../http/validate.js';
 import { LeadFormsService, type SubmitResult } from './lead-forms.service.js';
@@ -26,6 +26,7 @@ const formBody = z.object({
 });
 
 /** Formulários externos: cadastro (Configurações › Formulários). */
+@PlanModule('formularios_site')
 @Controller('v1/lead-forms')
 export class LeadFormsController {
   constructor(@Inject(LeadFormsService) private readonly svc: LeadFormsService) {}

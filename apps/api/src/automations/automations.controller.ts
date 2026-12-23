@@ -4,13 +4,14 @@ import { readUpload } from '../crm/crm.controller.js';
 import { IgFlowsService } from '../crm/ig-flows.service.js';
 import { z } from 'zod';
 import type { Actor } from '../access/actor.js';
-import { CurrentActor, Require } from '../access/decorators.js';
+import { CurrentActor, PlanModule, Require } from '../access/decorators.js';
 import { ruleBody, VARIABLES } from '../domain/automations.js';
 import { parse } from '../http/validate.js';
 import { AutomationsService } from './automations.service.js';
 
 const uuid = z.string().uuid();
 
+@PlanModule('automacoes')
 @Controller('v1/automations')
 export class AutomationsController {
   constructor(
