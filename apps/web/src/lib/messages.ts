@@ -39,16 +39,27 @@ export const templateVariables = (text: string): number => {
   const nums = [...text.matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map((m) => Number(m[1]));
   return nums.length ? Math.max(...nums) : 0;
 };
-/** Cabeçalho de texto com {{1}}: o valor dele vem depois dos valores do texto. */
+/** Cabeçalho de texto com {{1}} e links com final variável: os valores vêm depois dos do texto. */
 export const headerHasVar = (h: string | null | undefined) => !!h && /\{\{\s*1\s*\}\}/.test(h);
-type TplLike = { body: string; header?: string | null };
-export const templateSlots = (t: TplLike) => templateVariables(t.body) + (headerHasVar(t.header) ? 1 : 0);
-export const slotLabel = (t: TplLike, i: number) => (i < templateVariables(t.body) ? `{{${i + 1}}}` : 'Cabeçalho {{1}}');
+export const urlHasVar = (u: string | null | undefined) => !!u && /\{\{\s*1\s*\}\}\s*$/.test(u);
+type TplLike = { body: string; header?: string | null; buttons?: { type: string; text?: string; url?: string | null }[] | null };
+const linkButtons = (t: TplLike) => (t.buttons ?? []).filter((b) => b.type === 'URL' && urlHasVar(b.url));
+export const templateSlots = (t: TplLike) => templateVariables(t.body) + (headerHasVar(t.header) ? 1 : 0) + linkButtons(t).length;
+export const slotLabel = (t: TplLike, i: number) => {
+  const n = templateVariables(t.body);
+  if (i < n) return `{{${i + 1}}}`;
+  const h = headerHasVar(t.header) ? 1 : 0;
+  if (i < n + h) return 'Título {{1}}';
+  const b = linkButtons(t)[i - n - h];
+  return `Final do link do botão “${b?.text ?? ''}”`;
+};
 export const fillHeader = (t: TplLike, params: string[]) =>
   t.header && headerHasVar(t.header) ? t.header.replace(/\{\{\s*1\s*\}\}/g, params[templateVariables(t.body)] || '{{1}}') : (t.header ?? '');
-/** Valores iniciais: o nome vai na primeira variável do texto e no cabeçalho. */
-export const defaultParams = (t: TplLike, prev: string[], name: string) =>
-  Array.from({ length: templateSlots(t) }, (_, i) => prev[i] ?? (i === 0 || i === templateVariables(t.body) ? name : ''));
+/** Valores iniciais: o nome vai na primeira variável do texto e no título. */
+export const defaultParams = (t: TplLike, prev: string[], name: string) => {
+  const n = templateVariables(t.body);
+  return Array.from({ length: templateSlots(t) }, (_, i) => prev[i] ?? (i === 0 && n ? name : i === n && headerHasVar(t.header) ? name : ''));
+};
 export const fillTemplate = (text: string, params: string[]) => text.replace(/\{\{\s*(\d+)\s*\}\}/g, (_m, n: string) => params[Number(n) - 1] || `{{${n}}}`);
 
 export type Channel = 'whatsapp' | 'email' | 'instagram';

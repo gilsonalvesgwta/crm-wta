@@ -627,8 +627,8 @@ export class CampaignsService {
         }
       } else if (kind === 'whatsapp_cloud') {
         // WhatsApp oficial: campanha só com modelo aprovado deste número.
-        const t = k.template_id ? (await q.query<{ body: string; header: string | null; status: string; channel_account_id: string }>(
-          'select body, header, status, channel_account_id from whatsapp_templates where id = $1', [k.template_id])).rows[0] : null;
+        const t = k.template_id ? (await q.query<{ body: string; header: string | null; buttons: { type: string; url?: string }[]; status: string; channel_account_id: string }>(
+          'select body, header, buttons, status, channel_account_id from whatsapp_templates where id = $1', [k.template_id])).rows[0] : null;
         if (!t || t.channel_account_id !== k.channel_account_id) errors.push({ field: 'templateId', message: 'No WhatsApp oficial, escolha um modelo deste número.' });
         else if (t.status !== 'APPROVED') errors.push({ field: 'templateId', message: 'O modelo ainda não foi aprovado pela Meta.' });
         else if ((k.template_params ?? []).filter((v) => v.trim()).length < templateSlots(t)) {

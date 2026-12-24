@@ -188,6 +188,16 @@ describe('WhatsApp oficial (Cloud API)', () => {
     assert.equal(h.body.body, 'Olá, Ana!\n\nOferta especial: Teclado');
     const ho = meta.sent.at(-1)!.body as { template: { components: { type: string; parameters: { text: string }[] }[] } };
     assert.deepEqual(ho.template.components.map((c) => [c.type, c.parameters.map((p) => p.text)]), [['header', ['Ana']], ['body', ['Teclado']]]);
+
+    // Botão de link com final variável: vai como componente do botão.
+    const lk = (await f.admin.query<{ id: string }>(
+      `insert into whatsapp_templates (tenant_id, channel_account_id, name, language, category, body, buttons, status)
+       select tenant_id, id, 'link_var', 'pt_BR', 'MARKETING', 'Veja a oferta', '[{"type":"URL","text":"Aproveitar","url":"https://site.com/{{1}}"}]', 'APPROVED'
+         from channel_accounts where id = $1 returning id`, [cloud])).rows[0]!.id;
+    assert.equal((await admin.post(`/api/v1/conversations/${start.body.id}/messages`, { accountId: cloud, templateId: lk, templateParams: [] })).status, 422);
+    assert.equal((await admin.post(`/api/v1/conversations/${start.body.id}/messages`, { accountId: cloud, templateId: lk, templateParams: ['upgrade'] })).status, 201);
+    const lo = meta.sent.at(-1)!.body as { template: { components: Record<string, unknown>[] } };
+    assert.deepEqual(lo.template.components, [{ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: 'upgrade' }] }]);
   });
 
   test('sincronizar traz os modelos da Meta; outra empresa não vê; excluir apaga lá e aqui', async () => {

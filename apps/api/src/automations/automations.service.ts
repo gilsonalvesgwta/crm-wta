@@ -102,7 +102,7 @@ export class AutomationsService {
         const acc = (await q.query<{ kind: string }>("select kind from channel_accounts where id = $1 and kind in ('whatsapp_evolution', 'whatsapp_cloud')", [a.accountId])).rows[0];
         if (!acc) errors.push({ field, message: 'Escolha um número de WhatsApp conectado.' });
         else if (a.templateId) {
-          const tpl = (await q.query<{ body: string; header: string | null }>('select body, header from whatsapp_templates where id = $1 and channel_account_id = $2', [a.templateId, a.accountId])).rows[0];
+          const tpl = (await q.query<{ body: string; header: string | null; buttons: { type: string; url?: string }[] }>('select body, header, buttons from whatsapp_templates where id = $1 and channel_account_id = $2', [a.templateId, a.accountId])).rows[0];
           if (!tpl) errors.push({ field, message: 'Modelo não encontrado neste número.' });
           else if (a.templateParams.slice(0, templateSlots(tpl)).filter(Boolean).length < templateSlots(tpl)) {
             errors.push({ field, message: 'Preencha o valor de cada variável do modelo.' });
