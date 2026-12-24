@@ -7,7 +7,7 @@ import { ApiError, api, apiUpload } from '@/lib/api';
 import { bytes, type MediaItem } from '@/lib/instagram';
 import { useLoad } from '@/lib/use-load';
 import { dateTime } from '@/lib/admin-types';
-import { fillTemplate, TEMPLATE_STATUS, templateVariables, type ChannelAccount, type WaTemplate } from '@/lib/messages';
+import { fillTemplate, TEMPLATE_STATUS, templateVariables, type ChannelAccount, type WaTemplate, headerHasVar, urlHasVar } from '@/lib/messages';
 import { useSession } from '@/components/shell/session';
 import { Panel } from '@/components/ui/panel';
 import { Field } from '@/components/ui/field';
@@ -118,7 +118,7 @@ function Templates() {
 }
 
 type HeaderKind = 'NONE' | 'TEXT' | 'IMAGE' | 'VIDEO' | 'DOCUMENT';
-type Btn = { type: 'QUICK_REPLY' | 'URL' | 'PHONE_NUMBER'; text: string; url: string; phone: string };
+type Btn = { type: 'QUICK_REPLY' | 'URL' | 'PHONE_NUMBER'; text: string; url: string; phone: string; example?: string };
 const HEADER_OPTIONS: { v: HeaderKind; label: string; icon: typeof FileText }[] = [
   { v: 'NONE', label: 'Nenhum', icon: X }, { v: 'TEXT', label: 'Título', icon: Type }, { v: 'IMAGE', label: 'Imagem', icon: ImageIcon },
   { v: 'VIDEO', label: 'Vídeo', icon: Film }, { v: 'DOCUMENT', label: 'Documento', icon: FileText },
@@ -130,7 +130,7 @@ const FITS: Record<string, (t: string) => boolean> = {
 const BTN_LABEL: Record<Btn['type'], string> = { QUICK_REPLY: 'Resposta rápida', URL: 'Abrir link', PHONE_NUMBER: 'Ligar' };
 
 function TemplateDialog({ accountId, onClose, onSaved }: { accountId: string; onClose: () => void; onSaved: () => void }) {
-  const [v, setV] = useState({ name: '', category: 'MARKETING', language: 'pt_BR', header: '', body: '', footer: '', examples: [] as string[] });
+  const [v, setV] = useState({ name: '', category: 'MARKETING', language: 'pt_BR', header: '', headerExample: '', body: '', footer: '', examples: [] as string[] });
   const [headerKind, setHeaderKind] = useState<HeaderKind>('NONE');
   const [file, setFile] = useState<MediaItem | null>(null);
   const [buttons, setButtons] = useState<Btn[]>([]);
@@ -150,8 +150,9 @@ function TemplateDialog({ accountId, onClose, onSaved }: { accountId: string; on
       await api('POST', '/api/v1/whatsapp-templates', {
         accountId, name: v.name, category: v.category, language: v.language, body: v.body, footer: v.footer || null, examples: v.examples.slice(0, n),
         headerFormat: headerKind === 'NONE' ? null : headerKind, header: headerKind === 'TEXT' ? v.header || null : null,
+        headerExample: headerKind === 'TEXT' && headerHasVar(v.header) ? v.headerExample || null : null,
         headerFileId: headerKind !== 'NONE' && headerKind !== 'TEXT' ? file?.id ?? null : null,
-        buttons: buttons.map((b) => ({ type: b.type, text: b.text, ...(b.type === 'URL' ? { url: b.url } : {}), ...(b.type === 'PHONE_NUMBER' ? { phone: b.phone } : {}) })),
+        buttons: buttons.map((b) => ({ type: b.type, text: b.text, ...(b.type === 'URL' ? { url: b.url, example: urlHasVar(b.url) ? b.example || null : null } : {}), ...(b.type === 'PHONE_NUMBER' ? { phone: b.phone } : {}) })),
       });
       onSaved();
     } catch (e2) {
@@ -188,7 +189,18 @@ function TemplateDialog({ accountId, onClose, onSaved }: { accountId: string; on
                 </button>
               ))}
             </div>
-            {headerKind === 'TEXT' ? <Field label="Título" value={v.header} onChange={(e) => set({ header: e.target.value })} maxLength={60} error={err?.fieldError('header')} hint={`${v.header.length}/60`} /> : null}
+            {headerKind === 'TEXT' ? (
+              <>
+                <Field label="Título" value={v.header} onChange={(e) => set({ header: e.target.value })} maxLength={60} error={err?.fieldError('header')}
+                  hint={`${v.header.length}/60 · pode ter uma variável, {{1}} (ex.: Olá, {{1}}!)`} />
+                {!headerHasVar(v.header) ? (
+                  <Button type="button" variant="ghost" className="-mt-1 self-start" onClick={() => set({ header: `${v.header}{{1}}` })}><Plus size={14} aria-hidden />Inserir variável {'{{1}}'} no título</Button>
+                ) : (
+                  <Field label="Exemplo do {{1}} do título" value={v.headerExample} placeholder="Maria" maxLength={60}
+                    onChange={(e) => set({ headerExample: e.target.value })} error={err?.fieldError('headerExample')} hint="A Meta pede um exemplo para aprovar. No envio, você escolhe o valor (ex.: o nome do contato)." />
+                )}
+              </>
+            ) : null}
             {headerKind === 'IMAGE' || headerKind === 'VIDEO' || headerKind === 'DOCUMENT' ? (
               <HeaderFile kind={headerKind} value={file} onChange={setFile} error={err?.fieldError('headerFileId')} />
             ) : null}
@@ -218,7 +230,18 @@ function TemplateDialog({ accountId, onClose, onSaved }: { accountId: string; on
                 </Select>
                 <Field label={`Texto do botão ${i + 1}`} value={b.text} maxLength={25} onChange={(e) => setBtn(i, { text: e.target.value })} error={btnErr(i, 'text')} />
                 <Button type="button" variant="ghost" aria-label={`Tirar o botão ${i + 1}`} onClick={() => setButtons(buttons.filter((_, j) => j !== i))} className="mb-0.5"><Trash2 size={16} aria-hidden /></Button>
-                {b.type === 'URL' ? <Field className="sm:col-span-3" label={`Link do botão ${i + 1}`} type="url" value={b.url} placeholder="https://" onChange={(e) => setBtn(i, { url: e.target.value })} error={btnErr(i, 'url')} /> : null}
+                {b.type === 'URL' ? (
+                  <div className="flex flex-col gap-2 sm:col-span-3">
+                    <Field label={`Link do botão ${i + 1}`} type="url" value={b.url} placeholder="https://seusite.com/oferta" onChange={(e) => setBtn(i, { url: e.target.value })} error={btnErr(i, 'url')}
+                      hint="Link fixo, ou com uma parte que muda no fim: https://seusite.com/{{1}} (a Meta não aceita o link todo como variável)." />
+                    {!urlHasVar(b.url) ? (
+                      <Button type="button" variant="ghost" className="self-start" onClick={() => setBtn(i, { url: `${b.url.replace(/\/?$/, '/')}{{1}}` })}><Plus size={14} aria-hidden />Parte variável no fim do link</Button>
+                    ) : (
+                      <Field label="Exemplo do link completo" value={b.example ?? ''} placeholder={b.url.replace(/\{\{1\}\}$/, 'upgrade')} onChange={(e) => setBtn(i, { example: e.target.value })}
+                        error={btnErr(i, 'example')} hint="A Meta pede um exemplo para aprovar. No envio, você escolhe o final do link de cada pessoa." />
+                    )}
+                  </div>
+                ) : null}
                 {b.type === 'PHONE_NUMBER' ? <Field className="sm:col-span-3" label={`Telefone do botão ${i + 1}`} type="tel" value={b.phone} placeholder="+55 11 99999-0000" onChange={(e) => setBtn(i, { phone: e.target.value })} error={btnErr(i, 'phone')} /> : null}
               </div>
             ))}
@@ -230,7 +253,7 @@ function TemplateDialog({ accountId, onClose, onSaved }: { accountId: string; on
             <Button type="submit" loading={busy} disabled={!v.name || !v.body.trim()}>Enviar para aprovação</Button>
           </div>
         </div>
-        <PhonePreview headerKind={headerKind} header={v.header} file={file} body={fillTemplate(v.body, v.examples)} footer={v.footer} buttons={buttons} />
+        <PhonePreview headerKind={headerKind} header={v.header.replace(/\{\{\s*1\s*\}\}/, v.headerExample || '{{1}}')} file={file} body={fillTemplate(v.body, v.examples)} footer={v.footer} buttons={buttons} />
       </form>
     </Dialog>
   );

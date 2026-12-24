@@ -305,12 +305,28 @@ export function headerHasVar(header: string | null | undefined): boolean {
   return !!header && /\{\{\s*1\s*\}\}/.test(header);
 }
 
+/** Botão de link com parte variável no fim (ex.: https://site.com/pedido/{{1}}). */
+export function urlHasVar(url: string | null | undefined): boolean {
+  return !!url && /\{\{\s*1\s*\}\}\s*$/.test(url);
+}
+
+type TplShape = { body: string; header?: string | null; buttons?: { type: string; url?: string | null }[] | null };
+
 /**
- * Quantos valores o modelo pede: as variáveis do texto e, se o cabeçalho tiver
- * {{1}}, mais um no fim da lista (o valor do cabeçalho).
+ * Quantos valores o modelo pede, nesta ordem: as variáveis do texto; o do
+ * cabeçalho, se tiver {{1}}; e o final de cada botão de link variável.
  */
-export function templateSlots(t: { body: string; header?: string | null }): number {
-  return templateVariables(t.body) + (headerHasVar(t.header) ? 1 : 0);
+export function templateSlots(t: TplShape): number {
+  return templateVariables(t.body) + (headerHasVar(t.header) ? 1 : 0) + (t.buttons ?? []).filter((b) => b.type === 'URL' && urlHasVar(b.url)).length;
+}
+
+/** Onde fica cada valor extra (cabeçalho e botões) na lista de valores. */
+export function templateExtraSlots(t: TplShape): { header: number | null; buttons: { index: number; slot: number }[] } {
+  let k = templateVariables(t.body);
+  const header = headerHasVar(t.header) ? k++ : null;
+  const buttons: { index: number; slot: number }[] = [];
+  (t.buttons ?? []).forEach((b, index) => { if (b.type === 'URL' && urlHasVar(b.url)) buttons.push({ index, slot: k++ }); });
+  return { header, buttons };
 }
 
 export function renderTemplate(text: string, params: string[]): string {
@@ -325,10 +341,12 @@ const templateButton = z.union([
     type: z.enum(['QUICK_REPLY', 'URL', 'PHONE_NUMBER']).default('QUICK_REPLY'),
     text: z.string().trim().min(1, { message: 'Dê um nome ao botão.' }).max(25, { message: 'Botão com até 25 caracteres.' }),
     url: z.string().trim().max(2000).nullable().optional(),
+    // Link variável: exemplo do link completo (a Meta pede para aprovar).
+    example: z.string().trim().max(2000).nullable().optional(),
     phone: z.string().trim().max(20).nullable().optional(),
   }),
 ]);
-export type TemplateButton = { type: 'QUICK_REPLY' | 'URL' | 'PHONE_NUMBER'; text: string; url?: string | null; phone?: string | null };
+export type TemplateButton = { type: 'QUICK_REPLY' | 'URL' | 'PHONE_NUMBER'; text: string; url?: string | null; example?: string | null; phone?: string | null };
 
 export const HEADER_FORMATS = ['TEXT', 'IMAGE', 'VIDEO', 'DOCUMENT'] as const;
 export type HeaderFormat = (typeof HEADER_FORMATS)[number];
@@ -341,6 +359,8 @@ export const templateBody = z.object({
   // Cabeçalho: texto (até 60), imagem, vídeo ou documento (arquivo da biblioteca de mídia).
   headerFormat: z.enum(HEADER_FORMATS).nullable().optional(),
   header: z.string().trim().max(60, { message: 'Até 60 caracteres.' }).nullable().optional().transform((v) => v || null),
+  // Título com {{1}}: exemplo do valor (a Meta pede para aprovar).
+  headerExample: z.string().trim().max(60).nullable().optional().transform((v) => v || null),
   headerFileId: z.string().uuid().nullable().optional().transform((v) => v || null),
   body: z.string().trim().min(1, { message: 'Escreva o texto do modelo.' }).max(1024, { message: 'Até 1024 caracteres.' }),
   footer: z.string().trim().max(60, { message: 'Até 60 caracteres.' }).nullable().optional().transform((v) => v || null),
@@ -354,7 +374,7 @@ export const templateBody = z.object({
     headerFileId: headerFormat && headerFormat !== 'TEXT' ? v.headerFileId : null,
     buttons: v.buttons.map((b): TemplateButton => ({
       type: b.type, text: b.text,
-      ...(b.type === 'URL' ? { url: ('url' in b ? b.url : null) ?? null } : {}),
+      ...(b.type === 'URL' ? { url: (('url' in b ? b.url : null) ?? '').replace(/\{\{\s*\d+\s*\}\}\s*$/, '{{1}}') || null, example: ('example' in b ? b.example : null) ?? null } : {}),
       ...(b.type === 'PHONE_NUMBER' ? { phone: ('phone' in b ? b.phone : null) ?? null } : {}),
     })),
   };
@@ -364,7 +384,10 @@ export const templateBody = z.object({
     if (!new RegExp(`\\{\\{\\s*${i}\\s*\\}\\}`).test(v.body)) ctx.addIssue({ code: 'custom', path: ['body'], message: `As variáveis precisam ser seguidas: falta {{${i}}}.` });
   }
   if (v.examples.length < n) ctx.addIssue({ code: 'custom', path: ['examples'], message: 'Dê um exemplo para cada variável.' });
-  if (/\{\{/.test(v.header ?? '')) ctx.addIssue({ code: 'custom', path: ['header'], message: 'O título não aceita variáveis.' });
+  // Título: no máximo uma variável, {{1}}, com exemplo.
+  const hv = [...(v.header ?? '').matchAll(/\{\{\s*(\d+)\s*\}\}/g)];
+  if (hv.length > 1 || (hv.length === 1 && hv[0]![1] !== '1')) ctx.addIssue({ code: 'custom', path: ['header'], message: 'O título aceita só uma variável: {{1}}.' });
+  else if (hv.length === 1 && !v.headerExample) ctx.addIssue({ code: 'custom', path: ['headerExample'], message: 'Dê um exemplo para o {{1}} do título.' });
   if (v.headerFormat === 'TEXT' && !v.header) ctx.addIssue({ code: 'custom', path: ['header'], message: 'Escreva o título ou escolha outro cabeçalho.' });
   if (v.headerFormat && v.headerFormat !== 'TEXT' && !v.headerFileId) ctx.addIssue({ code: 'custom', path: ['headerFileId'], message: 'Escolha o arquivo do cabeçalho.' });
   if (/^\s*\{\{|\}\}\s*$/.test(v.body)) ctx.addIssue({ code: 'custom', path: ['body'], message: 'A Meta não aceita texto começando ou terminando com variável.' });
@@ -372,7 +395,12 @@ export const templateBody = z.object({
   if (count('URL') > 2) ctx.addIssue({ code: 'custom', path: ['buttons'], message: 'Até 2 botões de link.' });
   if (count('PHONE_NUMBER') > 1) ctx.addIssue({ code: 'custom', path: ['buttons'], message: 'Só 1 botão de telefone.' });
   v.buttons.forEach((b, i) => {
-    if (b.type === 'URL' && !/^https:\/\/[^\s]+\.[^\s]+$/i.test(b.url ?? '')) ctx.addIssue({ code: 'custom', path: ['buttons', i, 'url'], message: 'Link começando com https://.' });
+    if (b.type === 'URL') {
+      const url = b.url ?? '';
+      if (/\{\{/.test(url.replace(/\{\{1\}\}$/, ''))) ctx.addIssue({ code: 'custom', path: ['buttons', i, 'url'], message: 'A variável do link só pode ficar no fim (ex.: https://seusite.com/{{1}}).' });
+      else if (!/^https:\/\/[^\s/{}]+\.[^\s{}]+/i.test(url)) ctx.addIssue({ code: 'custom', path: ['buttons', i, 'url'], message: 'Comece com o endereço do site: https://seusite.com/… (a Meta não aceita o link todo como variável).' });
+      else if (urlHasVar(url) && !/^https:\/\/\S+\.\S+$/i.test(b.example ?? '')) ctx.addIssue({ code: 'custom', path: ['buttons', i, 'example'], message: 'Dê um exemplo do link completo (ex.: https://seusite.com/oferta).' });
+    }
     if (b.type === 'PHONE_NUMBER' && !/^\+?[0-9]{10,15}$/.test((b.phone ?? '').replace(/[\s()-]/g, ''))) ctx.addIssue({ code: 'custom', path: ['buttons', i, 'phone'], message: 'Telefone com DDI e DDD (ex.: +55 11 99999-0000).' });
   });
   // A Meta pede as respostas rápidas juntas (antes ou depois dos outros botões).
@@ -391,14 +419,14 @@ export function buttonPhone(p: string | null | undefined): string {
 export function templateRequest(t: TemplateInput, headerHandle?: string | null) {
   const n = templateVariables(t.body);
   const components: Obj[] = [];
-  if (t.headerFormat === 'TEXT' && t.header) components.push({ type: 'HEADER', format: 'TEXT', text: t.header });
+  if (t.headerFormat === 'TEXT' && t.header) components.push({ type: 'HEADER', format: 'TEXT', text: t.header, ...(headerHasVar(t.header) && t.headerExample ? { example: { header_text: [t.headerExample] } } : {}) });
   if (t.headerFormat && t.headerFormat !== 'TEXT') components.push({ type: 'HEADER', format: t.headerFormat, example: { header_handle: [headerHandle ?? ''] } });
   components.push({ type: 'BODY', text: t.body, ...(n ? { example: { body_text: [t.examples.slice(0, n)] } } : {}) });
   if (t.footer) components.push({ type: 'FOOTER', text: t.footer });
   if (t.buttons.length) {
     components.push({
       type: 'BUTTONS',
-      buttons: t.buttons.map((b) => b.type === 'URL' ? { type: 'URL', text: b.text, url: b.url }
+      buttons: t.buttons.map((b) => b.type === 'URL' ? { type: 'URL', text: b.text, url: b.url, ...(urlHasVar(b.url) && b.example ? { example: [b.example] } : {}) }
         : b.type === 'PHONE_NUMBER' ? { type: 'PHONE_NUMBER', text: b.text, phone_number: buttonPhone(b.phone) } : { type: 'QUICK_REPLY', text: b.text }),
     });
   }

@@ -13,7 +13,7 @@ import { AudioError, convertVoice } from '../infra/audio.js';
 import { enrichContact } from './contact-enrich.js';
 import { isPlaceholderName, splitName } from '../domain/contact-info.js';
 import { cleanName } from '../domain/names.js';
-import { headerHasVar, igPermalink, kindFromContent, renderTemplate, templateSlots, templateVariables, type IgMessage } from '../domain/meta.js';
+import { igPermalink, kindFromContent, renderTemplate, templateExtraSlots, templateSlots, templateVariables, type IgMessage } from '../domain/meta.js';
 import { sendTenantMail, SmtpError, textToHtml } from '../infra/tenant-mail.js';
 import { memberJson } from './fields.js';
 import { FilesService } from './files.service.js';
@@ -100,7 +100,7 @@ function igMediaUrl(u: string | undefined): string | null {
 
 type TemplateRow = {
   name: string; language: string; body: string; header: string | null; header_format: string | null; header_file_id: string | null;
-  header_media_url: string | null; file_name: string | null; buttons: { type: string; text: string }[] | null;
+  header_media_url: string | null; file_name: string | null; buttons: { type: string; text: string; url?: string | null }[] | null;
 };
 
 @Injectable()
@@ -359,8 +359,8 @@ export class MessagesService {
           if (params.length < need || params.slice(0, need).some((v) => !v)) {
             throw Problem.badRequest('Faltam valores do modelo.', [{ field: 'templateParams', message: `Preencha as ${need} variável(is) do modelo.` }]);
           }
-          const bodyN = templateVariables(template.body);
-          const head = template.header && headerHasVar(template.header) ? renderTemplate(template.header, [params[bodyN] ?? '']) : template.header;
+          const extra = templateExtraSlots(template);
+          const head = template.header && extra.header !== null ? renderTemplate(template.header, [params[extra.header] ?? '']) : template.header;
           text = [head, renderTemplate(template.body, params)].filter(Boolean).join('\n\n');
         } else if (!open) {
           throw new Problem(409, a.kind === 'instagram'
@@ -422,12 +422,14 @@ export class MessagesService {
             const kind = fmt.toLowerCase();
             components.push({ type: 'header', parameters: [{ type: kind, [kind]: { link, ...(fmt === 'DOCUMENT' ? { filename: prep.template.file_name ?? 'documento.pdf' } : {}) } }] });
           }
-          // Cabeçalho de texto com {{1}}: o valor vem depois dos do texto.
-          if ((fmt === 'TEXT' || !fmt) && headerHasVar(prep.template.header)) {
-            const hv = (input.templateParams ?? [])[templateVariables(prep.template.body)]?.trim();
-            if (hv) components.push({ type: 'header', parameters: [{ type: 'text', text: hv }] });
-          }
+          // Valores extras (depois dos do texto): o {{1}} do título e o final de cada link variável.
+          const extra = templateExtraSlots(prep.template);
+          const all = (input.templateParams ?? []).map((v) => v.trim());
+          if (extra.header !== null && (fmt === 'TEXT' || !fmt) && all[extra.header]) components.push({ type: 'header', parameters: [{ type: 'text', text: all[extra.header] }] });
           if (params.length) components.push({ type: 'body', parameters: params.map((v) => ({ type: 'text', text: v })) });
+          for (const b of extra.buttons) {
+            components.push({ type: 'button', sub_type: 'url', index: String(b.index), parameters: [{ type: 'text', text: all[b.slot] || '-' }] });
+          }
           // Fluxo: cada resposta rápida leva o dado que volta no clique (para continuar a conversa certa).
           for (const b of extras.buttonPayloads ?? []) {
             components.push({ type: 'button', sub_type: 'quick_reply', index: String(b.index), parameters: [{ type: 'payload', payload: b.payload }] });
