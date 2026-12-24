@@ -560,7 +560,15 @@ export class MetaService {
             t.rejected_reason && t.rejected_reason !== 'NONE' ? t.rejected_reason.slice(0, 1000) : null, headerFormat, headerUrl]);
         n++;
       }
-      return { synced: n };
+      // Apagados na Meta somem daqui também (a lista veio inteira; os criados há pouco ficam, pela demora da Meta).
+      let removed = 0;
+      const seen = (list.data ?? []).map((t) => `${t.name}|${t.language}`);
+      if ((list.data ?? []).length < 250) {
+        removed = (await q.query(
+          `delete from whatsapp_templates where channel_account_id = $1 and (name || '|' || language) <> all($2::text[])
+              and created_at < now() - interval '10 minutes'`, [a.id, seen])).rowCount ?? 0;
+      }
+      return { synced: n, removed };
     });
   }
 
@@ -573,7 +581,8 @@ export class MetaService {
       if (a.config.wabaId) await this.meta.deleteTemplate(a.config.wabaId as string, this.messages.metaCreds(a.id, a.secret).token, t.name, t.meta_id);
     } catch (err) {
       // Já apagado na Meta: segue e apaga aqui.
-      if (!(err instanceof MetaError && err.httpStatus === 404)) throw problemFrom(err);
+      const gone = err instanceof MetaError && (err.httpStatus === 404 || /n[ãa]o foi encontrado|not found|does not exist|n[ãa]o existe/i.test(err.message));
+      if (!gone) throw problemFrom(err);
     }
     await this.db.app(tenantCtx(actor), async (q) => {
       await q.query('delete from whatsapp_templates where id = $1', [id]);
