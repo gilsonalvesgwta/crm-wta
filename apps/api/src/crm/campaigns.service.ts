@@ -6,7 +6,7 @@ import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
 import { OPT_OUT_HINT, type Audience, type CampaignInput, type DealGroup, type VoiceSettings } from '../domain/campaigns.js';
 import { greeting, phoneLabel, render } from '../domain/automations.js';
-import { templateVariables } from '../domain/meta.js';
+import { templateSlots } from '../domain/meta.js';
 import { Problem } from '../http/problem.js';
 import { Db, type Q } from '../infra/db.js';
 import { memberJson } from './fields.js';
@@ -627,11 +627,11 @@ export class CampaignsService {
         }
       } else if (kind === 'whatsapp_cloud') {
         // WhatsApp oficial: campanha só com modelo aprovado deste número.
-        const t = k.template_id ? (await q.query<{ body: string; status: string; channel_account_id: string }>(
-          'select body, status, channel_account_id from whatsapp_templates where id = $1', [k.template_id])).rows[0] : null;
+        const t = k.template_id ? (await q.query<{ body: string; header: string | null; status: string; channel_account_id: string }>(
+          'select body, header, status, channel_account_id from whatsapp_templates where id = $1', [k.template_id])).rows[0] : null;
         if (!t || t.channel_account_id !== k.channel_account_id) errors.push({ field: 'templateId', message: 'No WhatsApp oficial, escolha um modelo deste número.' });
         else if (t.status !== 'APPROVED') errors.push({ field: 'templateId', message: 'O modelo ainda não foi aprovado pela Meta.' });
-        else if ((k.template_params ?? []).filter((v) => v.trim()).length < templateVariables(t.body)) {
+        else if ((k.template_params ?? []).filter((v) => v.trim()).length < templateSlots(t)) {
           errors.push({ field: 'templateParams', message: 'Preencha todas as variáveis do modelo.' });
         }
       } else if (!k.body && k.channel !== 'voice') errors.push({ field: 'body', message: 'Escreva a mensagem.' });

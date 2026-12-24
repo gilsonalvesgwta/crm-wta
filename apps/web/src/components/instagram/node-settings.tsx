@@ -8,7 +8,7 @@ import {
   COMMENT_TRIGGERS, DEFAULT_SCHEDULING, KEYWORD_TRIGGERS, TRIGGER_TITLE, type FlowScheduling, VARIABLES, WA_VARIABLES, bytes, mediaKind, newId, nodeTitle,
   type FlowButton, type FlowChannel, type FlowIssue, type FlowNode, type FlowOp, type FlowRule, type IgPost, type MediaItem, type NodeData, type NodeType,
 } from '@/lib/instagram';
-import { fillTemplate, templateVariables, type WaTemplate } from '@/lib/messages';
+import { defaultParams, fillHeader, fillTemplate, slotLabel, templateSlots, type WaTemplate } from '@/lib/messages';
 import { useDirectory, useFields, usePipelines, useTags } from '@/components/crm/data';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -489,10 +489,10 @@ function TemplateSettings({ d, accountId, upd }: { d: NodeData['template']; acco
   function pick(id: string) {
     const t = items?.find((x) => x.id === id);
     if (!t) { upd({ templateId: null, name: null, params: [], buttons: [] }); return; }
-    const n = templateVariables(t.body);
+    const n = templateSlots(t);
     upd({
       templateId: t.id, name: `${t.name} (${t.language})`,
-      params: Array.from({ length: n }, (_, i) => d.params[i] ?? (i === 0 ? '{{nome}}' : '')),
+      params: defaultParams(t, d.params, '{{nome}}').slice(0, n),
       buttons: t.buttons.flatMap((b, i): FlowButton[] => (b.type === 'QUICK_REPLY' ? [{ id: `q${i}`, title: b.text, url: null }] : [])),
     });
   }
@@ -516,14 +516,14 @@ function TemplateSettings({ d, accountId, upd }: { d: NodeData['template']; acco
             <section className="flex flex-col gap-2">
               <h3 className="text-sm font-semibold">Variáveis do modelo</h3>
               {d.params.map((v, i) => (
-                <TextVars key={i} label={`{{${i + 1}}}${chosen.examples[i] ? ` · ex.: ${chosen.examples[i]}` : ''}`} value={v} max={1000} rows={1}
+                <TextVars key={i} label={`${slotLabel(chosen, i)}${chosen.examples[i] ? ` · ex.: ${chosen.examples[i]}` : ''}`} value={v} max={1000} rows={1}
                   onChange={(x) => upd({ params: d.params.map((p, k) => (k === i ? x : p)) }, `p${i}`)} />
               ))}
             </section>
           ) : null}
           <div className="rounded-[10px] border border-line bg-surface-2 p-3 text-[13px]">
             {chosen.headerFormat && chosen.headerFormat !== 'TEXT' ? <p className="mb-1 text-xs text-muted">[{chosen.headerFormat === 'IMAGE' ? 'Imagem' : chosen.headerFormat === 'VIDEO' ? 'Vídeo' : 'Documento'} no topo]</p> : null}
-            {chosen.header && chosen.headerFormat !== 'IMAGE' && chosen.headerFormat !== 'VIDEO' && chosen.headerFormat !== 'DOCUMENT' ? <p className="font-semibold">{chosen.header}</p> : null}
+            {chosen.header && chosen.headerFormat !== 'IMAGE' && chosen.headerFormat !== 'VIDEO' && chosen.headerFormat !== 'DOCUMENT' ? <p className="font-semibold">{fillHeader(chosen, d.params)}</p> : null}
             <p className="whitespace-pre-wrap">{fillTemplate(chosen.body, d.params)}</p>
             {chosen.footer ? <p className="mt-1 text-xs text-muted">{chosen.footer}</p> : null}
           </div>

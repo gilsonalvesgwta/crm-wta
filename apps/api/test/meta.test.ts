@@ -177,6 +177,17 @@ describe('WhatsApp oficial (Cloud API)', () => {
     assert.equal(out.template.name, 'boas_vindas');
     assert.equal(out.template.language.code, 'pt_BR');
     assert.deepEqual(out.template.components[0]!.parameters.map((p) => p.text), ['Ana', '987']);
+
+    // Cabeçalho de texto com {{1}} (ex.: "Olá, {{1}}!"): o valor vem depois dos do texto.
+    const hdr = (await f.admin.query<{ id: string }>(
+      `insert into whatsapp_templates (tenant_id, channel_account_id, name, language, category, header, header_format, body, status)
+       select tenant_id, id, 'upgrade_02', 'pt_BR', 'MARKETING', 'Olá, {{1}}!', 'TEXT', 'Oferta especial: {{1}}', 'APPROVED' from channel_accounts where id = $1 returning id`, [cloud])).rows[0]!.id;
+    assert.equal((await admin.post(`/api/v1/conversations/${start.body.id}/messages`, { accountId: cloud, templateId: hdr, templateParams: ['Teclado'] })).status, 422, 'falta o do cabeçalho');
+    const h = await admin.post(`/api/v1/conversations/${start.body.id}/messages`, { accountId: cloud, templateId: hdr, templateParams: ['Teclado', 'Ana'] });
+    assert.equal(h.status, 201, JSON.stringify(h.body));
+    assert.equal(h.body.body, 'Olá, Ana!\n\nOferta especial: Teclado');
+    const ho = meta.sent.at(-1)!.body as { template: { components: { type: string; parameters: { text: string }[] }[] } };
+    assert.deepEqual(ho.template.components.map((c) => [c.type, c.parameters.map((p) => p.text)]), [['header', ['Ana']], ['body', ['Teclado']]]);
   });
 
   test('sincronizar traz os modelos da Meta; outra empresa não vê; excluir apaga lá e aqui', async () => {

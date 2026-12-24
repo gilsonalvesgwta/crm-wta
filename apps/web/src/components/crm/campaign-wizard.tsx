@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Check, Mail, MessageCircle, Phone, Send, Calenda
 import { ApiError, api } from '@/lib/api';
 import { phone } from '@/lib/crm';
 import { dateTime } from '@/lib/admin-types';
-import { channelOfKind, fillTemplate, renderTemplate, templateVariables, type QuickReply, type SendAccount, type WaTemplate } from '@/lib/messages';
+import { channelOfKind, defaultParams, fillHeader, fillTemplate, renderTemplate, slotLabel, templateSlots, type QuickReply, type SendAccount, type WaTemplate } from '@/lib/messages';
 import { CAMPAIGN_VARIABLES, EXTRA_WHEN, emptyAudience, emptyVoice, greetingNow, type Audience, type AudiencePreview, type Campaign, type CampaignChannel, type VoiceSettings } from '@/lib/campaigns';
 import type { VoiceProvider } from '@/lib/voice';
 import { FLOW_STATUS, type FlowItem } from '@/lib/instagram';
@@ -99,7 +99,7 @@ function problems(d: Draft, step: number, preview: AudiencePreview | null, cloud
     if (cloud === 'flow') { if (!d.flowId) e.flowId = 'Escolha o fluxo da transmissão.'; }
     else if (cloud === 'pick') e.templateId = 'No WhatsApp oficial, escolha um modelo aprovado.';
     else if (cloud) {
-      if (d.templateParams.slice(0, templateVariables(cloud.body)).filter((v) => v.trim()).length < templateVariables(cloud.body)) e.templateParams = 'Preencha todas as variáveis do modelo.';
+      if (d.templateParams.slice(0, templateSlots(cloud)).filter((v) => v.trim()).length < templateSlots(cloud)) e.templateParams = 'Preencha todas as variáveis do modelo.';
     } else if (!d.body.trim()) e.body = 'Escreva a mensagem.';
     else if (d.useVariants && d.channel !== 'voice') {
       if (!d.variants[0].trim() || !d.variants[1].trim()) e.variants = 'Gere (ou escreva) as duas versões, ou desligue a opção.';
@@ -521,16 +521,16 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
                 <Alert tone="info">No WhatsApp oficial, campanhas saem só com modelo aprovado pela Meta. Crie modelos em Configurações › Canais › Modelos.</Alert>
                 <Select label="Modelo aprovado *" value={d.templateId} error={fieldErr('templateId')} onChange={(e) => {
                   const t = templates.find((x) => x.id === e.target.value);
-                  set({ templateId: e.target.value, templateParams: t ? Array.from({ length: templateVariables(t.body) }, (_, i) => d.templateParams[i] ?? (i === 0 ? '{{primeiro_nome}}' : '')) : [] });
+                  set({ templateId: e.target.value, templateParams: t ? defaultParams(t, d.templateParams, '{{primeiro_nome}}') : [] });
                 }}>
                   <option value="">{templates.length ? 'Escolha o modelo' : 'Nenhum modelo aprovado neste número'}</option>
                   {templates.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.language})</option>)}
                 </Select>
-                {chosen && templateVariables(chosen.body) ? (
+                {chosen && templateSlots(chosen) ? (
                   <fieldset className="grid gap-3 sm:grid-cols-2">
                     <legend className="mb-1.5 text-[13px] font-medium">Valor de cada variável (pode usar {'{{primeiro_nome}}'} e as outras)</legend>
-                    {Array.from({ length: templateVariables(chosen.body) }, (_, i) => (
-                      <Field key={i} label={`{{${i + 1}}}`} value={d.templateParams[i] ?? ''} placeholder={chosen.examples[i] ?? ''}
+                    {Array.from({ length: templateSlots(chosen) }, (_, i) => (
+                      <Field key={i} label={slotLabel(chosen, i)} value={d.templateParams[i] ?? ''} placeholder={chosen.examples[i] ?? ''}
                         onChange={(e) => { const p = [...d.templateParams]; p[i] = e.target.value; set({ templateParams: p }); }} />
                     ))}
                     {fieldErr('templateParams') ? <p className="text-[13px] text-bad sm:col-span-2">{fieldErr('templateParams')}</p> : null}
@@ -594,7 +594,7 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
               <div className="rounded-[10px] bg-bg p-3">
                 <p className="mb-1.5 text-[13px] font-medium">Como chega (exemplo para Maria Souza)</p>
                 <div className="ml-auto max-w-[min(480px,90%)] whitespace-pre-wrap rounded-[10px] bg-accent-soft px-3 py-2 text-sm">
-                  {chosen.header ? <p className="font-semibold">{chosen.header}</p> : null}
+                  {chosen.header ? <p className="font-semibold">{fillHeader(chosen, d.templateParams.map((v) => renderTemplate(v, sampleVars)))}</p> : null}
                   {fillTemplate(chosen.body, d.templateParams.map((v) => renderTemplate(v, sampleVars)))}
                   {chosen.footer ? <p className="text-[12px] text-muted">{chosen.footer}</p> : null}
                 </div>
@@ -696,7 +696,7 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
                 <dt className="text-muted">SMS junto</dt><dd>{d.voice.sms ? `${EXTRA_WHEN[d.voice.sms.when]}: ${d.voice.sms.text}` : 'Não'}</dd>
               </>
             ) : null}
-            <dt className={`text-muted ${isVoice ? 'hidden' : ''}`}>Mensagem</dt><dd className={`whitespace-pre-wrap ${isVoice ? 'hidden' : ''}`}>{chosenFlow ? `Fluxo ${chosenFlow.name}` : chosen ? `Modelo ${chosen.name}: ${fillTemplate(chosen.body, d.templateParams)}` : d.body}</dd>
+            <dt className={`text-muted ${isVoice ? 'hidden' : ''}`}>Mensagem</dt><dd className={`whitespace-pre-wrap ${isVoice ? 'hidden' : ''}`}>{chosenFlow ? `Fluxo ${chosenFlow.name}` : chosen ? `Modelo ${chosen.name}: ${[fillHeader(chosen, d.templateParams), fillTemplate(chosen.body, d.templateParams)].filter(Boolean).join(' · ')}` : d.body}</dd>
             <dt className="text-muted">Ritmo</dt><dd>{d.perMinute} por minuto{d.useWindow ? `, das ${d.windowStart} às ${d.windowEnd}` : ''}</dd>
             <dt className="text-muted">Quando</dt><dd>{paused ? 'Pausada: continua de onde parou ao retomar' : d.when === 'later' && d.scheduledAt ? dateTime.format(new Date(d.scheduledAt)) : 'Assim que aprovar'}</dd>
           </dl>

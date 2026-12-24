@@ -11,7 +11,7 @@ import { FilesService } from './files.service.js';
 import { MessagesService } from './messages.service.js';
 import { metaWebhook } from './meta.service.js';
 import { Params, reachOf, reachSql } from './sql.js';
-import { templateVariables } from '../domain/meta.js';
+import { templateSlots } from '../domain/meta.js';
 
 /** Biblioteca de mídia: limite por empresa e por tipo de arquivo. */
 export const MEDIA_QUOTA_BYTES = 3 * 1024 ** 3;
@@ -198,11 +198,11 @@ export class IgFlowsService {
     const errors: { field: string; message: string }[] = [];
     for (const n of g.nodes) {
       if (n.type !== 'template' || !n.data.templateId) continue;
-      const t = (await q.query<{ status: string; channel_account_id: string; body: string; buttons: { type: string; text: string }[] }>(
-        'select status, channel_account_id, body, buttons from whatsapp_templates where id = $1', [n.data.templateId])).rows[0];
+      const t = (await q.query<{ status: string; channel_account_id: string; body: string; header: string | null; buttons: { type: string; text: string }[] }>(
+        'select status, channel_account_id, body, header, buttons from whatsapp_templates where id = $1', [n.data.templateId])).rows[0];
       if (!t || t.channel_account_id !== acc) { errors.push({ field: n.id, message: 'O modelo não é deste número de WhatsApp.' }); continue; }
       if (t.status !== 'APPROVED') { errors.push({ field: n.id, message: 'O modelo ainda não foi aprovado pela Meta.' }); continue; }
-      if (n.data.params.filter((v) => v.trim()).length < templateVariables(t.body)) errors.push({ field: n.id, message: 'Preencha todas as variáveis do modelo.' });
+      if (n.data.params.filter((v) => v.trim()).length < templateSlots(t)) errors.push({ field: n.id, message: 'Preencha todas as variáveis do modelo.' });
       for (const b of n.data.buttons) {
         const i = Number(/^q([0-9])$/.exec(b.id)?.[1] ?? -1);
         if (t.buttons[i]?.type !== 'QUICK_REPLY') errors.push({ field: n.id, message: 'Os botões mudaram no modelo: escolha o modelo de novo.' });

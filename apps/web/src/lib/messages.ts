@@ -39,6 +39,16 @@ export const templateVariables = (text: string): number => {
   const nums = [...text.matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map((m) => Number(m[1]));
   return nums.length ? Math.max(...nums) : 0;
 };
+/** Cabeçalho de texto com {{1}}: o valor dele vem depois dos valores do texto. */
+export const headerHasVar = (h: string | null | undefined) => !!h && /\{\{\s*1\s*\}\}/.test(h);
+type TplLike = { body: string; header?: string | null };
+export const templateSlots = (t: TplLike) => templateVariables(t.body) + (headerHasVar(t.header) ? 1 : 0);
+export const slotLabel = (t: TplLike, i: number) => (i < templateVariables(t.body) ? `{{${i + 1}}}` : 'Cabeçalho {{1}}');
+export const fillHeader = (t: TplLike, params: string[]) =>
+  t.header && headerHasVar(t.header) ? t.header.replace(/\{\{\s*1\s*\}\}/g, params[templateVariables(t.body)] || '{{1}}') : (t.header ?? '');
+/** Valores iniciais: o nome vai na primeira variável do texto e no cabeçalho. */
+export const defaultParams = (t: TplLike, prev: string[], name: string) =>
+  Array.from({ length: templateSlots(t) }, (_, i) => prev[i] ?? (i === 0 || i === templateVariables(t.body) ? name : ''));
 export const fillTemplate = (text: string, params: string[]) => text.replace(/\{\{\s*(\d+)\s*\}\}/g, (_m, n: string) => params[Number(n) - 1] || `{{${n}}}`);
 
 export type Channel = 'whatsapp' | 'email' | 'instagram';
