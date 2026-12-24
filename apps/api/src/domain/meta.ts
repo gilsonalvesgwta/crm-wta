@@ -300,6 +300,19 @@ export function templateVariables(text: string): number {
   return nums.length ? Math.max(...nums) : 0;
 }
 
+/** Cabeçalho de texto com variável ({{1}}): a Meta aceita uma só. */
+export function headerHasVar(header: string | null | undefined): boolean {
+  return !!header && /\{\{\s*1\s*\}\}/.test(header);
+}
+
+/**
+ * Quantos valores o modelo pede: as variáveis do texto e, se o cabeçalho tiver
+ * {{1}}, mais um no fim da lista (o valor do cabeçalho).
+ */
+export function templateSlots(t: { body: string; header?: string | null }): number {
+  return templateVariables(t.body) + (headerHasVar(t.header) ? 1 : 0);
+}
+
 export function renderTemplate(text: string, params: string[]): string {
   return text.replace(/\{\{\s*(\d+)\s*\}\}/g, (_m, n: string) => params[Number(n) - 1] ?? '');
 }

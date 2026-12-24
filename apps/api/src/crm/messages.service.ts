@@ -13,7 +13,7 @@ import { AudioError, convertVoice } from '../infra/audio.js';
 import { enrichContact } from './contact-enrich.js';
 import { isPlaceholderName, splitName } from '../domain/contact-info.js';
 import { cleanName } from '../domain/names.js';
-import { igPermalink, kindFromContent, renderTemplate, templateVariables, type IgMessage } from '../domain/meta.js';
+import { headerHasVar, igPermalink, kindFromContent, renderTemplate, templateSlots, templateVariables, type IgMessage } from '../domain/meta.js';
 import { sendTenantMail, SmtpError, textToHtml } from '../infra/tenant-mail.js';
 import { memberJson } from './fields.js';
 import { FilesService } from './files.service.js';
@@ -354,12 +354,14 @@ export class MessagesService {
                from whatsapp_templates t where t.id = $1 and t.channel_account_id = $2 and t.status = 'APPROVED'`,
             [input.templateId, a.id])).rows[0] ?? null;
           if (!template) throw Problem.badRequest('Modelo inválido.', [{ field: 'templateId', message: 'Escolha um modelo aprovado deste número.' }]);
-          const need = templateVariables(template.body);
+          const need = templateSlots(template);
           const params = (input.templateParams ?? []).map((v) => v.trim());
           if (params.length < need || params.slice(0, need).some((v) => !v)) {
             throw Problem.badRequest('Faltam valores do modelo.', [{ field: 'templateParams', message: `Preencha as ${need} variável(is) do modelo.` }]);
           }
-          text = [template.header, renderTemplate(template.body, params)].filter(Boolean).join('\n\n');
+          const bodyN = templateVariables(template.body);
+          const head = template.header && headerHasVar(template.header) ? renderTemplate(template.header, [params[bodyN] ?? '']) : template.header;
+          text = [head, renderTemplate(template.body, params)].filter(Boolean).join('\n\n');
         } else if (!open) {
           throw new Problem(409, a.kind === 'instagram'
             ? 'O Instagram só deixa responder até 24 horas depois da última mensagem do cliente.'
@@ -419,6 +421,11 @@ export class MessagesService {
             if (!link) throw new MetaError('O modelo tem cabeçalho de mídia, mas o arquivo não está mais na biblioteca de mídia.');
             const kind = fmt.toLowerCase();
             components.push({ type: 'header', parameters: [{ type: kind, [kind]: { link, ...(fmt === 'DOCUMENT' ? { filename: prep.template.file_name ?? 'documento.pdf' } : {}) } }] });
+          }
+          // Cabeçalho de texto com {{1}}: o valor vem depois dos do texto.
+          if ((fmt === 'TEXT' || !fmt) && headerHasVar(prep.template.header)) {
+            const hv = (input.templateParams ?? [])[templateVariables(prep.template.body)]?.trim();
+            if (hv) components.push({ type: 'header', parameters: [{ type: 'text', text: hv }] });
           }
           if (params.length) components.push({ type: 'body', parameters: params.map((v) => ({ type: 'text', text: v })) });
           // Fluxo: cada resposta rápida leva o dado que volta no clique (para continuar a conversa certa).

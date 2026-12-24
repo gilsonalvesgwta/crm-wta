@@ -3,7 +3,7 @@ import type { Actor } from '../access/actor.js';
 import { tenantCtx } from '../access/decorators.js';
 import { audit } from '../admin/audit.js';
 import { CONFIG, type Config } from '../config.js';
-import { templateVariables } from '../domain/meta.js';
+import { templateSlots } from '../domain/meta.js';
 import { dealActionsAllowed, greeting, noticePhone, phoneLabel, render, type Action, type Filters, type RuleInput, type Trigger } from '../domain/automations.js';
 import { greennMethodLabel, prefillGreennLinks } from '../domain/greenn.js';
 import { cleanFirstName, cleanName } from '../domain/names.js';
@@ -102,9 +102,9 @@ export class AutomationsService {
         const acc = (await q.query<{ kind: string }>("select kind from channel_accounts where id = $1 and kind in ('whatsapp_evolution', 'whatsapp_cloud')", [a.accountId])).rows[0];
         if (!acc) errors.push({ field, message: 'Escolha um número de WhatsApp conectado.' });
         else if (a.templateId) {
-          const tpl = (await q.query<{ body: string }>('select body from whatsapp_templates where id = $1 and channel_account_id = $2', [a.templateId, a.accountId])).rows[0];
+          const tpl = (await q.query<{ body: string; header: string | null }>('select body, header from whatsapp_templates where id = $1 and channel_account_id = $2', [a.templateId, a.accountId])).rows[0];
           if (!tpl) errors.push({ field, message: 'Modelo não encontrado neste número.' });
-          else if (a.templateParams.slice(0, templateVariables(tpl.body)).filter(Boolean).length < templateVariables(tpl.body)) {
+          else if (a.templateParams.slice(0, templateSlots(tpl)).filter(Boolean).length < templateSlots(tpl)) {
             errors.push({ field, message: 'Preencha o valor de cada variável do modelo.' });
           }
         } else if (acc.kind === 'whatsapp_cloud' && t.type !== 'message.received') {

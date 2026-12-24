@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { AlertCircle, AtSign, RefreshCw, CalendarClock, Check, CheckCheck, Clock, Download, FileText, Mail, MessageCircle, MessageSquareText, Paperclip, Play, Send, X } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { fileSize, fmtDateTime, phone } from '@/lib/crm';
-import { CHANNEL_NAME, KIND_LABEL, KIND_NAME, STATUS_LABEL, channelOfKind, fillTemplate, renderTemplate, templateVariables, type Channel, type Message, type QuickReply, type SendAccount, type WaTemplate } from '@/lib/messages';
+import { CHANNEL_NAME, KIND_LABEL, KIND_NAME, STATUS_LABEL, channelOfKind, defaultParams, fillHeader, fillTemplate, renderTemplate, slotLabel, templateSlots, type Channel, type Message, type QuickReply, type SendAccount, type WaTemplate } from '@/lib/messages';
 import { useSession } from '@/components/shell/session';
 import { ScheduleDialog } from './schedule-dialog';
 import { ReplySuggestions, suggestionsFor, type Suggestion } from './reply-suggestions';
@@ -338,7 +338,7 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
   const isCloud = account?.kind === 'whatsapp_cloud';
   const options = isEmail ? target.emails : isInstagram ? (target.instagram ?? []) : target.phones;
   const channel: Channel = account ? channelOfKind(account.kind) : 'whatsapp';
-  const tplVars = tpl ? templateVariables(tpl.t.body) : 0;
+  const tplVars = tpl ? templateSlots(tpl.t) : 0;
   const tplReady = !!tpl && tpl.params.slice(0, tplVars).filter((x) => x.trim()).length >= tplVars;
   const tenantName = me.tenants.find((t) => t.id === me.tenantId)?.name ?? '';
   const vars = { nome: contactName ?? '', primeiro_nome: (contactName ?? '').split(/\s+/)[0] ?? '', empresa: tenantName, atendente: me.user.name };
@@ -558,7 +558,7 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
                     <label className="sr-only" htmlFor={`modelo-${contactId}`}>Modelo</label>
                     <select id={`modelo-${contactId}`} value={tpl?.t.id ?? ''} onChange={(e) => {
                       const t = templates.find((x) => x.id === e.target.value);
-                      setTpl(t ? { t, params: Array.from({ length: templateVariables(t.body) }, (_, i) => (i === 0 && contactName ? contactName.split(/\s+/)[0]! : '')) } : null);
+                      setTpl(t ? { t, params: defaultParams(t, [], contactName ? contactName.split(/\s+/)[0]! : '') } : null);
                     }} className="h-9 rounded-[6px] border border-line-strong bg-surface px-2 text-[13px]">
                       <option value="">Escolha o modelo</option>
                       {templates.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.language})</option>)}
@@ -568,7 +568,7 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
                         {tplVars ? (
                           <div className="grid gap-2 sm:grid-cols-2">
                             {Array.from({ length: tplVars }, (_, i) => (
-                              <label key={i} className="flex flex-col gap-1 text-[12px] font-medium">{`Valor de {{${i + 1}}}`}
+                              <label key={i} className="flex flex-col gap-1 text-[12px] font-medium">{`Valor de ${slotLabel(tpl.t, i)}`}
                                 <input value={tpl.params[i] ?? ''} placeholder={tpl.t.examples[i] ?? ''}
                                   onChange={(e) => { const p = [...tpl.params]; p[i] = e.target.value; setTpl({ ...tpl, params: p }); }}
                                   className="h-9 rounded-[6px] border border-line-strong bg-surface px-2.5 text-sm font-normal" />
@@ -585,7 +585,7 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
                           </div>
                         ) : null}
                         <div className="rounded-[8px] bg-surface px-3 py-2 text-sm">
-                          {tpl.t.header ? <p className="font-semibold">{tpl.t.header}</p> : null}
+                          {tpl.t.header ? <p className="font-semibold">{fillHeader(tpl.t, tpl.params)}</p> : null}
                           <p className="whitespace-pre-wrap">{fillTemplate(tpl.t.body, tpl.params)}</p>
                           {tpl.t.footer ? <p className="text-[12px] text-muted">{tpl.t.footer}</p> : null}
                         </div>

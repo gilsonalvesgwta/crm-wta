@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, History, Paperclip, Pencil, Plus, Trash2, X, Zap } 
 import { ApiError, api, apiUpload } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { dateTime } from '@/lib/admin-types';
-import { fillTemplate, templateVariables, type SendAccount, type WaTemplate } from '@/lib/messages';
+import { defaultParams, fillHeader, fillTemplate, slotLabel, templateSlots, type SendAccount, type WaTemplate } from '@/lib/messages';
 import { useSession } from '@/components/shell/session';
 import { usePipelines, useTags } from '@/components/crm/data';
 import { Panel } from '@/components/ui/panel';
@@ -696,7 +696,7 @@ function WaTemplateFields({ a, onChange }: { a: Extract<Action, { type: 'send_wh
     return () => { live = false; };
   }, [a.accountId]);
   const t = items?.find((x) => x.id === a.templateId) ?? null;
-  const n = t ? templateVariables(t.body) : 0;
+  const n = t ? templateSlots(t) : 0;
   const params = a.templateParams ?? [];
   const set = (i: number, v: string) => { const p = [...params]; p[i] = v; onChange({ ...a, templateParams: p }); };
   return (
@@ -704,7 +704,7 @@ function WaTemplateFields({ a, onChange }: { a: Extract<Action, { type: 'send_wh
       <Select label="Modelo aprovado" value={a.templateId ?? ''} onChange={(e) => {
         const nt = items?.find((x) => x.id === e.target.value);
         onChange({ ...a, templateId: e.target.value || null,
-          templateParams: nt ? Array.from({ length: templateVariables(nt.body) }, (_, i) => params[i] ?? (i === 0 ? '{{primeiro_nome}}' : '')) : [] });
+          templateParams: nt ? defaultParams(nt, params, '{{primeiro_nome}}') : [] });
       }}>
         <option value="">{items === null ? 'Carregando…' : items.length ? 'Escolha o modelo' : 'Nenhum modelo aprovado neste número'}</option>
         {(items ?? []).map((x) => <option key={x.id} value={x.id}>{x.name} ({x.language})</option>)}
@@ -715,12 +715,12 @@ function WaTemplateFields({ a, onChange }: { a: Extract<Action, { type: 'send_wh
           <p className="text-[12px] text-muted">Use os dados do contato e da compra: {'{{primeiro_nome}}'}, {'{{email}}'}, {'{{telefone}}'}, {'{{produto}}'}, {'{{valor_compra}}'}, {'{{codigo_venda}}'} (estes três nos gatilhos da Greenn).</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {Array.from({ length: n }, (_, i) => (
-              <Field key={i} label={`Valor de {{${i + 1}}}`} value={params[i] ?? ''} placeholder={t.examples[i] ?? ''} onChange={(e) => set(i, e.target.value)} />
+              <Field key={i} label={`Valor de ${slotLabel(t, i)}`} value={params[i] ?? ''} placeholder={t.examples[i] ?? ''} onChange={(e) => set(i, e.target.value)} />
             ))}
           </div>
         </fieldset>
       ) : null}
-      {t ? <p className="whitespace-pre-wrap rounded-[8px] bg-surface-2 px-3 py-2 text-[13px]">{fillTemplate(t.body, params)}</p> : null}
+      {t ? <p className="whitespace-pre-wrap rounded-[8px] bg-surface-2 px-3 py-2 text-[13px]">{[fillHeader(t, params), fillTemplate(t.body, params)].filter(Boolean).join('\n\n')}</p> : null}
       <Textarea whatsapp label="Mensagem livre (opcional)" rows={3} value={a.text} onChange={(e) => onChange({ ...a, text: e.target.value })}
         hint={a.templateId
           ? 'Se o cliente escreveu para este número nas últimas 24 h, vai esta mensagem no lugar do modelo. Senão, vai o modelo.'
