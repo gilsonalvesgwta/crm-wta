@@ -348,6 +348,25 @@ export class MetaService {
     }
     let handled = 0;
     if (a.kind === 'whatsapp_cloud') {
+      // Avisos de outro número (o app manda tudo da conta do WhatsApp Business para um endereço só):
+      // vão para a conta do CRM desse número, mesmo que seja de outra empresa.
+      type Target = { tenantId: string; a: typeof a; creds: typeof creds; ctx: typeof ctx };
+      const targets = new Map<string, Target | null>();
+      const targetOf = async (pid: string): Promise<Target | null> => {
+        if (pid === a.external_id) return { tenantId: acc.tenant_id, a, creds, ctx };
+        if (!targets.has(pid)) {
+          const found = await this.db.auth(async (q) => (await q.query<{ tenant_id: string; account_id: string }>(
+            'select tenant_id, account_id from app.cloud_account_by_phone($1)', [pid])).rows[0]);
+          let t: Target | null = null;
+          if (found) {
+            const c2 = { tenantId: found.tenant_id, userId: null };
+            const a2 = await this.db.app(c2, (q) => this.account(q, found.account_id)).catch(() => null);
+            if (a2) t = { tenantId: found.tenant_id, a: a2, creds: this.messages.metaCreds(a2.id, a2.secret), ctx: c2 };
+          }
+          targets.set(pid, t);
+        }
+        return targets.get(pid)!;
+      };
       for (const ev of readCloudWebhook(body)) {
         try {
           if (ev.type === 'template') {
@@ -358,37 +377,39 @@ export class MetaService {
             handled += r.rowCount ?? 0;
             continue;
           }
-          if (ev.phoneNumberId !== a.external_id) continue;
+          const tg = await targetOf(ev.phoneNumberId);
+          if (!tg) continue;
+          const { a: ta, creds: tc, ctx: tx, tenantId: tt } = tg;
           if (ev.type === 'status') {
-            if (await this.messages.updateStatus(acc.tenant_id, a.id, { type: 'status', id: ev.id, status: ev.status }, ev.error)) handled++;
+            if (await this.messages.updateStatus(tt, ta.id, { type: 'status', id: ev.id, status: ev.status }, ev.error)) handled++;
             continue;
           }
           const e164 = waToE164(ev.from);
           if (!e164) continue;
           let media = null;
           if (ev.media) {
-            const got = await this.meta.downloadMedia(ev.media.id, creds.token, 'facebook', this.cfg.UPLOAD_MAX_MB * 1024 * 1024).catch(() => null);
+            const got = await this.meta.downloadMedia(ev.media.id, tc.token, 'facebook', this.cfg.UPLOAD_MAX_MB * 1024 * 1024).catch(() => null);
             if (got) media = { base64: got.data.toString('base64'), mimetype: got.mimetype ?? ev.media.mimetype, fileName: ev.media.fileName };
           }
-          const r = await this.messages.receiveWhatsapp(acc.tenant_id, a.id, {
+          const r = await this.messages.receiveWhatsapp(tt, ta.id, {
             type: 'message', id: ev.id, fromMe: !!ev.fromMe, history: !!ev.history, e164, pushName: ev.fromMe ? null : ev.name,
             kind: ev.kind as never, text: ev.text, at: ev.at, media,
           });
           // Clique em anúncio que leva ao WhatsApp: guarda o código do clique (para devolver a compra à Meta).
           if (ev.referral && r !== 'duplicate') {
-            await this.db.app(ctx, (q) => q.query(
+            await this.db.app(tx, (q) => q.query(
               `insert into whatsapp_ad_clicks (tenant_id, channel_account_id, contact_id, ctwa_clid, source_id, source_type, source_url, headline, message_external_id, clicked_at)
                select app.tenant_id(), $1, m.contact_id, $3, $4, $5, $6, $7, $2, $8 from messages m
                 where m.channel_account_id = $1 and m.external_id = $2 and m.contact_id is not null
                on conflict (channel_account_id, ctwa_clid) do nothing`,
-              [a.id, ev.id, ev.referral!.ctwaClid, ev.referral!.sourceId, ev.referral!.sourceType, ev.referral!.sourceUrl, ev.referral!.headline, ev.at]))
+              [ta.id, ev.id, ev.referral!.ctwaClid, ev.referral!.sourceId, ev.referral!.sourceType, ev.referral!.sourceUrl, ev.referral!.headline, ev.at]))
               .catch((err: unknown) => this.log.error(`clique do anúncio não guardado: ${String(err)}`));
           }
           if (r !== 'duplicate' && (ev.fromMe || ev.history)) handled++;
           if (r !== 'duplicate' && !ev.fromMe && !ev.history) {
             handled++;
             // Fluxos do WhatsApp: clique em botão, resposta de pergunta ou palavra-chave (depois de a mensagem estar no histórico).
-            await this.flows.onWhatsapp(acc.tenant_id, { id: a.id, external_id: a.external_id!, secret: a.secret!, config: a.config },
+            await this.flows.onWhatsapp(tt, { id: ta.id, external_id: ta.external_id!, secret: ta.secret!, config: ta.config },
               { id: ev.id, from: ev.from, text: ev.text, payload: ev.payload ?? null,
                 referral: ev.referral ? { sourceId: ev.referral.sourceId, headline: ev.referral.headline } : null })
               .catch((err: unknown) => this.log.error(`fluxos do WhatsApp: ${String(err)}`));
