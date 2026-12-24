@@ -940,7 +940,11 @@ export class MessagesService {
   async updateStatus(tenantId: string, accountId: string, ev: EvoStatus, detail: string | null = null): Promise<boolean> {
     return this.db.app({ tenantId, userId: null }, async (q) => {
       const r = await q.query<{ id: string; status: string }>(
-        "select id, status from messages where channel_account_id = $1 and external_id = $2 and direction = 'out' for update", [accountId, ev.id]);
+        // Também de outra conta do mesmo número (conta conectada de novo): o id da mensagem é único no WhatsApp.
+        `select id, status from messages where external_id = $2 and direction = 'out'
+            and channel_account_id in (select x.id from channel_accounts x, channel_accounts me
+                                        where me.id = $1 and x.kind = me.kind and (x.id = me.id or x.external_id = me.external_id))
+          limit 1 for update`, [accountId, ev.id]);
       const m = r.rows[0];
       if (!m || !statusAdvances(m.status, ev.status)) return false;
       await q.query(
