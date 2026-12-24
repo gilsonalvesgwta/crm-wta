@@ -133,6 +133,11 @@ describe('WhatsApp oficial (Cloud API)', () => {
     // Outro número no mesmo app: o aviso chega no endereço da primeira conta e vai para a conta certa.
     const two = await admin.post('/api/v1/channels/whatsapp-cloud', { name: 'Anúncios', phoneNumberId: '100000000999', wabaId: '200000000001', token: TOKEN, appSecret: SECRET });
     assert.equal(two.status, 201, JSON.stringify(two.body));
+    // Mensagem do cliente para o outro número, chegando no endereço da primeira conta.
+    const inMsg = waMessage('5521999990000', 'wamid.IN-OUTRO', { type: 'text', text: { body: 'Oi pelo anúncio' } });
+    (inMsg.entry[0]!.changes[0]!.value.metadata as { phone_number_id: string }).phone_number_id = '100000000999';
+    assert.equal((await hook(hookPath, inMsg)).body.handled, 1, 'mensagem do outro número não se perde');
+    assert.equal((await f.admin.query('select 1 from messages where external_id = $1 and channel_account_id = $2', ['wamid.IN-OUTRO', two.body.id])).rowCount, 1);
     const s2 = await admin.post(`/api/v1/conversations/${conv}/messages`, { accountId: two.body.id, text: 'Pelo outro número' });
     assert.equal(s2.status, 201, JSON.stringify(s2.body));
     const w2 = (await f.admin.query<{ external_id: string }>('select external_id from messages where id = $1', [s2.body.id])).rows[0]!.external_id;
