@@ -213,6 +213,14 @@ describe('WhatsApp oficial (Cloud API)', () => {
     assert.equal((await adminB.get('/api/v1/whatsapp-templates')).body.items.length, 0);
     assert.equal((await adminB.del(`/api/v1/whatsapp-templates/${rej.id}`)).status, 404);
     assert.equal((await admin.del(`/api/v1/whatsapp-templates/${rej.id}`)).status, 204);
+
+    // Apagado direto na Meta: some daqui ao sincronizar.
+    const old = (await f.admin.query<{ id: string }>(
+      `insert into whatsapp_templates (tenant_id, channel_account_id, name, language, category, body, status, created_at)
+       select tenant_id, id, 'apagado_na_meta', 'pt_BR', 'MARKETING', 'Oi', 'PENDING', now() - interval '1 day' from channel_accounts where id = $1 returning id`, [cloud])).rows[0]!.id;
+    const s2 = await admin.post('/api/v1/whatsapp-templates/sync', { accountId: cloud });
+    assert.ok(s2.body.removed >= 1, JSON.stringify(s2.body));
+    assert.equal((await f.admin.query('select 1 from whatsapp_templates where id = $1', [old])).rowCount, 0);
     assert.equal(meta.templates.some((t) => t.name === 'lembrete'), false);
   });
 
