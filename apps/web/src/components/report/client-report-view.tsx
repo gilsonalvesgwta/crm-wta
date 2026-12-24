@@ -214,7 +214,15 @@ function OneFunnel({ kind, n, p, orders, prevOrders, newContacts, prevNewContact
     [`Custo por ${info.result}`, brl(cost), <Delta key="c" now={cost} before={prevCost} lowerIsBetter />],
     ['CTR', pct(div(n.clicks, n.impressions), 2), <Delta key="t" now={div(n.clicks, n.impressions)} before={div(p.clicks, p.impressions)} />],
     ['Custo por clique', brl(n.clicks ? Math.round(n.spendCents / n.clicks) : null), <Delta key="k" now={div(n.spendCents, n.clicks)} before={div(p.spendCents, p.clicks)} lowerIsBetter />],
-    ...(kind === 'leads' ? [['Leads novos no CRM', int(newContacts), <Delta key="l" now={newContacts} before={prevNewContacts} />] as [string, string, ReactNode]] : []),
+    ...(kind !== 'whatsapp' ? [['Custo por visita à página', brl(n.landingPageViews ? Math.round(n.spendCents / n.landingPageViews) : null),
+      <Delta key="vp" now={div(n.spendCents, n.landingPageViews)} before={div(p.spendCents, p.landingPageViews)} lowerIsBetter />] as [string, string, ReactNode]] : []),
+    ...(kind === 'leads' ? [
+      ['Leads novos no CRM', int(newContacts), <Delta key="l" now={newContacts} before={prevNewContacts} />] as [string, string, ReactNode],
+      ['Custo por lead no CRM', brl(newContacts ? Math.round(n.spendCents / newContacts) : null),
+        <Delta key="cl" now={div(n.spendCents, newContacts)} before={div(p.spendCents, prevNewContacts)} lowerIsBetter />] as [string, string, ReactNode],
+    ] : []),
+    ...(kind === 'whatsapp' ? [['Custo por lead no CRM', brl(n.crmLeads ? Math.round(n.spendCents / n.crmLeads) : null),
+      <Delta key="cw" now={div(n.spendCents, n.crmLeads)} before={div(p.spendCents, p.crmLeads)} lowerIsBetter />] as [string, string, ReactNode]] : []),
     ...(kind === 'sales' ? [['Checkout → venda', pct(div(orders, n.checkouts)), <Delta key="v" now={div(orders, n.checkouts)} before={div(prevOrders, p.checkouts)} />] as [string, string, ReactNode]] : []),
   ];
   return (
