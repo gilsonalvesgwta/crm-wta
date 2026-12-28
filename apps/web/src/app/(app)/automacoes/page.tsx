@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, History, Paperclip, Pencil, Plus, Trash2, X, Zap } 
 import { ApiError, api, apiUpload } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { dateTime } from '@/lib/admin-types';
-import { defaultParams, fillHeader, fillTemplate, slotLabel, templateSlots, type SendAccount, type WaTemplate } from '@/lib/messages';
+import { cleanLinkEnd, defaultParams, fillHeader, fillTemplate, slotHint, slotLabel, slotLink, templateSlots, type SendAccount, type WaTemplate } from '@/lib/messages';
 import { useSession } from '@/components/shell/session';
 import { usePipelines, useTags } from '@/components/crm/data';
 import { Panel } from '@/components/ui/panel';
@@ -715,7 +715,8 @@ function WaTemplateFields({ a, onChange }: { a: Extract<Action, { type: 'send_wh
           <p className="text-[12px] text-muted">Use os dados do contato e da compra: {'{{primeiro_nome}}'}, {'{{email}}'}, {'{{telefone}}'}, {'{{produto}}'}, {'{{valor_compra}}'}, {'{{codigo_venda}}'} (estes três nos gatilhos da Greenn).</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {Array.from({ length: n }, (_, i) => (
-              <Field key={i} label={`Valor de ${slotLabel(t, i)}`} value={params[i] ?? ''} placeholder={t.examples[i] ?? ''} onChange={(e) => set(i, e.target.value)} />
+              <Field key={i} label={`Valor de ${slotLabel(t, i)}`} value={params[i] ?? ''} placeholder={t.examples[i] ?? ''} onChange={(e) => set(i, e.target.value)}
+                hint={slotHint(t, i, params[i] ?? '')} onBlur={() => { const l = slotLink(t, i); if (l) set(i, cleanLinkEnd(l.url, params[i] ?? '')); }} />
             ))}
           </div>
         </fieldset>

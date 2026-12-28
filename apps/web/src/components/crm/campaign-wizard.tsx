@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Check, Mail, MessageCircle, Phone, Send, Calenda
 import { ApiError, api } from '@/lib/api';
 import { phone } from '@/lib/crm';
 import { dateTime } from '@/lib/admin-types';
-import { channelOfKind, defaultParams, fillHeader, fillTemplate, renderTemplate, slotLabel, templateSlots, type QuickReply, type SendAccount, type WaTemplate } from '@/lib/messages';
+import { channelOfKind, cleanLinkEnd, defaultParams, slotHint, slotLink, fillHeader, fillTemplate, renderTemplate, slotLabel, templateSlots, type QuickReply, type SendAccount, type WaTemplate } from '@/lib/messages';
 import { CAMPAIGN_VARIABLES, EXTRA_WHEN, emptyAudience, emptyVoice, greetingNow, type Audience, type AudiencePreview, type Campaign, type CampaignChannel, type VoiceSettings } from '@/lib/campaigns';
 import type { VoiceProvider } from '@/lib/voice';
 import { FLOW_STATUS, type FlowItem } from '@/lib/instagram';
@@ -531,7 +531,9 @@ export function CampaignWizard({ initial, preset }: { initial: Campaign | null; 
                     <legend className="mb-1.5 text-[13px] font-medium">Valor de cada variável (pode usar {'{{primeiro_nome}}'} e as outras)</legend>
                     {Array.from({ length: templateSlots(chosen) }, (_, i) => (
                       <Field key={i} label={slotLabel(chosen, i)} value={d.templateParams[i] ?? ''} placeholder={chosen.examples[i] ?? ''}
-                        onChange={(e) => { const p = [...d.templateParams]; p[i] = e.target.value; set({ templateParams: p }); }} />
+                        className={slotLink(chosen, i) ? 'sm:col-span-2' : undefined} hint={slotHint(chosen, i, d.templateParams[i] ?? '')}
+                        onChange={(e) => { const p = [...d.templateParams]; p[i] = e.target.value; set({ templateParams: p }); }}
+                        onBlur={() => { const l = slotLink(chosen, i); if (l) { const p = [...d.templateParams]; p[i] = cleanLinkEnd(l.url, p[i] ?? ''); set({ templateParams: p }); } }} />
                     ))}
                     {fieldErr('templateParams') ? <p className="text-[13px] text-bad sm:col-span-2">{fieldErr('templateParams')}</p> : null}
                   </fieldset>

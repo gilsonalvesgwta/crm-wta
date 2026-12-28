@@ -53,6 +53,34 @@ export const slotLabel = (t: TplLike, i: number) => {
   const b = linkButtons(t)[i - n - h];
   return `Final do link do botão “${b?.text ?? ''}”`;
 };
+/** Começo fixo do link do botão (o que vem antes do {{1}}). */
+const linkBase = (url: string | null | undefined) => (url ?? '').replace(/\{\{\s*1\s*\}\}\s*$/, '');
+/**
+ * Arruma o final do link: aceita o link completo colado, com ou sem barra no começo,
+ * e devolve só a parte que entra no lugar do {{1}}.
+ */
+export function cleanLinkEnd(url: string | null | undefined, value: string): string {
+  const base = linkBase(url);
+  let v = value.trim();
+  if (v.includes('{{')) return v;
+  const host = base.replace(/\/+$/, '');
+  if (host && v.toLowerCase().startsWith(host.toLowerCase())) v = v.slice(host.length);
+  if (base.endsWith('/')) v = v.replace(/^\/+/, '');
+  return v;
+}
+/** O botão de link da posição i (ou null, se a posição é do texto ou do título). */
+export function slotLink(t: TplLike, i: number): { base: string; url: string } | null {
+  const n = templateVariables(t.body) + (headerHasVar(t.header) ? 1 : 0);
+  const b = i >= n ? linkButtons(t)[i - n] : undefined;
+  return b ? { base: linkBase(b.url), url: b.url ?? '' } : null;
+}
+/** Texto de ajuda do campo: para links, mostra como o link vai ficar. */
+export function slotHint(t: TplLike, i: number, value: string): string | undefined {
+  const l = slotLink(t, i);
+  if (!l) return undefined;
+  const end = cleanLinkEnd(l.url, value);
+  return `O link começa com ${l.base} — escreva só o que vem depois (ou cole o link inteiro). Link final: ${l.base}${end || '…'}`;
+}
 export const fillHeader = (t: TplLike, params: string[]) =>
   t.header && headerHasVar(t.header) ? t.header.replace(/\{\{\s*1\s*\}\}/g, params[templateVariables(t.body)] || '{{1}}') : (t.header ?? '');
 /** Valores iniciais: o nome vai na primeira variável do texto e no título. */

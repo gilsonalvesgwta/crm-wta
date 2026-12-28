@@ -13,7 +13,7 @@ import { AudioError, convertVoice } from '../infra/audio.js';
 import { enrichContact } from './contact-enrich.js';
 import { isPlaceholderName, splitName } from '../domain/contact-info.js';
 import { cleanName } from '../domain/names.js';
-import { igPermalink, kindFromContent, renderTemplate, templateExtraSlots, templateSlots, templateVariables, type IgMessage } from '../domain/meta.js';
+import { cleanLinkEnd, igPermalink, kindFromContent, renderTemplate, templateExtraSlots, templateSlots, templateVariables, type IgMessage } from '../domain/meta.js';
 import { sendTenantMail, SmtpError, textToHtml } from '../infra/tenant-mail.js';
 import { memberJson } from './fields.js';
 import { FilesService } from './files.service.js';
@@ -428,7 +428,8 @@ export class MessagesService {
           if (extra.header !== null && (fmt === 'TEXT' || !fmt) && all[extra.header]) components.push({ type: 'header', parameters: [{ type: 'text', text: all[extra.header] }] });
           if (params.length) components.push({ type: 'body', parameters: params.map((v) => ({ type: 'text', text: v })) });
           for (const b of extra.buttons) {
-            components.push({ type: 'button', sub_type: 'url', index: String(b.index), parameters: [{ type: 'text', text: all[b.slot] || '-' }] });
+            const end = cleanLinkEnd(prep.template.buttons?.[b.index]?.url, all[b.slot] ?? '');
+            components.push({ type: 'button', sub_type: 'url', index: String(b.index), parameters: [{ type: 'text', text: end || '-' }] });
           }
           // Fluxo: cada resposta rápida leva o dado que volta no clique (para continuar a conversa certa).
           for (const b of extras.buttonPayloads ?? []) {

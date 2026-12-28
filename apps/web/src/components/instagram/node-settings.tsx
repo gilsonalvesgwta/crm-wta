@@ -8,7 +8,7 @@ import {
   COMMENT_TRIGGERS, DEFAULT_SCHEDULING, KEYWORD_TRIGGERS, TRIGGER_TITLE, type FlowScheduling, VARIABLES, WA_VARIABLES, bytes, mediaKind, newId, nodeTitle,
   type FlowButton, type FlowChannel, type FlowIssue, type FlowNode, type FlowOp, type FlowRule, type IgPost, type MediaItem, type NodeData, type NodeType,
 } from '@/lib/instagram';
-import { defaultParams, fillHeader, fillTemplate, slotLabel, templateSlots, type WaTemplate } from '@/lib/messages';
+import { defaultParams, fillHeader, fillTemplate, slotHint, slotLabel, templateSlots, type WaTemplate } from '@/lib/messages';
 import { useDirectory, useFields, usePipelines, useTags } from '@/components/crm/data';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -517,6 +517,7 @@ function TemplateSettings({ d, accountId, upd }: { d: NodeData['template']; acco
               <h3 className="text-sm font-semibold">Variáveis do modelo</h3>
               {d.params.map((v, i) => (
                 <TextVars key={i} label={`${slotLabel(chosen, i)}${chosen.examples[i] ? ` · ex.: ${chosen.examples[i]}` : ''}`} value={v} max={1000} rows={1}
+                  hint={slotHint(chosen, i, v)}
                   onChange={(x) => upd({ params: d.params.map((p, k) => (k === i ? x : p)) }, `p${i}`)} />
               ))}
             </section>
