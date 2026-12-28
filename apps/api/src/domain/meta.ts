@@ -310,6 +310,19 @@ export function urlHasVar(url: string | null | undefined): boolean {
   return !!url && /\{\{\s*1\s*\}\}\s*$/.test(url);
 }
 
+/**
+ * Final do link do botão: aceita o link completo colado e tira a barra repetida
+ * (o modelo https://site.com/{{1}} com "/abc" não vira https://site.com//abc).
+ */
+export function cleanLinkEnd(url: string | null | undefined, value: string): string {
+  const base = (url ?? '').replace(/\{\{\s*1\s*\}\}\s*$/, '');
+  let v = value.trim();
+  const host = base.replace(/\/+$/, '');
+  if (host && v.toLowerCase().startsWith(host.toLowerCase())) v = v.slice(host.length);
+  if (base.endsWith('/')) v = v.replace(/^\/+/, '');
+  return v;
+}
+
 type TplShape = { body: string; header?: string | null; buttons?: { type: string; url?: string | null }[] | null };
 
 /**

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { templateBody, templateExtraSlots, templateRequest, templateSlots } from '../src/domain/meta.js';
+import { cleanLinkEnd, templateBody, templateExtraSlots, templateRequest, templateSlots } from '../src/domain/meta.js';
 
 const base = { accountId: '00000000-0000-4000-8000-000000000001', name: 'upgrade_02', category: 'MARKETING', body: 'Oferta para você', examples: [] };
 
@@ -29,4 +29,12 @@ test('ordem dos valores: texto, título, links variáveis', () => {
   const t = { body: 'Oi {{1}}, veja {{2}}', header: 'Olá, {{1}}!', buttons: [{ type: 'QUICK_REPLY' }, { type: 'URL', url: 'https://a.com/{{1}}' }, { type: 'URL', url: 'https://b.com' }] };
   assert.equal(templateSlots(t), 4);
   assert.deepEqual(templateExtraSlots(t), { header: 2, buttons: [{ index: 1, slot: 3 }] });
+});
+
+test('final do link: com ou sem barra, ou o link inteiro colado, vira o mesmo', () => {
+  const url = 'https://payfast.greenn.com.br/{{1}}';
+  for (const v of ['215904/offer/rSt42U', '/215904/offer/rSt42U', ' https://payfast.greenn.com.br/215904/offer/rSt42U ']) {
+    assert.equal(cleanLinkEnd(url, v), '215904/offer/rSt42U', v);
+  }
+  assert.equal(cleanLinkEnd('https://site.com/oferta?c={{1}}', 'abc'), 'abc');
 });

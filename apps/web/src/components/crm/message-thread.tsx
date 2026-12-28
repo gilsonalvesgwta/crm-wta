@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { AlertCircle, AtSign, RefreshCw, CalendarClock, Check, CheckCheck, Clock, Download, FileText, Mail, MessageCircle, MessageSquareText, Paperclip, Play, Send, X } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { fileSize, fmtDateTime, phone } from '@/lib/crm';
-import { CHANNEL_NAME, KIND_LABEL, KIND_NAME, STATUS_LABEL, channelOfKind, defaultParams, fillHeader, fillTemplate, renderTemplate, slotLabel, templateSlots, type Channel, type Message, type QuickReply, type SendAccount, type WaTemplate } from '@/lib/messages';
+import { CHANNEL_NAME, KIND_LABEL, KIND_NAME, STATUS_LABEL, channelOfKind, cleanLinkEnd, defaultParams, fillHeader, fillTemplate, renderTemplate, slotHint, slotLabel, slotLink, templateSlots, type Channel, type Message, type QuickReply, type SendAccount, type WaTemplate } from '@/lib/messages';
 import { useSession } from '@/components/shell/session';
 import { ScheduleDialog } from './schedule-dialog';
 import { ReplySuggestions, suggestionsFor, type Suggestion } from './reply-suggestions';
@@ -571,7 +571,9 @@ export function MessageThread({ contactId, contactName, conversation, target, ca
                               <label key={i} className="flex flex-col gap-1 text-[12px] font-medium">{`Valor de ${slotLabel(tpl.t, i)}`}
                                 <input value={tpl.params[i] ?? ''} placeholder={tpl.t.examples[i] ?? ''}
                                   onChange={(e) => { const p = [...tpl.params]; p[i] = e.target.value; setTpl({ ...tpl, params: p }); }}
+                                  onBlur={() => { const l = slotLink(tpl.t, i); if (l) { const p = [...tpl.params]; p[i] = cleanLinkEnd(l.url, p[i] ?? ''); setTpl({ ...tpl, params: p }); } }}
                                   className="h-9 rounded-[6px] border border-line-strong bg-surface px-2.5 text-sm font-normal" />
+                                {slotHint(tpl.t, i, tpl.params[i] ?? '') ? <span className="font-normal text-muted">{slotHint(tpl.t, i, tpl.params[i] ?? '')}</span> : null}
                                 {/* Atalhos: preenche com os dados do contato (ex.: e-mail = login do produto). */}
                                 <span className="flex flex-wrap gap-1">
                                   {([['Nome', (contactName ?? '').split(/\s+/)[0] ?? ''], ['E-mail', target.emails[0] ?? ''], ['Telefone', target.phones[0] ?? '']] as const)
