@@ -68,6 +68,8 @@ export function cleanLinkEnd(url: string | null | undefined, value: string): str
   if (base.endsWith('/')) v = v.replace(/^\/+/, '');
   // Modelo que já tem o link inteiro antes do {{1}}: repetir o final duplicaria o link.
   if (v && !v.startsWith('?') && !v.startsWith('&') && base.replace(/\/+$/, '').endsWith(v.replace(/\/+$/, ''))) v = '?utm_source=whatsapp';
+  // Colou o próprio link do modelo: o final vira só o rastreio.
+  if (!v && value.trim()) v = '?utm_source=whatsapp';
   return v;
 }
 /** O link do modelo já está completo antes do {{1}} (não termina em /, = ou ?): o final serve só para rastreio. */
