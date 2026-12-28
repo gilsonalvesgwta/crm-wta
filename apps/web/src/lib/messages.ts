@@ -66,8 +66,12 @@ export function cleanLinkEnd(url: string | null | undefined, value: string): str
   const host = base.replace(/\/+$/, '');
   if (host && v.toLowerCase().startsWith(host.toLowerCase())) v = v.slice(host.length);
   if (base.endsWith('/')) v = v.replace(/^\/+/, '');
+  // Modelo que já tem o link inteiro antes do {{1}}: repetir o final duplicaria o link.
+  if (v && !v.startsWith('?') && !v.startsWith('&') && base.replace(/\/+$/, '').endsWith(v.replace(/\/+$/, ''))) v = '?utm_source=whatsapp';
   return v;
 }
+/** O link do modelo já está completo antes do {{1}} (não termina em /, = ou ?): o final serve só para rastreio. */
+export const linkIsComplete = (base: string) => !!base && !/[/=?&#-]$/.test(base);
 /** O botão de link da posição i (ou null, se a posição é do texto ou do título). */
 export function slotLink(t: TplLike, i: number): { base: string; url: string } | null {
   const n = templateVariables(t.body) + (headerHasVar(t.header) ? 1 : 0);
@@ -79,6 +83,9 @@ export function slotHint(t: TplLike, i: number, value: string): string | undefin
   const l = slotLink(t, i);
   if (!l) return undefined;
   const end = cleanLinkEnd(l.url, value);
+  if (linkIsComplete(l.base)) {
+    return `Este modelo já tem o link completo (${l.base}). Aqui vai só um complemento de rastreio, ex.: ?utm_source=whatsapp. Link final: ${l.base}${end || '…'}`;
+  }
   return `O link começa com ${l.base} — escreva só o que vem depois (ou cole o link inteiro). Link final: ${l.base}${end || '…'}`;
 }
 export const fillHeader = (t: TplLike, params: string[]) =>
