@@ -38,3 +38,10 @@ test('final do link: com ou sem barra, ou o link inteiro colado, vira o mesmo', 
   }
   assert.equal(cleanLinkEnd('https://site.com/oferta?c={{1}}', 'abc'), 'abc');
 });
+
+test('modelo com o link inteiro antes do {{1}}: repetir o final não duplica o link', () => {
+  const url = 'https://payfast.greenn.com.br/215904/offer/rSt42U{{1}}';
+  assert.equal(cleanLinkEnd(url, '215904/offer/rSt42U'), '?utm_source=whatsapp');
+  assert.equal(cleanLinkEnd(url, 'https://payfast.greenn.com.br/215904/offer/rSt42U'), '?utm_source=whatsapp');
+  assert.equal(cleanLinkEnd(url, '?utm_source=whatsapp&utm_campaign=combo'), '?utm_source=whatsapp&utm_campaign=combo');
+});
