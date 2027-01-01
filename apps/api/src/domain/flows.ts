@@ -81,7 +81,10 @@ const op = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('set_name'), value: text(200).default('{{resposta}}') }),
   z.object({ kind: z.literal('create_lead'), title: text(200).default('') }),
   z.object({ kind: z.literal('create_deal'), pipelineId: z.string().default(''), title: text(200).default('') }),
-  z.object({ kind: z.literal('notify'), membershipId: z.string().nullable().default(null), text: text(300).default('') }),
+  // Aviso: no sininho do CRM e no WhatsApp de avisos da pessoa (Equipe › telefone para avisos).
+  // phone: número de quem não é usuário do CRM (só WhatsApp). membershipId vazio = responsável pelo contato.
+  z.object({ kind: z.literal('notify'), membershipId: z.string().nullable().default(null), text: text(300).default(''),
+    whatsapp: z.boolean().default(true), phone: z.string().trim().max(30).nullable().default(null) }),
   z.object({ kind: z.literal('assign'), membershipId: z.string().default('') }),
   // Passa o negócio aberto mais recente do contato para outra etapa (ou cria, se não houver).
   z.object({ kind: z.literal('move_deal'), pipelineId: z.string().default(''), stageId: z.string().default(''), title: text(200).default('') }),
@@ -89,6 +92,14 @@ const op = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('opt_out') }),
 ]);
 export type FlowOp = z.infer<typeof op>;
+
+/** Número do aviso em formato internacional (+55…), ou null se não parecer um telefone. */
+export function noticePhone(raw: string | null): string | null {
+  const d = (raw ?? '').replace(/\D/g, '');
+  if (d.length < 10 || d.length > 15) return null;
+  // Só DDD + número (10 ou 11 dígitos): Brasil.
+  return `+${d.length <= 11 ? `55${d}` : d}`;
+}
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const schedulingSchema = z.object({
@@ -352,7 +363,7 @@ export function flowIssues(g: FlowGraph, opts: { qr?: boolean } = {}): FlowIssue
         break;
       case 'action':
         if (!n.data.ops.length) add(n.id, 'warning', 'Adicione pelo menos uma ação.');
-        if (n.data.ops.some((o) => ('tagId' in o && !o.tagId) || (o.kind === 'set_field' && !o.key) || (o.kind === 'set_name' && !o.value.trim()) || (o.kind === 'create_deal' && !o.pipelineId) || (o.kind === 'assign' && !o.membershipId) || (o.kind === 'move_deal' && (!o.pipelineId || !o.stageId)))) {
+        if (n.data.ops.some((o) => ('tagId' in o && !o.tagId) || (o.kind === 'set_field' && !o.key) || (o.kind === 'set_name' && !o.value.trim()) || (o.kind === 'create_deal' && !o.pipelineId) || (o.kind === 'assign' && !o.membershipId) || (o.kind === 'notify' && o.phone !== null && !noticePhone(o.phone)) || (o.kind === 'move_deal' && (!o.pipelineId || !o.stageId)))) {
           add(n.id, 'warning', 'Complete as ações.');
         }
         break;
@@ -628,7 +639,7 @@ function qrStarter(trigger: FlowNode): FlowGraph {
         id: 'n2', type: 'text', position: { x: 820, y: -120 },
         data: { text: 'Que bom! 🎉 Vou te passar os detalhes. Qual é o melhor horário para falarmos?', buttons: [btn('c1', 'Manhã', []), btn('c2', 'Tarde', []), btn('c3', 'Noite', [])], retryText: 'Responda com o número do horário:', timeoutHours: null, ai: true },
       },
-      { id: 'n3', type: 'action', position: { x: 1260, y: -120 }, data: { ops: [{ kind: 'notify', membershipId: null, text: '{{nome}} quer saber da promoção de Black Friday.' }] } },
+      { id: 'n3', type: 'action', position: { x: 1260, y: -120 }, data: { ops: [{ kind: 'notify', membershipId: null, text: '{{nome}} quer saber da promoção de Black Friday.', whatsapp: true, phone: null }] } },
       { id: 'n4', type: 'text', position: { x: 1640, y: -120 }, data: { text: 'Perfeito! Alguém da equipe vai te chamar em instantes. 🙌', buttons: [], retryText: '', timeoutHours: null, ai: true } },
       { id: 'n5', type: 'text', position: { x: 820, y: 160 }, data: { text: 'Tudo bem! Se mudar de ideia, é só responder *QUERO* aqui. 😉', buttons: [], retryText: '', timeoutHours: null, ai: true } },
       { id: 'n6', type: 'action', position: { x: 1260, y: 340 }, data: { ops: [{ kind: 'opt_out' }] } },

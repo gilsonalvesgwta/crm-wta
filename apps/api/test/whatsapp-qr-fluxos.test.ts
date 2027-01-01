@@ -488,4 +488,41 @@ describe('Fluxo com espera em segundos e "digitando…"', () => {
     assert.ok(Math.abs(Number(c.created) - ontem) <= 1, `contato criado na data da mensagem (${c.created} x ${ontem})`);
     assert.ok(Math.abs(Number(c.touch) - ontem) <= 1, 'origem na data da mensagem');
   });
+  test('avisar a equipe: sininho do CRM e WhatsApp de avisos do usuário; número de fora da equipe só no WhatsApp', async () => {
+    const me = (await f.admin.query<{ id: string }>(
+      `select m.id from memberships m join users u on u.id = m.user_id where u.email = 'admin@a.test' and m.tenant_id = $1`, [f.tenantA])).rows[0]!.id;
+    await f.admin.query(`update memberships set notify_phone = '+5511977776666' where id = $1`, [me]);
+    const c = await admin.post('/api/v1/whatsapp/flows', { accountId: account, name: 'Aviso da equipe', triggerType: 'wa_keyword' });
+    assert.equal(c.status, 201, JSON.stringify(c.body));
+    const draft = {
+      nodes: [
+        { id: 'trigger', type: 'trigger', position: { x: 0, y: 0 }, data: { type: 'wa_keyword', posts: 'any', postIds: [], match: 'contains', keywords: ['#avisar'], frequency: 'every' } },
+        { id: 'a1', type: 'action', position: { x: 300, y: 0 }, data: { ops: [
+          { kind: 'notify', membershipId: me, text: '{{nome_completo}} quer visitar.', whatsapp: true },
+          { kind: 'notify', membershipId: null, text: 'Novo lead: {{nome_completo}}', phone: '(19) 98888-7777' },
+        ] } },
+      ],
+      edges: [{ id: 'e1', source: 'trigger', sourceHandle: 'next', target: 'a1' }],
+    };
+    const s = await admin.patch(`/api/v1/whatsapp/flows/${c.body.id}`, { draft });
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+    assert.deepEqual(s.body.issues.filter((x: { level: string }) => x.level === 'error'), [], JSON.stringify(s.body.issues));
+    const bad = await admin.patch(`/api/v1/whatsapp/flows/${c.body.id}`, { draft: { ...draft, nodes: [draft.nodes[0], { ...draft.nodes[1], data: { ops: [{ kind: 'notify', membershipId: null, text: 'x', phone: '123' }] } }] } });
+    assert.ok(bad.body.issues.some((x: { message: string }) => /Complete as ações/.test(x.message)), 'número inválido avisa');
+    assert.equal((await admin.patch(`/api/v1/whatsapp/flows/${c.body.id}`, { draft })).status, 200);
+    assert.equal((await admin.post(`/api/v1/whatsapp/flows/${c.body.id}/publish`)).status, 200);
+
+    await inbound('5521955554444', 'Quero #avisar', false, 'Beatriz Lima');
+    const mine = texts('5511977776666');
+    assert.equal(mine.length, 1, JSON.stringify(evo.sent.slice(-3)));
+    assert.match(mine[0]!, /Beatriz Lima quer visitar\./);
+    assert.match(mine[0]!, /Aviso da equipe/);
+    assert.match(mine[0]!, /\/contatos\//);
+    const other = texts('5519988887777');
+    assert.equal(other.length, 1, 'número de fora da equipe (DDD sem +55) recebe');
+    assert.match(other[0]!, /Novo lead: Beatriz Lima/);
+    const bell = await f.admin.query(`select 1 from notifications where membership_id = $1 and kind = 'whatsapp.flow' and body like 'Beatriz Lima%'`, [me]);
+    assert.equal(bell.rowCount, 1, 'também no sininho do CRM');
+    await f.admin.query(`update memberships set notify_phone = null where id = $1`, [me]);
+  });
 });

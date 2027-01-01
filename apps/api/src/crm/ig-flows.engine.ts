@@ -1,8 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { CONFIG, type Config } from '../config.js';
 import { enrichContact } from './contact-enrich.js';
 import {
   checkAnswer, COMMENT_TRIGGERS, graphSchema, keywordScore, nextNode, normalize, parsePayload, payloadFor, pickOption, pickWeighted, postbackButtons, qrMessage, renderText,
-  TEMPLATE_BUTTON_RE, triggerOf, waitSeconds, type FlowButton, type FlowScheduling, type FlowGraph, type FlowNode, type FlowOp, type FlowRule, type TriggerType,
+  noticePhone, TEMPLATE_BUTTON_RE, triggerOf, waitSeconds, type FlowButton, type FlowScheduling, type FlowGraph, type FlowNode, type FlowOp, type FlowRule, type TriggerType,
 } from '../domain/flows.js';
 import { readInstagramActivity, readInstagramWebhook } from '../domain/meta.js';
 import { phoneVariants, toEvolutionNumber } from '../domain/whatsapp.js';
@@ -83,6 +84,7 @@ export class IgFlowEngine {
     @Inject(CompanyAiService) private readonly companyAi: CompanyAiService,
     @Inject(ActivitiesService) private readonly activities: ActivitiesService,
     @Inject(FormsCalendlyService) private readonly calendly: FormsCalendlyService,
+    @Inject(CONFIG) private readonly cfg: Config,
   ) {}
 
   // ---- Avisos -------------------------------------------------------------------------
@@ -1203,7 +1205,32 @@ export class IgFlowEngine {
   /** Ações no CRM. */
   private async perform(tenantId: string, run: RunRow, op: FlowOp, _g: FlowGraph): Promise<string> {
     if (!run.contact_id) throw new StepError('Sem contato para a ação.');
-    const contactId = run.contact_id;
+    const notices: { phone: string; who: string; text: string }[] = [];
+    const done = await this.performIn(tenantId, run, op, notices);
+    // O WhatsApp sai depois de gravar no banco (sem prender a transação na rede).
+    for (const n of notices) {
+      const account = await this.noticeAccount(tenantId, run);
+      if (!account) return `${done} — WhatsApp não saiu: a empresa não tem número de WhatsApp conectado`;
+      try {
+        await this.messages.sendNotice(tenantId, account, n.phone, { text: n.text, files: [] });
+      } catch (err) {
+        this.log.warn(`aviso do fluxo por WhatsApp: ${String(err)}`);
+        return `${done} — WhatsApp para ${n.who} não saiu: ${String((err as Error).message ?? err).slice(0, 160)}`;
+      }
+    }
+    return done;
+  }
+
+  /** Número que manda os avisos: o do próprio fluxo de WhatsApp; no Instagram, o primeiro WhatsApp conectado (QR code antes). */
+  private async noticeAccount(tenantId: string, run: RunRow): Promise<string | null> {
+    if (run.channel === 'whatsapp') return run.channel_account_id;
+    return (await this.db.app({ tenantId, userId: null }, (q) => q.query<{ id: string }>(
+      `select id from channel_accounts where kind in ('whatsapp_evolution', 'whatsapp_cloud') and status = 'active'
+        order by (kind = 'whatsapp_evolution') desc, created_at limit 1`))).rows[0]?.id ?? null;
+  }
+
+  private async performIn(tenantId: string, run: RunRow, op: FlowOp, notices: { phone: string; who: string; text: string }[]): Promise<string> {
+    const contactId = run.contact_id!;
     return this.db.app({ tenantId, userId: null }, async (q) => {
       const flow = (await q.query<{ name: string; created_by: string | null }>('select name, created_by from ig_flows where id = $1', [run.flow_id])).rows[0]!;
       const wa = run.channel === 'whatsapp';
@@ -1254,13 +1281,31 @@ export class IgFlowEngine {
           return `negócio "${title}"`;
         }
         case 'notify': {
-          const to = op.membershipId || flow.created_by;
-          if (!to) throw new StepError('Ninguém para avisar.');
           const text = await this.render(tenantId, run, op.text || (wa ? '{{nome_completo}} passou pelo fluxo' : 'Uma pessoa passou pelo fluxo {{usuario}}'));
+          const link = `${this.cfg.APP_URL}/contatos/${contactId}`;
+          const message = `🔔 ${text}\n\nFluxo: ${flow.name}${wa ? `\nWhatsApp: +${run.ig_user_id}` : ''}\nAbrir no CRM: ${link}`.slice(0, 1500);
+          if (op.phone !== null) {
+            // Número de fora da equipe: só pelo WhatsApp.
+            const phone = noticePhone(op.phone);
+            if (!phone) throw new StepError('O número do aviso não parece um telefone.');
+            notices.push({ phone, who: phone, text: message });
+            return `aviso por WhatsApp para ${phone}`;
+          }
+          // "Responsável pelo contato": o dono do contato; sem dono, quem criou o fluxo.
+          const owner = op.membershipId ? null : (await q.query<{ id: string }>(
+            `select m.id from contacts c join memberships m on m.id = c.owner_membership_id and m.status = 'active' where c.id = $1`, [contactId])).rows[0]?.id;
+          const to = op.membershipId || owner || flow.created_by;
+          if (!to) throw new StepError('Ninguém para avisar.');
+          const m = (await q.query<{ phone: string | null; name: string | null }>(
+            'select m.notify_phone as phone, u.name from memberships m left join users u on u.id = m.user_id where m.id = $1', [to])).rows[0];
           await q.query(
             `insert into notifications (tenant_id, membership_id, kind, title, body, link) values (app.tenant_id(), $1, ${wa ? `'whatsapp.flow'` : `'instagram.flow'`}, $2, $3, $4)`,
             [to, `Fluxo "${flow.name}"`.slice(0, 200), text.slice(0, 1000), `/contatos/${contactId}`]);
-          return 'aviso para a equipe';
+          if (op.whatsapp && m?.phone) {
+            notices.push({ phone: m.phone, who: m.name ?? m.phone, text: message });
+            return `aviso para ${m.name ?? 'a equipe'} (CRM e WhatsApp)`;
+          }
+          return `aviso para ${m?.name ?? 'a equipe'} no CRM${op.whatsapp ? ' (sem WhatsApp para avisos em Configurações › Usuários)' : ''}`;
         }
         case 'move_deal': {
           const stage = (await q.query<{ id: string; name: string; kind: string }>(
