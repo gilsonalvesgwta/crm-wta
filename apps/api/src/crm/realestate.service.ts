@@ -81,8 +81,8 @@ export class RealEstateService {
          select c.id as contact_id,
                 coalesce((select w.source_id from whatsapp_ad_clicks w where w.contact_id = c.id and w.source_id is not null order by w.clicked_at limit 1),
                          (select coalesce(nullif(t.click_ids->>'ad_id', ''), (select n.ad_id from names n where n.ad_name = t.content))
-                            from attribution_touches t where t.contact_id = c.id order by t.occurred_at, t.id limit 1)) as ad_id,
-                (select t.source from attribution_touches t where t.contact_id = c.id order by t.occurred_at, t.id limit 1) as source
+                            from attribution_touches t where t.contact_id = c.id order by (t.recorded_via = 'channel'), t.occurred_at, t.id limit 1)) as ad_id,
+                (select t.source from attribution_touches t where t.contact_id = c.id order by (t.recorded_via = 'channel'), t.occurred_at, t.id limit 1) as source
            from contacts c where c.deleted_at is null and c.created_at >= ${t0} and c.created_at < ${t1} and ${isLeadContact('c')}`, lim)).rows;
 
       // Etapas alcançadas no período (pela história do funil) e fechamentos.
@@ -132,7 +132,7 @@ export class RealEstateService {
            select c.id as contact_id,
                   coalesce((select w.source_id from whatsapp_ad_clicks w where w.contact_id = c.id and w.source_id is not null order by w.clicked_at limit 1),
                            (select coalesce(nullif(t.click_ids->>'ad_id', ''), (select n.ad_id from names n where n.ad_name = t.content))
-                              from attribution_touches t where t.contact_id = c.id order by t.occurred_at, t.id limit 1)) as ad_id
+                              from attribution_touches t where t.contact_id = c.id order by (t.recorded_via = 'channel'), t.occurred_at, t.id limit 1)) as ad_id
              from contacts c where c.id = any($1::uuid[])`, [extra])).rows;
         for (const m of more) if (m.ad_id) adOf.set(m.contact_id, m.ad_id);
       }

@@ -472,4 +472,20 @@ describe('Fluxo com espera em segundos e "digitando…"', () => {
       `select t.source, t.content from attribution_touches t join contact_phones p on p.contact_id = t.contact_id where p.e164 = '+5521977778888' and t.recorded_via = 'api'`);
     assert.deepEqual(touch.rows[0], { source: 'facebook', content: 'Matrículas 2027|120000000555' });
   });
+
+  test('mensagem que chega atrasada: o contato fica com a data da mensagem, não a da chegada', async () => {
+    const ontem = Math.floor(Date.now() / 1000) - 86_400;
+    const r = await hook({
+      event: 'messages.upsert', instance, destination: 'x', date_time: new Date().toISOString(), server_url: 'x', apikey: 'x',
+      data: { key: { remoteJid: '5521966665555@s.whatsapp.net', fromMe: false, id: `IN-ATRASO-${++n}` }, pushName: 'Marcela',
+        message: { conversation: 'Olá! Gostaria de agendar uma visita.' }, messageType: 'conversation', messageTimestamp: ontem },
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const c = (await f.admin.query<{ created: string; touch: string }>(
+      `select extract(epoch from c.created_at)::bigint::text as created,
+              (select extract(epoch from min(t.occurred_at))::bigint::text from attribution_touches t where t.contact_id = c.id) as touch
+         from contacts c join contact_phones p on p.contact_id = c.id where p.e164 = '+5521966665555'`)).rows[0]!;
+    assert.ok(Math.abs(Number(c.created) - ontem) <= 1, `contato criado na data da mensagem (${c.created} x ${ontem})`);
+    assert.ok(Math.abs(Number(c.touch) - ontem) <= 1, 'origem na data da mensagem');
+  });
 });

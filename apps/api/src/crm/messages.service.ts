@@ -633,11 +633,13 @@ export class MessagesService {
       // Nome do perfil do WhatsApp (só o da pessoa, não o nosso), limpo e dividido em nome e sobrenome.
       const profile = !ev.fromMe && ev.pushName && usableName(ev.pushName) ? splitName(cleanName(ev.pushName) || ev.pushName.trim()) : null;
       if (!contactId) {
-        contactId = (await q.query<{ id: string }>('insert into contacts (tenant_id, first_name, last_name) values (app.tenant_id(), $1, $2) returning id',
-          [profile?.first ?? ev.e164.slice(0, 100), profile?.last ?? null])).rows[0]!.id;
+        // A data do contato é a da primeira mensagem (que pode chegar atrasada, quando o celular volta a conectar).
+        const since = ev.at && ev.at.getTime() < Date.now() ? ev.at : new Date();
+        contactId = (await q.query<{ id: string }>('insert into contacts (tenant_id, first_name, last_name, created_at) values (app.tenant_id(), $1, $2, $3) returning id',
+          [profile?.first ?? ev.e164.slice(0, 100), profile?.last ?? null, since])).rows[0]!.id;
         await q.query("insert into contact_phones (tenant_id, contact_id, e164, label, is_primary) values (app.tenant_id(), $1, $2, 'whatsapp', true)", [contactId, ev.e164]);
         await q.query(
-          `insert into attribution_touches (tenant_id, contact_id, recorded_via, source, medium) values (app.tenant_id(), $1, 'channel', 'whatsapp', 'chat')`, [contactId]);
+          `insert into attribution_touches (tenant_id, contact_id, occurred_at, recorded_via, source, medium) values (app.tenant_id(), $1, $2, 'channel', 'whatsapp', 'chat')`, [contactId, since]);
         await q.query(
           `insert into timeline_entries (tenant_id, kind, contact_id, data) values (app.tenant_id(), 'contact.created', $1, $2)`,
           // Contato que veio do histórico do celular: não dispara as automações de "contato criado".

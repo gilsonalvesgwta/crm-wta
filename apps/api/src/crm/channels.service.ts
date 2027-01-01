@@ -319,8 +319,9 @@ export class ChannelsService {
             const r = ev.referral;
             const content = [r.headline, r.sourceId].filter(Boolean).join('|').slice(0, 200) || null;
             await this.db.app({ tenantId: acc.tenant_id, userId: null }, (q) => q.query(
-              `insert into attribution_touches (tenant_id, contact_id, recorded_via, source, medium, content, click_ids, landing_page)
-               select app.tenant_id(), m.contact_id, 'api', 'facebook', 'paid', $3, $4::jsonb, $5 from messages m
+              // Na hora da mensagem (um instante antes), para o anúncio ser a primeira origem do contato.
+              `insert into attribution_touches (tenant_id, contact_id, occurred_at, recorded_via, source, medium, content, click_ids, landing_page)
+               select app.tenant_id(), m.contact_id, least(m.created_at, now()) - interval '1 second', 'api', 'facebook', 'paid', $3, $4::jsonb, $5 from messages m
                 where m.channel_account_id = $1 and m.external_id = $2 and m.contact_id is not null`,
               [acc.account_id, ev.id, content, JSON.stringify(r.sourceId ? { ad_id: r.sourceId } : {}), r.sourceUrl?.slice(0, 2000) ?? null]))
               .catch((err: unknown) => this.log.error(`origem do anúncio (QR code) não guardada: ${String(err)}`));
