@@ -95,3 +95,12 @@ describe('proteção de rede do SMTP da empresa', () => {
     assert.match(textToHtml('a\nb'), /a<br>b/);
   });
 });
+
+test('número por QR code: mensagem de anúncio traz os dados do anúncio (externalAdReply ou conversionSource)', () => {
+  const ev = (message: Record<string, unknown>, extra: Record<string, unknown> = {}) => readEvolutionEvent({ event: 'messages.upsert', instance: 'x',
+    data: { key: { remoteJid: '5521977778888@s.whatsapp.net', fromMe: false, id: 'A1' }, message, messageType: Object.keys(message)[0], messageTimestamp: 1767225600, ...extra } }).events[0] as { referral?: unknown };
+  assert.deepEqual(ev({ extendedTextMessage: { text: 'Oi', contextInfo: { externalAdReply: { title: 'Matrículas', sourceType: 'ad', sourceId: '123', sourceUrl: 'https://fb.me/a', ctwaClid: 'AR1' } } } }).referral,
+    { sourceId: '123', headline: 'Matrículas', sourceUrl: 'https://fb.me/a', ctwaClid: 'AR1' });
+  assert.deepEqual(ev({ conversation: 'Oi' }, { contextInfo: { conversionSource: 'FB_Ads' } }).referral, { sourceId: null, headline: null, sourceUrl: null, ctwaClid: null });
+  assert.equal(ev({ conversation: 'Oi' }).referral, null, 'conversa comum não é anúncio');
+});

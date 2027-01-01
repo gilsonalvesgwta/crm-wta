@@ -22,6 +22,8 @@ export type EvoMessage = {
   text: string | null;
   at: Date;
   media: { base64: string; mimetype: string | null; fileName: string | null } | null;
+  /** Veio de um anúncio de clique para o WhatsApp (o WhatsApp manda junto os dados do anúncio). */
+  referral?: { sourceId: string | null; headline: string | null; sourceUrl: string | null; ctwaClid: string | null } | null;
 };
 export type EvoStatus = { type: 'status'; id: string; status: 'sent' | 'delivered' | 'read' | 'failed' };
 export type EvoConnection = { type: 'connection'; state: 'open' | 'close' | 'connecting'; e164: string | null };
@@ -139,6 +141,26 @@ export function readEvolutionMessage(d: Record<string, unknown>): EvoMessage | E
   return readMessage(d);
 }
 
+/**
+ * Anúncio de clique para o WhatsApp no número por QR code: o WhatsApp põe os dados do anúncio
+ * no contextInfo da mensagem (externalAdReply) ou marca a origem (conversionSource "FB_Ads").
+ */
+export function adReferral(d: Record<string, unknown>, inner: Record<string, unknown>, message: Record<string, unknown>): EvoMessage['referral'] {
+  const infos = [obj(inner.contextInfo), obj(d.contextInfo), obj(message.messageContextInfo), obj(obj(message.extendedTextMessage)?.contextInfo)]
+    .filter((x): x is Record<string, unknown> => !!x);
+  for (const ci of infos) {
+    const ad = obj(ci.externalAdReply);
+    const fromAd = /ad/i.test(str(ad?.sourceType) ?? '') || !!str(ad?.ctwaClid) || ad?.showAdAttribution === true
+      || /fb_ads|ctwa|ads?$/i.test(str(ci.conversionSource) ?? '') || /ctwa/i.test(str(ci.entryPointConversionSource) ?? '');
+    if (!fromAd) continue;
+    return {
+      sourceId: str(ad?.sourceId), headline: str(ad?.title) ?? str(ad?.body),
+      sourceUrl: str(ad?.sourceUrl), ctwaClid: str(ad?.ctwaClid),
+    };
+  }
+  return null;
+}
+
 function readMessage(d: Record<string, unknown>): EvoMessage | EvoIgnored {
   const key = obj(d.key);
   const id = str(key?.id);
@@ -184,6 +206,7 @@ function readMessage(d: Record<string, unknown>): EvoMessage | EvoIgnored {
     at: Number.isFinite(ts) && ts > 1_000_000_000 ? new Date(ts * 1000) : new Date(),
     media,
     msgType: msgType || null,
+    referral: adReferral(d, inner, u.message),
   };
 }
 

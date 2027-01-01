@@ -114,7 +114,7 @@ function NewFlowDialog({ open, accounts, onClose }: { open: boolean; accounts: W
           {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}{a.address ? ` (${a.address})` : ''} · {a.mode === 'qr' ? 'QR code' : 'oficial'}{a.status !== 'connected' ? ' · desconectado' : ''}</option>)}
         </Select>
         {type === 'wa_ad' && accounts.find((a) => a.id === accountId)?.mode === 'qr'
-          ? <Alert tone="warning">Este gatilho só funciona no WhatsApp oficial: o número por QR code não recebe o aviso de que a pessoa veio do anúncio.</Alert> : null}
+          ? <Alert tone="info">No número por QR code, o WhatsApp quase sempre manda junto o aviso de que a pessoa veio do anúncio. Para garantir, crie também um fluxo pela palavra da mensagem pronta do anúncio (ex.: “agendar uma visita”).</Alert> : null}
         {chosen ? (
           <Alert tone="info">
             {qr

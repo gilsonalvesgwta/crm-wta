@@ -87,7 +87,7 @@ export const TRIGGERS: { type: TriggerType; title: string; desc: string }[] = [
 export const WA_TRIGGERS: { type: TriggerType; title: string; desc: string }[] = [
   { type: 'wa_broadcast', title: 'Quando você envia uma campanha', desc: 'A campanha manda a primeira mensagem para a sua base; a resposta de cada pessoa continua a conversa.' },
   { type: 'wa_keyword', title: 'Palavra na mensagem', desc: 'Alguém manda uma palavra-chave para o seu WhatsApp.' },
-  { type: 'wa_ad', title: 'Quando a pessoa chega por um anúncio', desc: 'Alguém clica no seu anúncio de WhatsApp (Facebook ou Instagram) e manda a primeira mensagem. Só no WhatsApp oficial; a conversa não tem custo de mensagens.' },
+  { type: 'wa_ad', title: 'Quando a pessoa chega por um anúncio', desc: 'Alguém clica no seu anúncio de WhatsApp (Facebook ou Instagram) e manda a primeira mensagem. Funciona no WhatsApp oficial e no número por QR code.' },
 ];
 export const TRIGGER_TITLE = Object.fromEntries([...TRIGGERS, ...WA_TRIGGERS].map((t) => [t.type, t.title])) as Record<TriggerType, string>;
 export const COMMENT_TRIGGERS: TriggerType[] = ['comment', 'live_comment'];

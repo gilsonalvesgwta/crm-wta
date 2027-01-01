@@ -263,7 +263,7 @@ export function flowIssues(g: FlowGraph, opts: { qr?: boolean } = {}): FlowIssue
   }
   if (t.type === 'comment' && t.posts === 'chosen' && !t.postIds.length) add(trig.id, 'error', 'Escolha ao menos uma publicação, ou "qualquer post ou reels".');
   if (t.type === 'wa_ad' && t.posts === 'chosen' && !t.postIds.length) add(trig.id, 'error', 'Informe o ID de ao menos um anúncio, ou escolha "qualquer anúncio".');
-  if (t.type === 'wa_ad' && qr) add(trig.id, 'error', 'Só no WhatsApp oficial: o número conectado por QR code não recebe o aviso de que a pessoa veio do anúncio.');
+  if (t.type === 'wa_ad' && qr) add(trig.id, 'warning', 'No QR code, o WhatsApp quase sempre avisa que a pessoa veio do anúncio. Para garantir, crie também um fluxo pela palavra da mensagem pronta do anúncio.');
   if (!g.edges.some((e) => e.source === trig.id)) add(trig.id, 'warning', 'Ligue o gatilho ao primeiro passo.');
   if (t.type === 'wa_broadcast' && !qr) {
     const first = nextNode(g, trig.id, 'next');
