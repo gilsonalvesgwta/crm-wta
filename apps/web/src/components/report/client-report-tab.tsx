@@ -12,7 +12,7 @@ import { Alert } from '@/components/ui/alert';
 import { LoadError, Loading } from '@/components/ui/states';
 import { ClientReportView, ReportPeriods, type ClientReport, type ReportBlock, type ReportFunnel } from './client-report-view';
 
-type Settings = { title: string; blocks: Record<ReportBlock, boolean>; funnels: ReportFunnel[]; taxPercent: number; feePercent: number; shared: boolean; sharedAt: string | null; token: string | null };
+type Settings = { title: string; blocks: Record<ReportBlock, boolean>; funnels: ReportFunnel[]; taxPercent: number; feePercent: number; feeFixedCents?: number; feeFixedPer?: 'payment' | 'sale'; shared: boolean; sharedAt: string | null; token: string | null };
 const FUNNEL_LABELS: [ReportFunnel, string, string][] = [
   ['leads', 'Cadastro (lead) na página', 'Campanhas que levam para a página com formulário: impressões › cliques › visualizações › cadastros. Custo por cadastro.'],
   ['whatsapp', 'Conversa no WhatsApp', 'Campanhas de mensagem: impressões › cliques › conversas iniciadas › leads no CRM. Custo por conversa.'],
@@ -73,6 +73,8 @@ function SettingsPanel({ s, link, onSaved }: { s: Settings; link: string | null;
   const [title, setTitle] = useState(s.title);
   const [tax, setTax] = useState(String(s.taxPercent).replace('.', ','));
   const [fee, setFee] = useState(String(s.feePercent).replace('.', ','));
+  const [fixed, setFixed] = useState(((s.feeFixedCents ?? 0) / 100).toFixed(2).replace('.', ','));
+  const [per, setPer] = useState<'payment' | 'sale'>(s.feeFixedPer ?? 'payment');
   const [blocks, setBlocks] = useState(s.blocks);
   const [funnels, setFunnels] = useState<ReportFunnel[]>(s.funnels);
   const [busy, setBusy] = useState<string | null>(null);
@@ -85,9 +87,10 @@ function SettingsPanel({ s, link, onSaved }: { s: Settings; link: string | null;
     try { await fn(); setMsg(done); onSaved(); } catch (e) { setErr(e instanceof ApiError ? e : new ApiError(0, 'x', 'Não deu certo. Tente de novo.')); } finally { setBusy(null); }
   }
   const save = () => {
-    const t = num(tax), f = num(fee);
+    const t = num(tax), f = num(fee), fx = num(fixed || '0');
     if (!Number.isFinite(t) || !Number.isFinite(f)) { setErr(new ApiError(400, 'x', 'Use só números nos percentuais (ex.: 6 ou 6,5).')); return; }
-    void run('save', () => api('PUT', '/api/v1/client-report/settings', { title, taxPercent: t, feePercent: f, blocks, funnels }), 'Painel salvo. O cliente já vê assim.');
+    if (!Number.isFinite(fx) || fx < 0) { setErr(new ApiError(400, 'x', 'Use só números no valor fixo (ex.: 1 ou 1,00).')); return; }
+    void run('save', () => api('PUT', '/api/v1/client-report/settings', { title, taxPercent: t, feePercent: f, feeFixedCents: Math.round(fx * 100), feeFixedPer: per, blocks, funnels }), 'Painel salvo. O cliente já vê assim.');
   };
   async function copy() {
     if (!link) return;
@@ -102,7 +105,17 @@ function SettingsPanel({ s, link, onSaved }: { s: Settings; link: string | null;
         <div className="grid gap-3 md:grid-cols-[2fr_1fr_1fr]">
           <Field label="Título do painel" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} error={err?.fieldError('title')} />
           <Field label="Impostos (%)" inputMode="decimal" value={tax} onChange={(e) => setTax(e.target.value)} hint="Sobre o faturamento." error={err?.fieldError('taxPercent')} />
-          <Field label="Taxa da plataforma (%)" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} hint="Ex.: taxa da Greenn." error={err?.fieldError('feePercent')} />
+          <Field label="Taxa da plataforma (%)" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} hint="Ex.: Greenn 4,99." error={err?.fieldError('feePercent')} />
+        </div>
+        <div className="grid gap-3 md:grid-cols-[1fr_2fr]">
+          <Field label="Taxa fixa da plataforma (R$)" inputMode="decimal" value={fixed} onChange={(e) => setFixed(e.target.value)} hint="Ex.: Greenn R$ 1,00." error={err?.fieldError('feeFixedCents')} />
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Cobrada
+            <select value={per} onChange={(e) => setPer(e.target.value as 'payment' | 'sale')} className="h-11 rounded-[6px] border border-line-strong bg-surface px-3 font-normal">
+              <option value="payment">Por pagamento aprovado (produto + order bumps do mesmo checkout contam 1; upsell conta outro)</option>
+              <option value="sale">Por produto vendido (cada order bump conta 1)</option>
+            </select>
+          </label>
         </div>
         <fieldset>
           <legend className="mb-2 text-[13px] font-medium">O que o cliente vê</legend>

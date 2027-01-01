@@ -19,7 +19,7 @@ export type ClientReport = {
   period: { from: string; to: string; previousFrom: string; previousTo: string; timezone: string };
   lastSyncAt: string | null;
   blocks: Record<ReportBlock, boolean>;
-  finance: { now: Money; previous: Money; taxPercent: number; feePercent: number } | null;
+  finance: { now: Money; previous: Money; taxPercent: number; feePercent: number; feeFixedCents?: number; feeFixedPer?: 'payment' | 'sale' } | null;
   daily: { day: string; grossCents: number; spendCents: number; sales: number; profitCents: number }[] | null;
   funnel: { show: ReportFunnel[]; now: FunnelNums; previous: FunnelNums } | null;
   audience: { age: Aud[]; gender: Aud[]; weekdays: { weekday: number; sales: number; grossCents: number }[] } | null;
@@ -146,7 +146,8 @@ function Finance({ f }: { f: NonNullable<ClientReport['finance']> }) {
         <Stat label="Faturamento" value={brl(n.grossCents)} icon={<Banknote size={16} />} delta={<Delta now={n.grossCents} before={p.grossCents} />} />
         <Stat label="Investimento" value={brl(n.spendCents)} icon={<Megaphone size={16} />} delta={<Delta now={n.spendCents} before={p.spendCents} lowerIsBetter />} />
         <Stat label={`Impostos (${String(f.taxPercent).replace('.', ',')}%)`} value={brl(n.taxCents)} icon={<Landmark size={16} />} />
-        <Stat label={`Taxas da plataforma (${String(f.feePercent).replace('.', ',')}%)`} value={brl(n.feeCents)} icon={<Receipt size={16} />} />
+        <Stat label={`Taxas da plataforma (${String(f.feePercent).replace('.', ',')}%${f.feeFixedCents ? ` + ${brl(f.feeFixedCents)}` : ''})`}
+          hint={f.feeFixedCents ? `${String(f.feePercent).replace('.', ',')}% do faturamento + ${brl(f.feeFixedCents)} por ${f.feeFixedPer === 'sale' ? 'produto vendido' : 'pagamento aprovado'}` : undefined} value={brl(n.feeCents)} icon={<Receipt size={16} />} />
         <Stat label="ROAS" value={x2(n.roas)} icon={<TrendingUp size={16} />} hint="Faturamento líquido ÷ investimento" delta={<Delta now={n.roas} before={p.roas} />} />
         <Stat label="Custo por venda" value={brl(n.cpaCents)} icon={<Target size={16} />} delta={<Delta now={n.cpaCents} before={p.cpaCents} lowerIsBetter />} />
         <Stat label="Ticket médio" value={brl(n.avgTicketCents)} icon={<ShoppingBag size={16} />} delta={<Delta now={n.avgTicketCents} before={p.avgTicketCents} />} />

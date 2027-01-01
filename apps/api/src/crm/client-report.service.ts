@@ -19,7 +19,9 @@ export type ReportBlock = (typeof REPORT_BLOCKS)[number];
 /** Funis que o painel mostra, um por objetivo de campanha. */
 export const REPORT_FUNNELS = ['sales', 'leads', 'whatsapp'] as const;
 export type ReportFunnel = (typeof REPORT_FUNNELS)[number];
-export type ReportSettings = { title: string; blocks: Record<ReportBlock, boolean>; taxPercent: number; feePercent: number; funnels: ReportFunnel[] };
+/** Taxa fixa por pagamento (produto principal + order bumps do mesmo checkout = 1) ou por produto vendido. */
+export type FeePer = 'payment' | 'sale';
+export type ReportSettings = { title: string; blocks: Record<ReportBlock, boolean>; taxPercent: number; feePercent: number; feeFixedCents: number; feeFixedPer: FeePer; funnels: ReportFunnel[] };
 
 /** Quem vende pela Greenn começa com financeiro e venda; quem capta leads, com cadastro e WhatsApp. */
 const sellsOnline = (niche: string | null) => niche === 'infoproduto';
@@ -75,11 +77,13 @@ export class ClientReportService {
   }
 
   private async settingsIn(q: Q): Promise<ReportSettings & { shared: boolean; sharedAt: Date | null; sealed: Buffer | null }> {
-    const r = (await q.query<{ title: string; blocks: unknown; tax_percent: string; fee_percent: string; share_token_hash: string | null; shared_at: Date | null; share_token_sealed: Buffer | null }>(
-      'select title, blocks, tax_percent::text, fee_percent::text, share_token_hash, shared_at, share_token_sealed from client_reports')).rows[0];
+    const r = (await q.query<{ title: string; blocks: unknown; tax_percent: string; fee_percent: string; fee_fixed_cents: number; fee_fixed_per: FeePer;
+      share_token_hash: string | null; shared_at: Date | null; share_token_sealed: Buffer | null }>(
+      'select title, blocks, tax_percent::text, fee_percent::text, fee_fixed_cents, fee_fixed_per, share_token_hash, shared_at, share_token_sealed from client_reports')).rows[0];
     const niche = (await q.query<{ n: string | null }>('select niche as n from tenants where id = app.tenant_id()')).rows[0]?.n ?? null;
     return {
       title: r?.title ?? 'Resultados das campanhas', blocks: readBlocks(r?.blocks, niche), funnels: readFunnels(r?.blocks, niche), taxPercent: Number(r?.tax_percent ?? 0), feePercent: Number(r?.fee_percent ?? 0),
+      feeFixedCents: r?.fee_fixed_cents ?? 0, feeFixedPer: r?.fee_fixed_per ?? 'payment',
       shared: !!r?.share_token_hash, sharedAt: r?.shared_at ?? null, sealed: r?.share_token_sealed ?? null,
     };
   }
@@ -93,7 +97,7 @@ export class ClientReportService {
     AdsService.assertCompanyView(actor);
     return this.db.app(tenantCtx(actor), async (q) => {
       const s = await this.settingsIn(q);
-      return { title: s.title, blocks: s.blocks, funnels: s.funnels, taxPercent: s.taxPercent, feePercent: s.feePercent, shared: s.shared, sharedAt: s.sharedAt,
+      return { title: s.title, blocks: s.blocks, funnels: s.funnels, taxPercent: s.taxPercent, feePercent: s.feePercent, feeFixedCents: s.feeFixedCents, feeFixedPer: s.feeFixedPer, shared: s.shared, sharedAt: s.sharedAt,
         token: s.shared ? this.link(actor.tenantId!, s.sealed) : null };
     });
   }
@@ -103,12 +107,15 @@ export class ClientReportService {
     await this.db.app(tenantCtx(actor), async (q) => {
       const cur = await this.settingsIn(q);
       const next = { title: p.title?.trim() || cur.title, blocks: { ...cur.blocks, ...(p.blocks ?? {}) }, funnels: p.funnels ?? cur.funnels,
-        taxPercent: p.taxPercent ?? cur.taxPercent, feePercent: p.feePercent ?? cur.feePercent };
+        taxPercent: p.taxPercent ?? cur.taxPercent, feePercent: p.feePercent ?? cur.feePercent,
+        feeFixedCents: p.feeFixedCents ?? cur.feeFixedCents, feeFixedPer: p.feeFixedPer ?? cur.feeFixedPer };
       await q.query(
-        `insert into client_reports (tenant_id, title, blocks, tax_percent, fee_percent, updated_by) values (app.tenant_id(), $1, $2::jsonb, $3, $4, $5)
+        `insert into client_reports (tenant_id, title, blocks, tax_percent, fee_percent, fee_fixed_cents, fee_fixed_per, updated_by)
+         values (app.tenant_id(), $1, $2::jsonb, $3, $4, $6, $7, $5)
          on conflict (tenant_id) do update set title = excluded.title, blocks = excluded.blocks, tax_percent = excluded.tax_percent,
-           fee_percent = excluded.fee_percent, updated_by = excluded.updated_by, updated_at = now()`,
-        [next.title, JSON.stringify({ ...next.blocks, funnels: next.funnels }), next.taxPercent, next.feePercent, actor.userId]);
+           fee_percent = excluded.fee_percent, fee_fixed_cents = excluded.fee_fixed_cents, fee_fixed_per = excluded.fee_fixed_per,
+           updated_by = excluded.updated_by, updated_at = now()`,
+        [next.title, JSON.stringify({ ...next.blocks, funnels: next.funnels }), next.taxPercent, next.feePercent, actor.userId, next.feeFixedCents, next.feeFixedPer]);
       await audit(q, actor, 'client_report.updated', 'tenant', actor.tenantId, next);
     });
     return this.settings(actor);
@@ -192,9 +199,11 @@ export class ClientReportService {
     const money = (k: typeof sales.kpis, ads: number) => {
       const spend = Math.max(k.spendCents, ads);
       const tax = Math.round((k.grossCents * s.taxPercent) / 100);
-      const fee = Math.round((k.grossCents * s.feePercent) / 100);
+      // Taxa da plataforma: % sobre o vendido + valor fixo por pagamento (ou por produto vendido).
+      const feeCount = s.feeFixedPer === 'sale' ? k.sales : k.transactions;
+      const fee = Math.round((k.grossCents * s.feePercent) / 100) + s.feeFixedCents * feeCount;
       const profit = k.netCents - spend - tax - fee;
-      return { grossCents: k.grossCents, netCents: k.netCents, refundedCents: k.refundedCents, spendCents: spend, taxCents: tax, feeCents: fee,
+      return { grossCents: k.grossCents, netCents: k.netCents, refundedCents: k.refundedCents, spendCents: spend, taxCents: tax, feeCents: fee, feeCount,
         profitCents: profit, roi: spend > 0 ? profit / spend : null, roas: spend > 0 ? k.netCents / spend : null };
     };
     const m = funnel.totals, pm = prevFunnel.totals;
@@ -207,10 +216,10 @@ export class ClientReportService {
       finance: {
         now: { ...money(k, m.spendCents), orders: k.orders, sales: k.sales, avgTicketCents: k.avgTicketCents, cpaCents: k.orders ? Math.round(Math.max(k.spendCents, m.spendCents) / k.orders) : null },
         previous: { ...money(pk, pm.spendCents), orders: pk.orders, sales: pk.sales, avgTicketCents: pk.avgTicketCents, cpaCents: pk.orders ? Math.round(Math.max(pk.spendCents, pm.spendCents) / pk.orders) : null },
-        taxPercent: s.taxPercent, feePercent: s.feePercent,
+        taxPercent: s.taxPercent, feePercent: s.feePercent, feeFixedCents: s.feeFixedCents, feeFixedPer: s.feeFixedPer,
       },
       daily: sales.daily.map((d) => {
-        const tax = Math.round((d.grossCents * (s.taxPercent + s.feePercent)) / 100);
+        const tax = Math.round((d.grossCents * (s.taxPercent + s.feePercent)) / 100) + s.feeFixedCents * (s.feeFixedPer === 'sale' ? d.sales : d.transactions);
         return { day: d.day, grossCents: d.grossCents, spendCents: d.spendCents, sales: d.sales, profitCents: d.netCents - d.spendCents - tax };
       }),
       // Um funil por objetivo de campanha (venda no site, cadastro, conversa), cada um só com as campanhas dele.

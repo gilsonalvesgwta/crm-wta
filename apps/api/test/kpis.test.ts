@@ -450,7 +450,7 @@ test('Painel do cliente: impostos e taxas no lucro, público da Meta, blocos esc
   assert.deepEqual([s0.body.blocks.finance, s0.body.funnels], [false, ['leads', 'whatsapp']], 'quem capta leads começa sem faturamento e com cadastro + WhatsApp');
   assert.equal((await sales.req('PUT', '/api/v1/client-report/settings', { taxPercent: 10 })).status, 403);
   assert.equal((await admin.req('PUT', '/api/v1/client-report/settings', { taxPercent: 150 })).status, 422);
-  const saved = await admin.req('PUT', '/api/v1/client-report/settings', { title: 'Louvor Fácil — Resultados', taxPercent: 10, feePercent: 5, blocks: { audience: false, finance: true }, funnels: ['sales', 'leads'] });
+  const saved = await admin.req('PUT', '/api/v1/client-report/settings', { title: 'Louvor Fácil — Resultados', taxPercent: 10, feePercent: 5, feeFixedCents: 100, blocks: { audience: false, finance: true }, funnels: ['sales', 'leads'] });
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
 
   const r = await admin.get(`/api/v1/client-report?${q}`);
@@ -458,7 +458,16 @@ test('Painel do cliente: impostos e taxas no lucro, público da Meta, blocos esc
   assert.match(r.body.brand.primary, /^#[0-9a-fA-F]{6}$/, 'painel na cor da marca');
   const fin = r.body.finance.now;
   assert.equal(fin.taxCents, Math.round(fin.grossCents * 0.10));
-  assert.equal(fin.feeCents, Math.round(fin.grossCents * 0.05));
+  assert.equal(saved.body.feeFixedCents ?? (await admin.get('/api/v1/client-report/settings')).body.feeFixedCents, 100);
+  assert.ok(fin.sales > 0 && fin.feeCount > 0 && fin.feeCount <= fin.sales, 'taxa fixa por pagamento: bumps do mesmo checkout contam 1');
+  assert.equal(fin.feeCents, Math.round(fin.grossCents * 0.05) + 100 * fin.feeCount, '4,99% + R$ 1,00 por pagamento');
+  assert.equal(r.body.finance.feeFixedCents, 100);
+  assert.equal((await admin.req('PUT', '/api/v1/client-report/settings', { feeFixedCents: -1 })).status, 422);
+  assert.equal((await admin.req('PUT', '/api/v1/client-report/settings', { feeFixedPer: 'sale' })).status, 200);
+  const perSale = (await admin.get(`/api/v1/client-report?${q}`)).body.finance.now;
+  assert.equal(perSale.feeCount, perSale.sales, 'por produto vendido: cada venda conta');
+  assert.equal(perSale.feeCents, Math.round(perSale.grossCents * 0.05) + 100 * perSale.sales);
+  assert.equal((await admin.req('PUT', '/api/v1/client-report/settings', { feeFixedPer: 'payment' })).status, 200);
   assert.equal(fin.profitCents, fin.netCents - fin.spendCents - fin.taxCents - fin.feeCents);
   assert.ok(r.body.audience, 'no CRM o gestor vê todos os blocos');
   const age = Object.fromEntries(r.body.audience.age.map((x: { value: string; purchases: number }) => [x.value, x.purchases]));
