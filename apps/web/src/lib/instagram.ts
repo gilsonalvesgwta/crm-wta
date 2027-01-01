@@ -25,7 +25,7 @@ export type FlowOp =
   | { kind: 'set_name'; value: string }
   | { kind: 'create_lead'; title: string }
   | { kind: 'create_deal'; pipelineId: string; title: string }
-  | { kind: 'notify'; membershipId: string | null; text: string }
+  | { kind: 'notify'; membershipId: string | null; text: string; whatsapp?: boolean; phone?: string | null }
   | { kind: 'assign'; membershipId: string }
   | { kind: 'move_deal'; pipelineId: string; stageId: string; title: string }
   | { kind: 'opt_out' };

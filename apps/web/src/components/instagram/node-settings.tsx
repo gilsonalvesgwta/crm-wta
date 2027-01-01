@@ -845,7 +845,7 @@ function ActionSettings({ d, upd }: { d: NodeData['action']; upd: Upd<NodeData['
       case 'set_name': return { kind, value: '{{resposta}}' };
       case 'create_lead': return { kind, title: `${wa ? 'WhatsApp' : 'Instagram'}: ${who}` };
       case 'create_deal': return { kind, pipelineId: pipelines[0]?.id ?? '', title: `${wa ? 'WhatsApp' : 'Instagram'}: ${who}` };
-      case 'notify': return { kind, membershipId: null, text: `${who} passou pelo fluxo.` };
+      case 'notify': return { kind, membershipId: null, text: `${who} passou pelo fluxo.`, whatsapp: true, phone: null };
       case 'assign': return { kind, membershipId: '' };
       case 'move_deal': return { kind, pipelineId: pipelines[0]?.id ?? '', stageId: pipelines[0]?.stages[0]?.id ?? '', title: `${wa ? 'WhatsApp' : 'Instagram'}: ${who}` };
       case 'opt_out': return { kind };
@@ -889,10 +889,22 @@ function ActionSettings({ d, upd }: { d: NodeData['action']; upd: Upd<NodeData['
           ) : null}
           {o.kind === 'notify' ? (
             <>
-              <Select label="Quem" value={o.membershipId ?? ''} onChange={(e) => set(i, { ...o, membershipId: e.target.value || null })}>
+              <Select label="Quem" value={o.phone != null ? '__phone__' : o.membershipId ?? ''}
+                onChange={(e) => set(i, e.target.value === '__phone__' ? { ...o, membershipId: null, phone: o.phone ?? '' } : { ...o, membershipId: e.target.value || null, phone: null })}>
                 <option value="">Responsável pelo contato</option>
                 {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                <option value="__phone__">Outro número (não é usuário do CRM)</option>
               </Select>
+              {o.phone != null ? (
+                <Field label="WhatsApp de quem recebe" inputMode="tel" value={o.phone} maxLength={30} placeholder="(19) 99999-0000"
+                  onChange={(e) => set(i, { ...o, phone: e.target.value })}
+                  hint="Com DDD. De outro país, comece com + e o código do país. O aviso sai pelo número deste fluxo." />
+              ) : (
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-1" checked={o.whatsapp !== false} onChange={(e) => set(i, { ...o, whatsapp: e.target.checked })} />
+                  <span>Também mandar no WhatsApp<span className="block text-xs text-muted">Vai para o “WhatsApp para avisos” da pessoa em Configurações › Usuários. Sem ele, o aviso fica só no sininho do CRM.</span></span>
+                </label>
+              )}
               <Field label="Aviso" value={o.text} maxLength={300} onChange={(e) => set(i, { ...o, text: e.target.value })} />
             </>
           ) : null}
