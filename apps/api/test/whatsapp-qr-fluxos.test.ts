@@ -443,4 +443,33 @@ describe('Fluxo com espera em segundos e "digitando…"', () => {
     const typing = evo.presence.filter((p) => p.number === '5521966660001');
     assert.ok(typing.length >= 2 && typing.every((p) => p.presence === 'composing' && p.delay >= 1000), JSON.stringify(typing));
   });
+
+  test('anúncio no número por QR code: a mensagem com os dados do anúncio começa o fluxo "Quando a pessoa chega por um anúncio"', async () => {
+    const c = await admin.post('/api/v1/whatsapp/flows', { accountId: account, name: 'Leads do anúncio', triggerType: 'wa_ad' });
+    assert.equal(c.status, 201, JSON.stringify(c.body));
+    const draft = {
+      nodes: [
+        { id: 'trigger', type: 'trigger', position: { x: 0, y: 0 }, data: { type: 'wa_ad', posts: 'any', postIds: [], match: 'any', keywords: [], frequency: 'once_per_contact' } },
+        { id: 'a1', type: 'action', position: { x: 300, y: 0 }, data: { ops: [{ kind: 'add_tag', tagId: tag }] } },
+      ],
+      edges: [{ id: 'e1', source: 'trigger', sourceHandle: 'next', target: 'a1' }],
+    };
+    assert.equal((await admin.patch(`/api/v1/whatsapp/flows/${c.body.id}`, { draft })).status, 200);
+    const p = await admin.post(`/api/v1/whatsapp/flows/${c.body.id}/publish`);
+    assert.equal(p.status, 200, JSON.stringify(p.body));
+    const r = await hook({
+      event: 'messages.upsert', instance, destination: 'x', date_time: new Date().toISOString(), server_url: 'x', apikey: 'x',
+      data: { key: { remoteJid: '5521977778888@s.whatsapp.net', fromMe: false, id: `IN-QR-AD-${++n}` }, pushName: 'Lucas',
+        message: { extendedTextMessage: { text: 'Olá! Gostaria de agendar uma visita.', contextInfo: { externalAdReply: {
+          title: 'Matrículas 2027', sourceType: 'ad', sourceId: '120000000555', sourceUrl: 'https://fb.me/x', ctwaClid: 'ARAkQR123' } } } },
+        messageType: 'extendedTextMessage', messageTimestamp: Math.floor(Date.now() / 1000) },
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const tagged = await f.admin.query(
+      `select 1 from contact_tags ct join contact_phones p on p.contact_id = ct.contact_id where p.e164 = '+5521977778888' and ct.tag_id = $1`, [tag]);
+    assert.equal(tagged.rowCount, 1, 'fluxo do anúncio rodou no QR code');
+    const touch = await f.admin.query<{ source: string; content: string }>(
+      `select t.source, t.content from attribution_touches t join contact_phones p on p.contact_id = t.contact_id where p.e164 = '+5521977778888' and t.recorded_via = 'api'`);
+    assert.deepEqual(touch.rows[0], { source: 'facebook', content: 'Matrículas 2027|120000000555' });
+  });
 });

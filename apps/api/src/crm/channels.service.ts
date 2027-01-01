@@ -314,6 +314,17 @@ export class ChannelsService {
           const stored = await this.messages.receiveWhatsapp(acc.tenant_id, acc.account_id, ev);
           if (stored === 'unknown') this.log.warn(`mensagem do WhatsApp com endereço privado (@lid) sem número conhecido: ${ev.id}`);
           else if (stored !== 'duplicate') handled++;
+          // Clique em anúncio (número por QR code): a origem fica no contato, para os painéis saberem que o lead veio do anúncio.
+          if (stored === 'stored' && !ev.fromMe && ev.referral) {
+            const r = ev.referral;
+            const content = [r.headline, r.sourceId].filter(Boolean).join('|').slice(0, 200) || null;
+            await this.db.app({ tenantId: acc.tenant_id, userId: null }, (q) => q.query(
+              `insert into attribution_touches (tenant_id, contact_id, recorded_via, source, medium, content, click_ids, landing_page)
+               select app.tenant_id(), m.contact_id, 'api', 'facebook', 'paid', $3, $4::jsonb, $5 from messages m
+                where m.channel_account_id = $1 and m.external_id = $2 and m.contact_id is not null`,
+              [acc.account_id, ev.id, content, JSON.stringify(r.sourceId ? { ad_id: r.sourceId } : {}), r.sourceUrl?.slice(0, 2000) ?? null]))
+              .catch((err: unknown) => this.log.error(`origem do anúncio (QR code) não guardada: ${String(err)}`));
+          }
           if (stored === 'stored') {
             // Fluxos do WhatsApp por QR code: a resposta da pessoa escolhe a opção, responde a pergunta
             // ou começa um fluxo pela palavra-chave. Resposta da equipe pelo celular para o fluxo.
@@ -322,7 +333,8 @@ export class ChannelsService {
             const self = ev.fromMe && await this.isOwnNumber(acc.tenant_id, acc.account_id, ev.e164);
             const job = ev.fromMe && !self
               ? this.flows.humanReplied(acc.tenant_id, fa, ev.e164)
-              : this.flows.onWhatsapp(acc.tenant_id, fa, { id: ev.id, from: ev.e164, text: ev.text });
+              : this.flows.onWhatsapp(acc.tenant_id, fa, { id: ev.id, from: ev.e164, text: ev.text,
+                  referral: !ev.fromMe && ev.referral ? { sourceId: ev.referral.sourceId, headline: ev.referral.headline } : null });
             await Promise.resolve(job).catch((err: unknown) => this.log.error(`fluxos do WhatsApp (QR code): ${String(err)}`));
           }
           // O aviso veio sem o arquivo (áudio, foto...): busca na Evolution sem segurar a resposta do aviso.
