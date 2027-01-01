@@ -455,6 +455,7 @@ test('Painel do cliente: impostos e taxas no lucro, público da Meta, blocos esc
 
   const r = await admin.get(`/api/v1/client-report?${q}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.brand.primary, /^#[0-9a-fA-F]{6}$/, 'painel na cor da marca');
   const fin = r.body.finance.now;
   assert.equal(fin.taxCents, Math.round(fin.grossCents * 0.10));
   assert.equal(fin.feeCents, Math.round(fin.grossCents * 0.05));

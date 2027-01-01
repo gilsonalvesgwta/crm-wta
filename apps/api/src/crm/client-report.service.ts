@@ -241,7 +241,10 @@ export class ClientReportService {
     const shown = Object.fromEntries(REPORT_BLOCKS.map((b) => [b, onlyOn && !s.blocks[b] ? null : parts[b]])) as { [K in ReportBlock]: (typeof parts)[K] | null };
     return {
       title: s.title, company: t.product_name ?? t.tenant,
-      logoUrl: brandingView({ tenant_id: ctx.tenantId, product_name: t.product_name, theme: t.theme ?? {}, logo: t.logo, icon: t.icon }).logoUrl,
+      ...(() => {
+        const bv = brandingView({ tenant_id: ctx.tenantId, product_name: t.product_name, theme: t.theme ?? {}, logo: t.logo, icon: t.icon });
+        return { logoUrl: bv.logoUrl, brand: { primary: bv.theme.primary, primaryForeground: bv.theme.primaryForeground, accent: bv.theme.accentOnDark } };
+      })(),
       period: { from, to, previousFrom: t.p0, previousTo: t.p1, timezone: t.timezone }, lastSyncAt: meta.sync,
       blocks: onlyOn ? Object.fromEntries(REPORT_BLOCKS.map((b) => [b, s.blocks[b]])) : s.blocks,
       ...shown,
