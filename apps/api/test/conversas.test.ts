@@ -203,6 +203,16 @@ describe('estado, responsável e filtros', () => {
     assert.equal((await ids('deal=open')).includes(conv), true);
     assert.equal((await ids(`deal=${pipelineId}`)).includes(conv), true);
     assert.equal((await admin.get('/api/v1/conversations?status=nada')).status, 422);
+
+    // Busca por texto das mensagens (sem acento e sem maiúsculas) mostra o trecho encontrado.
+    const mid = (await f.admin.query<{ id: string }>(
+      'select m.id from messages m join conversations v on v.contact_id = m.contact_id and v.channel = m.channel where v.id = $1 order by m.created_at limit 1', [conv])).rows[0]!;
+    await f.admin.query(`update messages set body = 'Olá! Gostaria de AGENDAR uma visita para conhecer' where id = $1`, [mid.id]);
+    const found = await admin.get(`/api/v1/conversations?status=all&q=${encodeURIComponent('agendar uma visita')}`);
+    const hit = found.body.items.find((i: { id: string }) => i.id === conv);
+    assert.ok(hit, JSON.stringify(found.body));
+    assert.match(hit.match.body, /AGENDAR uma visita/);
+    assert.equal((await ids(`q=${encodeURIComponent('texto que não existe em lugar nenhum')}`)).includes(conv), false);
   });
 
   test('filtro por número/conexão e ocultar conversas (só administrador e gestor)', async () => {
