@@ -11,9 +11,11 @@ export const PRODUCT_ROLES: readonly ProductRole[] = ['main', 'order_bump', 'ups
 
 /** Compras do mesmo comprador com até 30 min de diferença contam como um pedido (produto + order bump + upsell). */
 const ORDER_GAP = '30 minutes';
+/** Pagamentos: produto principal e order bumps do mesmo checkout saem juntos (segundos); upsell é outro pagamento. */
+const PAYMENT_GAP = '2 minutes';
 
 type Kpis = {
-  grossCents: number; refundedCents: number; netCents: number; sales: number; orders: number; buyers: number;
+  grossCents: number; refundedCents: number; netCents: number; sales: number; orders: number; transactions: number; buyers: number;
   refunds: number; chargebacks: number; avgTicketCents: number | null; refundRate: number | null;
   mainOrders: number; bumpOrders: number; upsellOrders: number; bumpRate: number | null; upsellRate: number | null;
   /** Investimento em anúncios no período (Indicadores › investimento), ROAS e custo por pedido. */
@@ -89,7 +91,7 @@ export class SalesMetricsService {
   private async kpis(q: Q, from: Date, to: Date, product: string | null, tz: string): Promise<Kpis> {
     const r = (await q.query<{
       gross: string; refunded: string; sales: number; buyers: number; refunds: number; chargebacks: number;
-      orders: number; main_orders: number; bump_orders: number; upsell_orders: number;
+      orders: number; transactions: number; main_orders: number; bump_orders: number; upsell_orders: number;
     }>(
       `with paid as (${this.paidSql(product)}),
        ordered as (
@@ -108,6 +110,8 @@ export class SalesMetricsService {
               count(*) filter (where refund_status = 'refunded')::int as refunds,
               count(*) filter (where refund_status = 'chargedback')::int as chargebacks,
               (select count(*) from orders)::int as orders,
+              (select count(*) from paid p1 where not exists (select 1 from paid p2 where p2.buyer = p1.buyer and p2.paid_at < p1.paid_at
+                                                             and p2.paid_at >= p1.paid_at - interval '${PAYMENT_GAP}'))::int as transactions,
               (select count(*) from orders where has_main)::int as main_orders,
               (select count(*) from orders where has_main and has_bump)::int as bump_orders,
               (select count(*) from orders where has_main and has_upsell)::int as upsell_orders
@@ -117,7 +121,7 @@ export class SalesMetricsService {
     const spend = (await this.spendByDay(q, from, to, tz)).reduce((n, d) => n + d.cents, 0);
     return {
       spendCents: Math.round(spend), roas: spend > 0 ? (gross - refunded) / spend : null, cpaCents: spend > 0 && r.orders ? Math.round(spend / r.orders) : null,
-      grossCents: gross, refundedCents: refunded, netCents: gross - refunded, sales: r.sales, orders: r.orders, buyers: r.buyers,
+      grossCents: gross, refundedCents: refunded, netCents: gross - refunded, sales: r.sales, orders: r.orders, transactions: r.transactions, buyers: r.buyers,
       refunds: r.refunds, chargebacks: r.chargebacks, avgTicketCents: r.orders ? Math.round(gross / r.orders) : null,
       refundRate: ratio(r.refunds + r.chargebacks, r.sales),
       mainOrders: r.main_orders, bumpOrders: r.bump_orders, upsellOrders: r.upsell_orders,
@@ -138,15 +142,17 @@ export class SalesMetricsService {
 
   private async daily(q: Q, from: Date, to: Date, tz: string, product: string | null) {
     const i = product ? 4 : 3;
-    const rows = (await q.query<{ day: string; gross: string; refunded: string; sales: number }>(
+    const rows = (await q.query<{ day: string; gross: string; refunded: string; sales: number; transactions: number }>(
       `with paid as (${this.paidSql(product)})
-       select to_char((paid_at at time zone $${i})::date, 'YYYY-MM-DD') as day, sum(coalesce(amount_cents, 0))::text as gross,
-              sum(coalesce(amount_cents, 0)) filter (where refund_status is not null)::text as refunded, count(*)::int as sales
-         from paid group by 1 order by 1`, [...this.args(from, to, product), tz])).rows;
+       select to_char((p1.paid_at at time zone $${i})::date, 'YYYY-MM-DD') as day, sum(coalesce(p1.amount_cents, 0))::text as gross,
+              sum(coalesce(p1.amount_cents, 0)) filter (where p1.refund_status is not null)::text as refunded, count(*)::int as sales,
+              count(*) filter (where not exists (select 1 from paid p2 where p2.buyer = p1.buyer and p2.paid_at < p1.paid_at
+                                                   and p2.paid_at >= p1.paid_at - interval '${PAYMENT_GAP}'))::int as transactions
+         from paid p1 group by 1 order by 1`, [...this.args(from, to, product), tz])).rows;
     const map = new Map(rows.map((r) => [r.day, r]));
     const spend = new Map((await this.spendByDay(q, from, to, tz)).map((x) => [x.day, x.cents]));
     // Todos os dias do período (dias sem venda aparecem com zero).
-    const out: { day: string; grossCents: number; netCents: number; sales: number; spendCents: number }[] = [];
+    const out: { day: string; grossCents: number; netCents: number; sales: number; transactions: number; spendCents: number }[] = [];
     const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
     const last = fmt.format(new Date(to.getTime() - 1));
     for (let t = from.getTime(), n = 0; n < 400; t += 86400000, n++) {
@@ -155,7 +161,7 @@ export class SalesMetricsService {
       if (day > last) break;
       const r = map.get(day);
       const gross = Number(r?.gross ?? 0);
-      out.push({ day, grossCents: gross, netCents: gross - Number(r?.refunded ?? 0), sales: r?.sales ?? 0, spendCents: Math.round(spend.get(day) ?? 0) });
+      out.push({ day, grossCents: gross, netCents: gross - Number(r?.refunded ?? 0), sales: r?.sales ?? 0, transactions: r?.transactions ?? 0, spendCents: Math.round(spend.get(day) ?? 0) });
     }
     return out;
   }

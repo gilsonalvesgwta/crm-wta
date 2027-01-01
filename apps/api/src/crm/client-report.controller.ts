@@ -16,6 +16,8 @@ const settingsBody = z.object({
   blocks: z.object(Object.fromEntries(REPORT_BLOCKS.map((b) => [b, z.boolean().optional()])) as Record<(typeof REPORT_BLOCKS)[number], z.ZodOptional<z.ZodBoolean>>).optional(),
   taxPercent: percent.optional(),
   feePercent: percent.optional(),
+  feeFixedCents: z.number().int().min(0).max(100000).optional(),
+  feeFixedPer: z.enum(['payment', 'sale']).optional(),
   funnels: z.array(z.enum(['sales', 'leads', 'whatsapp'])).max(3).optional(),
 });
 
