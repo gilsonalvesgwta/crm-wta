@@ -449,7 +449,7 @@ describe('Fluxo com espera em segundos e "digitando…"', () => {
     assert.equal(c.status, 201, JSON.stringify(c.body));
     const draft = {
       nodes: [
-        { id: 'trigger', type: 'trigger', position: { x: 0, y: 0 }, data: { type: 'wa_ad', posts: 'any', postIds: [], match: 'any', keywords: [], frequency: 'once' } },
+        { id: 'trigger', type: 'trigger', position: { x: 0, y: 0 }, data: { type: 'wa_ad', posts: 'any', postIds: [], match: 'any', keywords: [], frequency: 'once_per_contact' } },
         { id: 'a1', type: 'action', position: { x: 300, y: 0 }, data: { ops: [{ kind: 'add_tag', tagId: tag }] } },
       ],
       edges: [{ id: 'e1', source: 'trigger', sourceHandle: 'next', target: 'a1' }],
