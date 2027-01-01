@@ -106,7 +106,16 @@ export class ConversationsService {
       const p = new Params();
       const base = [this.visibleSql(p, actor), 'c.anonymized_at is null'];
       if (f.channel) base.push(`v.channel = ${p.add(f.channel)}`);
-      if (f.q) base.push(`app.norm(c.name) like '%' || app.norm(${p.add(f.q)}) || '%'`);
+      // Busca pelo nome, pelo telefone ou por qualquer texto das mensagens da conversa.
+      let qp: string | null = null;
+      if (f.q) {
+        qp = p.add(f.q);
+        const digits = f.q.replace(/\D/g, '');
+        base.push(`(app.norm(c.name) like '%' || app.norm(${qp}) || '%'
+          ${digits.length >= 4 ? `or exists (select 1 from contact_phones ph where ph.contact_id = c.id and ph.e164 like '%' || ${p.add(digits)} || '%')` : ''}
+          or exists (select 1 from messages mq where mq.contact_id = v.contact_id and mq.channel = v.channel and mq.body is not null
+                       and app.norm(mq.body) like '%' || app.norm(${qp}) || '%'))`);
+      }
       if (f.tagId) base.push(`exists (select 1 from contact_tags ct where ct.contact_id = c.id and ct.tag_id = ${p.add(f.tagId)})`);
       if (f.assignee === 'me') base.push(`v.assignee_membership_id = ${p.add(actor.membershipId)}`);
       else if (f.assignee === 'none') base.push('v.assignee_membership_id is null');
@@ -132,6 +141,9 @@ export class ConversationsService {
       const offset = p.add((f.page - 1) * f.pageSize);
       const r = await q.query(
         `select ${COLUMNS}, count(*) over ()::int as total
+                ${qp ? `, (select json_build_object('id', mq.id, 'body', left(mq.body, 300), 'direction', mq.direction, 'createdAt', mq.created_at)
+                            from messages mq where mq.contact_id = v.contact_id and mq.channel = v.channel and mq.body is not null
+                              and app.norm(mq.body) like '%' || app.norm(${qp}) || '%' order by mq.created_at desc limit 1) as match` : ''}
            from conversations v join contacts c on c.id = v.contact_id
           where ${where.join(' and ')}
           order by v.last_message_at desc

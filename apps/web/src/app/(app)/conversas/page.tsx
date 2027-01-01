@@ -123,7 +123,7 @@ function Conversations() {
       <div className="grid min-h-[620px] overflow-hidden rounded-[10px] border border-line bg-surface lg:grid-cols-[360px_minmax(0,1fr)]">
         <section aria-label="Lista de conversas" className={`flex min-w-0 flex-col border-line lg:border-r ${f.c ? 'max-lg:hidden' : ''}`}>
           <div className="flex flex-col gap-2 border-b border-line p-3">
-            <SearchBox value={q} onChange={setQ} label="Buscar conversa pelo nome" placeholder="Buscar pelo nome" />
+            <SearchBox value={q} onChange={setQ} label="Buscar conversa pelo nome, telefone ou texto das mensagens" placeholder="Buscar nome, telefone ou texto da conversa" />
             <div role="group" aria-label="Canal" className="flex flex-wrap gap-1">
               <Chip pressed={!f.ch} onClick={() => setF({ ch: '', acc: '' })}>Todos</Chip>
               <Chip pressed={f.ch === 'whatsapp'} onClick={() => setF({ ch: 'whatsapp', acc: '' })}><MessageCircle size={14} aria-hidden />WhatsApp</Chip>
@@ -231,7 +231,11 @@ function Conversations() {
                           <span className="shrink-0 text-[12px] text-muted">{relative(c.lastMessageAt)}</span>
                         </span>
                         <span className="flex items-center gap-1.5 text-[13px] text-muted">
-                          <span className="truncate">{c.last ? `${c.last.direction === 'out' ? 'Você: ' : ''}${preview({ ...c.last, channel: c.channel })}` : 'Sem mensagens ainda'}</span>
+                          {c.match ? (
+                            <span className="truncate" title={c.match.body}>
+                              <span className="font-semibold text-ink">Encontrado: </span>{c.match.direction === 'out' ? 'Você: ' : ''}{c.match.body}
+                            </span>
+                          ) : <span className="truncate">{c.last ? `${c.last.direction === 'out' ? 'Você: ' : ''}${preview({ ...c.last, channel: c.channel })}` : 'Sem mensagens ainda'}</span>}
                           {c.unread ? <span className="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-fg">{c.unread}<span className="sr-only"> não lidas</span></span> : null}
                         </span>
                         <span className="flex items-center gap-1.5 text-[12px] text-muted">

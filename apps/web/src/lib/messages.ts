@@ -112,6 +112,8 @@ export type Conversation = {
   hiddenAt?: string | null;
   last: { id: string; direction: 'in' | 'out'; status: string; kind: string; body: string | null; subject: string | null; createdAt: string;
     account?: { id: string; name: string } | null } | null;
+  /** Na busca: a mensagem mais recente que tem o texto procurado. */
+  match?: { id: string; body: string; direction: 'in' | 'out'; createdAt: string } | null;
 };
 
 export const CONVERSATION_STATUS: Record<ConversationStatus, { label: string; tone: 'ok' | 'warn' | 'neutral' | 'info' }> = {
