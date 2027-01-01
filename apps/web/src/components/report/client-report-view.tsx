@@ -14,6 +14,8 @@ type FunnelNums = { sales: Group; leads: Group; whatsapp: Group; orders: number;
 type Aud = { value: string; spendCents: number; impressions: number; clicks: number; purchases: number; purchaseCents: number };
 export type ClientReport = {
   title: string; company: string; logoUrl: string | null;
+  /** Cores da marca da empresa (as mesmas do CRM). */
+  brand?: { primary: string; primaryForeground: string; accent: string } | null;
   period: { from: string; to: string; previousFrom: string; previousTo: string; timezone: string };
   lastSyncAt: string | null;
   blocks: Record<ReportBlock, boolean>;
@@ -39,7 +41,18 @@ const ROOT: CSSProperties = {
   ['--r-bg' as string]: '#0a1122', ['--r-card' as string]: '#111a2e', ['--r-card2' as string]: '#16213a', ['--r-line' as string]: '#24314f',
   ['--r-ink' as string]: '#eef2fb', ['--r-muted' as string]: '#9aa7c4', ['--r-good' as string]: '#34d399', ['--r-bad' as string]: '#fb7185',
   ['--r-accent' as string]: '#338ced', ['--r-accent2' as string]: '#9887ef',
+  ['--r-brand' as string]: '#338ced', ['--r-brand-fg' as string]: '#ffffff',
 };
+const HEXRE = /^#[0-9a-fA-F]{6}$/;
+/** Painel na cor da empresa: destaques, botões e funis usam a paleta escolhida na identidade visual. */
+function rootStyle(brand: ClientReport['brand']): CSSProperties {
+  if (!brand || !HEXRE.test(brand.primary)) return ROOT;
+  const accent = HEXRE.test(brand.accent) ? brand.accent : brand.primary;
+  return { ...ROOT, ['--r-brand' as string]: brand.primary, ['--r-brand-fg' as string]: HEXRE.test(brand.primaryForeground) ? brand.primaryForeground : '#ffffff',
+    ['--r-accent' as string]: accent, ['--r-accent2' as string]: accent };
+}
+/** Fundo da marca: a cor da empresa escurecendo levemente. */
+const BRAND_FILL = 'linear-gradient(135deg, var(--r-brand), color-mix(in srgb, var(--r-brand) 72%, #000))';
 const int = (n: number) => n.toLocaleString('pt-BR');
 const brl = (c: number | null, compact = false) => (c === null ? '—' : money(c, 'BRL', compact));
 const pct = (n: number | null, d = 1) => (n === null || !Number.isFinite(n) ? '—' : `${(n * 100).toFixed(d).replace('.', ',')}%`);
@@ -68,7 +81,7 @@ function Card({ children, className = '' }: { children: ReactNode; className?: s
 function Section({ title, icon, children, note }: { title: string; icon: ReactNode; children: ReactNode; note?: string }) {
   return (
     <section aria-label={title} className="flex flex-col gap-3">
-      <div className="flex items-end justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
         <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-[var(--r-ink)]">
           <span aria-hidden className="flex size-7 items-center justify-center rounded-[8px] bg-[var(--r-card2)] text-[var(--r-accent)]">{icon}</span>{title}
         </h2>
@@ -81,47 +94,45 @@ function Section({ title, icon, children, note }: { title: string; icon: ReactNo
 
 function Stat({ label, value, icon, delta, hint }: { label: string; value: string; icon: ReactNode; delta?: ReactNode; hint?: string }) {
   return (
-    <Card className="flex min-w-0 flex-col gap-1.5 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-[12px] font-medium uppercase tracking-[0.04em] text-[var(--r-muted)]" title={hint}>{label}</p>
-        <span aria-hidden className="text-[var(--r-muted)]">{icon}</span>
+    <Card className="flex min-w-0 flex-col gap-1.5 p-3.5 sm:p-4">
+      <div className="flex items-start justify-between gap-2">
+        <p className="line-clamp-2 min-h-[2.5em] text-[11px] font-medium uppercase leading-[1.25] tracking-[0.04em] text-[var(--r-muted)] sm:text-[12px]" title={hint ?? label}>{label}</p>
+        <span aria-hidden className="mt-px shrink-0 text-[var(--r-accent)]">{icon}</span>
       </div>
-      <p className="truncate text-[22px] font-semibold tabular-nums tracking-[-0.02em] text-[var(--r-ink)] sm:text-[24px]">{value}</p>
+      <p className="break-words text-[clamp(18px,5.4vw,24px)] font-semibold leading-tight tabular-nums tracking-[-0.02em] text-[var(--r-ink)]">{value}</p>
       <div className="min-h-4">{delta}</div>
     </Card>
   );
 }
 
-/** Lucro em destaque, com o ROI num anel. */
+/** Lucro em destaque, com o ROI num anel. Ocupa a largura toda no celular. */
 function ProfitHero({ f }: { f: NonNullable<ClientReport['finance']> }) {
   const n = f.now, roi = n.roi;
   const ring = roi === null ? 0 : Math.max(0, Math.min(1, roi / 3));
   const C = 2 * Math.PI * 34;
   return (
-    <Card className="relative overflow-hidden p-5 sm:col-span-2">
-      <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[radial-gradient(closest-side,rgba(152,135,239,0.35),transparent)]" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-28 left-10 size-72 rounded-full bg-[radial-gradient(closest-side,rgba(51,140,237,0.25),transparent)]" />
-      <div className="relative flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-[12px] font-medium uppercase tracking-[0.06em] text-[var(--r-muted)]">Lucro no período</p>
-          <p className={`mt-1 truncate text-[32px] font-semibold tabular-nums tracking-[-0.03em] sm:text-[40px] ${n.profitCents < 0 ? 'text-[var(--r-bad)]' : 'text-[var(--r-ink)]'}`}>{brl(n.profitCents)}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <Delta now={n.profitCents} before={f.previous.profitCents} />
-            <span className="text-[11px] text-[var(--r-muted)]">faturamento líquido − anúncios − impostos − taxas</span>
-          </div>
+    <Card className="relative col-span-2 overflow-hidden p-4 sm:p-5">
+      <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full" style={{ background: 'radial-gradient(closest-side, color-mix(in srgb, var(--r-brand) 38%, transparent), transparent)' }} />
+      <div aria-hidden className="pointer-events-none absolute -bottom-28 left-10 size-72 rounded-full" style={{ background: 'radial-gradient(closest-side, color-mix(in srgb, var(--r-accent) 22%, transparent), transparent)' }} />
+      <div className="relative flex items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--r-muted)] sm:text-[12px]">Lucro no período</p>
+          <p className={`mt-1 break-words text-[clamp(26px,8vw,40px)] font-semibold leading-tight tabular-nums tracking-[-0.03em] ${n.profitCents < 0 ? 'text-[var(--r-bad)]' : 'text-[var(--r-ink)]'}`}>{brl(n.profitCents)}</p>
+          <div className="mt-1"><Delta now={n.profitCents} before={f.previous.profitCents} /></div>
         </div>
-        <div className="relative size-[92px] shrink-0" role="img" aria-label={`ROI ${pct(roi, 0)}`}>
+        <div className="relative size-[76px] shrink-0 sm:size-[92px]" role="img" aria-label={`ROI ${pct(roi, 0)}`}>
           <svg viewBox="0 0 80 80" className="size-full -rotate-90">
             <circle cx="40" cy="40" r="34" fill="none" stroke="var(--r-line)" strokeWidth="7" />
             <circle cx="40" cy="40" r="34" fill="none" stroke="url(#roiGrad)" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${C * ring} ${C}`} />
-            <defs><linearGradient id="roiGrad" x1="0" x2="1"><stop offset="0" stopColor="#338ced" /><stop offset="1" stopColor="#9887ef" /></linearGradient></defs>
+            <defs><linearGradient id="roiGrad" x1="0" x2="1"><stop offset="0" stopColor="var(--r-brand)" /><stop offset="1" stopColor="var(--r-accent)" /></linearGradient></defs>
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <span className="text-[10px] font-medium uppercase text-[var(--r-muted)]">ROI</span>
-            <span className="text-[15px] font-semibold tabular-nums text-[var(--r-ink)]">{pct(roi, 0)}</span>
+            <span className="text-[14px] font-semibold tabular-nums text-[var(--r-ink)] sm:text-[15px]">{pct(roi, 0)}</span>
           </div>
         </div>
       </div>
+      <p className="relative mt-3 border-t border-[var(--r-line)] pt-2.5 text-[11px] leading-snug text-[var(--r-muted)]">Faturamento líquido − anúncios − impostos − taxas</p>
     </Card>
   );
 }
@@ -137,7 +148,7 @@ function Finance({ f }: { f: NonNullable<ClientReport['finance']> }) {
         <Stat label={`Impostos (${String(f.taxPercent).replace('.', ',')}%)`} value={brl(n.taxCents)} icon={<Landmark size={16} />} />
         <Stat label={`Taxas da plataforma (${String(f.feePercent).replace('.', ',')}%)`} value={brl(n.feeCents)} icon={<Receipt size={16} />} />
         <Stat label="ROAS" value={x2(n.roas)} icon={<TrendingUp size={16} />} hint="Faturamento líquido ÷ investimento" delta={<Delta now={n.roas} before={p.roas} />} />
-        <Stat label="Custo por venda (CPA)" value={brl(n.cpaCents)} icon={<Target size={16} />} delta={<Delta now={n.cpaCents} before={p.cpaCents} lowerIsBetter />} />
+        <Stat label="Custo por venda" value={brl(n.cpaCents)} icon={<Target size={16} />} delta={<Delta now={n.cpaCents} before={p.cpaCents} lowerIsBetter />} />
         <Stat label="Ticket médio" value={brl(n.avgTicketCents)} icon={<ShoppingBag size={16} />} delta={<Delta now={n.avgTicketCents} before={p.avgTicketCents} />} />
         <Stat label="Pedidos" value={int(n.orders)} icon={<Sparkles size={16} />} delta={<Delta now={n.orders} before={p.orders} />} />
       </div>
@@ -239,8 +250,8 @@ function OneFunnel({ kind, n, p, orders, prevOrders, newContacts, prevNewContact
               return (
                 <li key={label} className="flex w-full flex-col items-center">
                   {prev !== null ? <span className="my-0.5 text-[11px] text-[var(--r-muted)]">↓ {pct(div(v, prev))} passaram</span> : null}
-                  <div className="flex items-center justify-between gap-2 rounded-[12px] px-4 py-2.5 text-white"
-                    style={{ width: `${100 - i * (52 / Math.max(steps.length - 1, 1))}%`, background: 'linear-gradient(90deg, #1d5bb8, #3f4fc4 60%, #5a3fc0)' }}>
+                  <div className="flex min-w-[9.5rem] items-center justify-between gap-2 rounded-[12px] px-3.5 py-2.5 text-[var(--r-brand-fg)] sm:px-4"
+                    style={{ width: `${100 - i * (44 / Math.max(steps.length - 1, 1))}%`, background: `linear-gradient(90deg, var(--r-brand), color-mix(in srgb, var(--r-brand) ${78 - i * 6}%, #000))` }}>
                     <span className="truncate text-[12px] font-medium sm:text-[13px]">{label}</span>
                     <b className="text-[15px] tabular-nums sm:text-[17px]" title={pv ? `Período anterior: ${int(pv)}` : undefined}>{int(v)}</b>
                   </div>
@@ -464,11 +475,12 @@ export function ClientReportView({ data, header, hidden }: { data: ClientReport;
   const show = (b: ReportBlock) => data[b] !== null && !hidden?.[b];
   const sync = data.lastSyncAt ? new Date(data.lastSyncAt) : null;
   return (
-    <div style={ROOT} className="rounded-[24px] bg-[var(--r-bg)] bg-[radial-gradient(1200px_500px_at_10%_-10%,rgba(51,140,237,0.18),transparent),radial-gradient(900px_400px_at_100%_0%,rgba(152,135,239,0.16),transparent)] p-4 text-[var(--r-ink)] sm:p-6">
+    <div style={{ ...rootStyle(data.brand ?? null), backgroundImage: 'radial-gradient(1200px 500px at 10% -10%, color-mix(in srgb, var(--r-brand) 20%, transparent), transparent), radial-gradient(900px 400px at 100% 0%, color-mix(in srgb, var(--r-accent) 14%, transparent), transparent)' }}
+      className="rounded-[24px] bg-[var(--r-bg)] p-3.5 text-[var(--r-ink)] sm:p-6">
       <header className="mb-5 flex flex-col gap-4">
         <div className="flex items-center gap-3">
           {data.logoUrl ? <img src={data.logoUrl} alt="" className="h-10 w-auto max-w-[140px] rounded-[8px] object-contain" /> : (
-            <span aria-hidden className="flex size-10 items-center justify-center rounded-[12px] bg-[linear-gradient(135deg,#1d5bb8,#5a3fc0)] text-[15px] font-bold text-white">{data.company.slice(0, 1).toUpperCase()}</span>
+            <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-[12px] text-[15px] font-bold text-[var(--r-brand-fg)]" style={{ background: BRAND_FILL }}>{data.company.slice(0, 1).toUpperCase()}</span>
           )}
           <div className="min-w-0">
             <h1 className="truncate text-[19px] font-semibold tracking-[-0.02em] sm:text-[22px]">{data.title}</h1>
@@ -499,7 +511,8 @@ export function ReportPeriods({ value, onChange, options }: { value: string; onC
     <div role="group" aria-label="Período" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
       {options.map(([k, label]) => (
         <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)}
-          className={`h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium transition ${value === k ? 'bg-[linear-gradient(135deg,#1d5bb8,#5a3fc0)] text-white shadow-[0_6px_18px_-8px_rgba(51,140,237,0.8)]' : 'border border-[var(--r-line)] bg-[var(--r-card)] text-[var(--r-muted)] hover:text-[var(--r-ink)]'}`}>{label}</button>
+          style={value === k ? { background: BRAND_FILL } : undefined}
+          className={`h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium transition ${value === k ? 'text-[var(--r-brand-fg)] shadow-[0_6px_18px_-8px_rgba(0,0,0,0.8)]' : 'border border-[var(--r-line)] bg-[var(--r-card)] text-[var(--r-muted)] hover:text-[var(--r-ink)]'}`}>{label}</button>
       ))}
     </div>
   );
