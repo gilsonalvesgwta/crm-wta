@@ -28,6 +28,7 @@ import { MetaConversionsService } from './meta-conversions.service.js';
  */
 @Injectable()
 export class DispatcherService implements OnApplicationBootstrap, OnApplicationShutdown {
+  private partitionsAt = 0;
   private readonly log = new Logger('despachante');
   private timer: NodeJS.Timeout | null = null;
   private running: Promise<void> | null = null;
@@ -76,6 +77,12 @@ export class DispatcherService implements OnApplicationBootstrap, OnApplicationS
 
   /** Uma rodada completa. Exposto para os testes. */
   async runOnce(budgetMs = 10_000): Promise<{ reminders: number; importBatches: number; seriesExtended: number; expired: number; automations: { created: number; executed: number }; campaigns: { sent: number }; scheduled: number }> {
+    // Partes mensais do histórico (auditoria e acessos): sem a do mês, nada grava. Garante os próximos 12 meses.
+    if (Date.now() - this.partitionsAt > 3600_000) {
+      await this.db.dispatch((q) => q.query('select app.ensure_partitions_ahead()'))
+        .then(() => { this.partitionsAt = Date.now(); })
+        .catch((err) => this.log.error(`partes mensais do histórico: ${String(err)}`));
+    }
     const started = Date.now();
     const reminders = await this.reminders();
     let importBatches = 0;
