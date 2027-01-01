@@ -1,0 +1,9 @@
+
+> @crm/api@ test /home/runner/work/crm-wta/crm-wta/apps/api
+> rm -rf .test-out && tsc -p tsconfig.json --outDir .test-out && node --test --test-concurrency=1 --test-reporter=spec ".test-out/test/**/*.test.js"
+
+src/domain/flows.ts(642,81): error TS2322: Type '{ kind: "notify"; membershipId: null; text: string; }' is not assignable to type '{ kind: "add_tag"; tagId: string; } | { kind: "remove_tag"; tagId: string; } | { kind: "set_field"; key: string; value: string; } | { kind: "set_name"; value: string; } | { kind: "create_lead"; title: string; } | ... 4 more ... | { ...; }'.
+  Type '{ kind: "notify"; membershipId: null; text: string; }' is missing the following properties from type '{ kind: "notify"; membershipId: string | null; text: string; whatsapp: boolean; phone: string | null; }': whatsapp, phone
+/home/runner/work/crm-wta/crm-wta/apps/api:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @crm/api@ test: `rm -rf .test-out && tsc -p tsconfig.json --outDir .test-out && node --test --test-concurrency=1 --test-reporter=spec ".test-out/test/**/*.test.js"`
+Exit status 2
