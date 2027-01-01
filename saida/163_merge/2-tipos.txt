@@ -5,10 +5,5 @@
 Scope: 2 of 3 workspace projects
 apps/api typecheck$ tsc -p tsconfig.json --noEmit
 apps/web typecheck$ tsc --noEmit
-apps/api typecheck: src/domain/flows.ts(642,81): error TS2322: Type '{ kind: "notify"; membershipId: null; text: string; }' is not assignable to type '{ kind: "add_tag"; tagId: string; } | { kind: "remove_tag"; tagId: string; } | { kind: "set_field"; key: string; value: string; } | { kind: "set_name"; value: string; } | { kind: "create_lead"; title: string; } | ... 4 more ... | { ...; }'.
-apps/api typecheck:   Type '{ kind: "notify"; membershipId: null; text: string; }' is missing the following properties from type '{ kind: "notify"; membershipId: string | null; text: string; whatsapp: boolean; phone: string | null; }': whatsapp, phone
-apps/api typecheck: Failed
-/home/runner/work/crm-wta/crm-wta/apps/api:
- ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @crm/api@ typecheck: `tsc -p tsconfig.json --noEmit`
-Exit status 2
- ELIFECYCLE  Command failed with exit code 2.
+apps/api typecheck: Done
+apps/web typecheck: Done
